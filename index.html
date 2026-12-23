@@ -51,7 +51,7 @@ footer{text-align:center;color:#7d927f;font-size:13px;padding:20px}
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today';
 const SECTIONS=[['today','امروز'],['quran','قرآن'],['hadith','حدیث'],['book','کتاب روز'],['science','علم و قرآن'],['seerah','سیرت'],['dua','دعا و ذکر'],['library','📚 روزهای گذشته']];
-const read=()=>JSON.parse(localStorage.getItem('tq-read')||'[]');
+const read=()=>{try{return JSON.parse(localStorage.getItem('tq-read')||'[]')}catch(e){return[]}};
 function counter(){const r=read().filter(id=>ALL.some(x=>x.id===id)).length,t=ALL.length;
 document.getElementById('count').textContent=r+' از '+t+' درس خوانده شد';
 document.getElementById('left').textContent=(t-r)+' درس مانده · '+Math.round(t?r/t*100:0)+'٪';
@@ -63,7 +63,9 @@ function card(x){return `<article class="card bg-${x.section}" onclick="openItem
 function render(){const q=document.getElementById('q').value.trim();
 const match=x=>!q||(x.title+x.subtitle+x.point+x.moral).includes(q);
 let html='';
-if(filter==='library'&&!q){html=DAYS.map(day=>`<h2 style="color:#e8cf96;margin:26px 4px 4px">📅 ${day.label}</h2><div class="muted" style="margin:0 4px">${day.items.filter(x=>read().includes(x.id)).length} از ${day.items.length} درس این روز خوانده شد</div>`+day.items.map(card).join('')).join('');}
+if(filter==='library'&&!q){const past=DAYS.filter(day=>day.date<TODAY);
+html=past.length?past.map(day=>`<h2 style="color:#e8cf96;margin:26px 4px 4px">📅 ${day.label}</h2><div class="muted" style="margin:0 4px">${day.items.filter(x=>read().includes(x.id)).length} از ${day.items.length} درس این روز خوانده شد</div>`+day.items.map(card).join('')).join('')
+:'<div class="card" style="cursor:default"><h2>📚 روزهای گذشته</h2><p class="muted">هنوز روز گذشته‌ای نیست. درس‌های امروز فردا خودبه‌خود اینجا می‌آیند و هیچ درسی گم نمی‌شود. 🌙</p></div>';}
 else{let items=ALL.filter(x=>(filter==='today'?x._date===TODAY:filter==='library'?true:x.section===filter)&&match(x));
 html=items.map(card).join('');}
 document.getElementById('list').innerHTML=html||'<p class="muted">چیزی پیدا نشد.</p>';counter();}
@@ -84,9 +86,11 @@ localStorage.setItem('tq-read',JSON.stringify(r));openItem(id);counter();}
 document.getElementById('nav').innerHTML=SECTIONS.map(s=>`<button data-f="${s[0]}" onclick="setF('${s[0]}')">${s[1]}</button>`).join('');
 function setF(f){filter=f;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));render();}
 document.getElementById('q').oninput=render;
-Promise.all([fetch('data/daily.json').then(r=>r.json()),fetch('data/archive.json').then(r=>r.json()).catch(()=>({days:[]}))])
+const fresh=u=>fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()});
+Promise.all([fresh('data/daily.json'),fresh('data/archive.json').catch(()=>({days:[]}))])
 .then(([d,a])=>{document.getElementById('date').textContent=d.label;TODAY=d.date;
-DAYS=(a.days||[]).slice();
+DAYS=Array.isArray(a.days)?a.days.slice():(a.items?[{date:a.date,label:a.label||a.date,items:a.items}]:[]);
+DAYS=DAYS.filter(day=>day&&day.date&&Array.isArray(day.items)&&day.items.length);
 if(!DAYS.some(x=>x.date===d.date))DAYS.unshift({date:d.date,label:d.label,items:d.items});
 DAYS.sort((x,y)=>y.date.localeCompare(x.date));
 ALL=[];const seen=new Set();
