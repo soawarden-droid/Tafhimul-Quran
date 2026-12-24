@@ -354,8 +354,9 @@ window.tqMenu=function(id){const m=msgs.find(x=>x.id===id);if(!m||m.deleted)retu
  ${!mine?`<button class="tq-act" onclick="tqReport(${id})">🚩 Report</button>
  <button class="tq-act danger" onclick="tqBlock(${m.sender})">⛔ Block sender</button>`:''}`);};
 window.tqReact=async(id,e)=>{closeSheet();try{await api('react',{group_id:cur.id,id,emoji:e});
- const m=msgs.find(x=>x.id===id);m.reactions=(m.reactions||[]).filter(r=>r.user_id!=me.id);
- if(!(m.reactions||[]).some(r=>r.emoji===e&&r.user_id==me.id))m.reactions.push({emoji:e,user_id:me.id});
+ const m=msgs.find(x=>x.id===id);const had=(m.reactions||[]).some(r=>r.emoji===e&&r.user_id==me.id);
+ m.reactions=(m.reactions||[]).filter(r=>r.user_id!=me.id);
+ if(!had)m.reactions.push({emoji:e,user_id:me.id});
  renderMsgs(true);}catch(err){toast('Reaction did not save');}};
 window.tqReply=id=>{closeSheet();replyTo=id;editId=null;const m=msgs.find(x=>x.id===id);
  $('tqReply').innerHTML=`<div class="tq-replybar">↩️<span class="tq-grow"><b>Reply to ${esc(m.sender_name||'')}</b><br>${esc(m.kind==='text'?m.body.slice(0,80):m.kind)}</span>
