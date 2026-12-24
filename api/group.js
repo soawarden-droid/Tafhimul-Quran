@@ -1,10 +1,10 @@
 // تفهیم القرآن group messaging — separate tables tq_*, never Angi private chat.
 const crypto=require('crypto');
-const DB=()=> (process.env.TAFHIM_DB_URL||process.env.ANGI_DB2_URL||'').replace(/^psql\s+/,'').replace(/^['"]|['"]$/g,'');
+const DB=()=> (process.env.TAFHIM_DB_URL||process.env.DATABASE_URL||process.env.POSTGRES_URL||process.env.POSTGRES_PRISMA_URL||process.env.NEON_DATABASE_URL||'').replace(/^psql\s+/,'').replace(/^['"]|['"]$/g,'');
 async function sql(q,p=[]){const u=DB();if(!u)throw Object.assign(new Error('db-not-set'),{code:'DB_NOT_SET'});
  const url=new URL(u);const host=url.hostname.replace('-pooler','');url.searchParams.delete('channel_binding');
  const r=await fetch('https://'+host+'/sql',{method:'POST',headers:{'Neon-Connection-String':url.toString(),'Content-Type':'application/json'},body:JSON.stringify({query:q,params:p})});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('db '+r.status);return j.rows||[];}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('db '+r.status+' '+String(j.message||j.error||'').slice(0,200));return j.rows||[];}
 let ready=false;
 async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -29,19 +29,19 @@ async function member(gid,uid){const r=await sql(`SELECT role FROM tq_members WH
 module.exports=async(req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');
  if(req.method==='OPTIONS')return res.status(200).end();
- try{await ensure();const b=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{});
+ try{const b0=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{});if(b0.action==='ping')return res.json({ok:1,db:!!DB()});await ensure();const b=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{});
   const ip=req.headers['x-forwarded-for']||'x';
   if(!rate('ip'+ip,240,60000))return res.status(429).json({error:'slow'});
   const a=b.action;
   if(a==='register'||a==='login'){
-   if(!rate('auth'+ip,20,600000))return res.status(429).json({error:'slow'});
+   if(!rate('auth'+ip,60,600000))return res.status(429).json({error:'slow'});
    const email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pw.length<8)return res.status(400).json({error:'bad'});
    let u;
    if(a==='register'){const name=esc(b.name).trim().slice(0,60);if(!name)return res.status(400).json({error:'name'});
     const salt=crypto.randomBytes(16).toString('hex');
     try{u=(await sql(`INSERT INTO tq_users(email,pass,salt,name,avatar) VALUES($1,$2,$3,$4,$5) RETURNING id,email,name,avatar`,[email,passHash(pw,salt),salt,name,String(b.avatar||'').slice(0,200000)||null]))[0];}
-    catch(e){return res.status(409).json({error:'exists'});}}
+    catch(e){if(/duplicate|unique/i.test(e.message||''))return res.status(409).json({error:'exists'});throw e;}}
    else{const r=await sql(`SELECT * FROM tq_users WHERE email=$1`,[email]);const row=r[0];
     if(!row||crypto.timingSafeEqual(Buffer.from(passHash(pw,row.salt)),Buffer.from(row.pass))===false)return res.status(401).json({error:'wrong'});
     u={id:row.id,email:row.email,name:row.name,avatar:row.avatar};}

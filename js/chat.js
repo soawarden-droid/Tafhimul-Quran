@@ -23,7 +23,7 @@ function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(
 window.tqAuth=async function(mode){try{const avatar=await fileData($('cAvatar').files[0],150000).catch(()=>{toast('عکس بزرگ است');return''});
  const j=await api(mode,{name:$('cName').value,email:$('cEmail').value,password:$('cPass').value,avatar});
  token=j.token;me=j.user;localStorage.setItem('tq-token',token);toast('خوش آمدی '+me.name);groupList();}
- catch(e){toast(e.message==='exists'?'این ایمیل حساب دارد، وارد شو':e.message==='wrong'?'ایمیل یا رمز غلط است':'مشکل شد، دوباره کوشش کن');}};
+ catch(e){toast({'exists':'این ایمیل حساب دارد، وارد شو','wrong':'ایمیل یا رمز غلط است','bad':'ایمیل درست و رمز حداقل ۸ حرف بنویس','name':'نامت را بنویس','slow':'کمی صبر کن، بعد دوباره کوشش کن','db-not-set':'گفتگو هنوز وصل نشده است، کمی بعد دوباره کوشش کن','server':'مشکل سرور شد، کمی بعد دوباره کوشش کن'}[e.message]||'انترنت یا سرور مشکل دارد، دوباره کوشش کن');}};
 async function groupList(){clearInterval(pollT);cur=null;
  try{groups=(await api('list_groups')).groups;}catch(e){toast('گروه‌ها نیامد');groups=[];}
  const invite=new URLSearchParams(location.search).get('join')||'';
@@ -36,10 +36,10 @@ async function groupList(){clearInterval(pollT);cur=null;
  <button class="btn ghost" onclick="tqJoin()">به گروه بپیوند</button></div>
  ${groups.map(g=>`<article class="card" onclick="tqOpen(${g.id})"><h2>👥 ${esc(g.name)}</h2>
  <div class="muted">${g.members} عضو ${g.last_id>g.seen_id?'· 🔴 پیام تازه':''}</div>
- <div class="point">${esc(String(g.last_body||'هنوز پیامی نیست').slice(0,90))}</div></article>`).join('')||'<p class="muted">هنوز گروهی نداری.</p>'}`;}
+ <div class="point">${esc(String(g.last_body||'هنوز پیامی نیست').startsWith('data:')?'📎 پیام رسانه‌ای':String(g.last_body||'هنوز پیامی نیست').slice(0,90))}</div></article>`).join('')||'<p class="muted">هنوز گروهی نداری.</p>'}`;}
 window.tqLogout=async()=>{try{await api('logout')}catch(e){}token='';me=null;localStorage.removeItem('tq-token');authView();};
-window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName').value})).group;toast('گروه ساخته شد');tqOpen(g.id);}catch(e){toast('نام گروه را بنویس');}};
-window.tqJoin=async()=>{try{const g=(await api('join',{invite:$('gInvite').value})).group;toast('به گروه پیوستی');tqOpen(g.id);}catch(e){toast('کد دعوت درست نیست');}};
+window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName').value})).group;groups=(await api('list_groups')).groups;toast('گروه ساخته شد');tqOpen(g.id);}catch(e){toast(e.message==='name'?'نام گروه را بنویس':'گروه ساخته نشد، دوباره کوشش کن');}};
+window.tqJoin=async()=>{try{const g=(await api('join',{invite:$('gInvite').value})).group;groups=(await api('list_groups')).groups;toast('به گروه پیوستی');tqOpen(g.id);}catch(e){toast(e.message==='invite'?'کد دعوت درست نیست':'پیوستن نشد، دوباره کوشش کن');}};
 window.tqOpen=async function(id){cur=groups.find(g=>g.id==id)||{id,name:'گروه'};msgs=[];lastId=0;
  $('chatIn').innerHTML=`<div class="tq-head"><button class="btn ghost" onclick="tqBack()">→</button>
  <div><b>👥 ${esc(cur.name)}</b><div class="muted" id="tqSub">…</div></div>
