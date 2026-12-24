@@ -106,7 +106,7 @@ const h=examHist(),last=h[h.length-1];
 return `<div class="card" style="cursor:default"><div class="sec">📝 امتحان پایان هفته — هر پنجشنبه</div>
 <h2>${EXAM.title}</h2><div class="muted">${EXAM.week} · ${EXAM.examDay}</div>
 <div class="point">📌 ${fa(EXAM.questions.length)} سؤال چهارگزینه‌ای از درس‌های این هفته و بخش عقیده · وقت: ${fa(EXAM.minutes)} دقیقه · نمرهٔ قبولی: ${fa(EXAM.pass)} از ۱۰۰</div>
-<div class="point">📚 ترتیب کتاب‌ها: هر روز یک باب از <b>ریاض الصالحین</b> امام نووی و یک درس از <b>شرح عقیدهٔ الطحاوی</b>، به ترتیب کتاب، بدون تکرار. امتحان پنجشنبه از همان درس‌هاست.</div>
+<div class="point">📚 ترتیب کتاب‌ها: هر روز یک درس از <b>شرح عقیدهٔ الطحاوی</b>، به ترتیب متن کتاب، بدون تکرار. امتحان پنجشنبه از همان درس‌هاست.</div>
 ${last?`<div class="point">🏆 آخرین نتیجهٔ تو: <b>${fa(last.score)} از ۱۰۰</b> — ${last.pass?'قبول ✅':'نیاز به کوشش بیشتر 🌱'} (${last.date})</div>`:''}
 <p><button class="btn" onclick="startExam()">▶️ شروع امتحان</button></p>
 <p class="muted">قانون امتحان: اول همهٔ سؤال‌ها را جواب بده، بعد دکمهٔ «تسلیم امتحان» را بزن. جواب درست و شرح آن بعد از تسلیم نشان داده می‌شود.</p></div>`;}
