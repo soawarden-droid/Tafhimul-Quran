@@ -109,7 +109,7 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 @media(min-width:760px){.tqapp{left:50%;right:auto;width:min(760px,100%);transform:translateX(-50%);border-left:1px solid #c9a45c33;border-right:1px solid #c9a45c33}}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
-function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);cur=null;document.title='تفهیم القرآن';closeR();}
+function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
 window.openChat=async function(){injectCss();shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
  if(token){try{me=(await api('me')).user;startHeart();return groupList();}catch(e){token='';localStorage.removeItem('tq-token');}}
  authView();};
