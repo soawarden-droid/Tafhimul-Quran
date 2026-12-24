@@ -52,7 +52,7 @@ nav button.on{background:#c9a45c;color:#07201a;font-weight:700}
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today';
-const SECTIONS=[['today','امروز'],['quran','قرآن'],['hadith','حدیث'],['book','کتاب روز'],['science','علم و قرآن'],['seerah','سیرت'],['dua','دعا و ذکر'],['library','📚 روزهای گذشته'],['chat','💬 گفتگو']];
+const SECTIONS=[['today','امروز'],['quran','قرآن'],['hadith','حدیث'],['book','کتاب روز'],['science','علم و قرآن'],['seerah','سیرت'],['dua','دعا و ذکر'],['library','📚 روزهای گذشته'],['chat','💬 Chat']];
 const read=()=>{try{return JSON.parse(localStorage.getItem('tq-read')||'[]')}catch(e){return[]}};
 function counter(){const r=read().filter(id=>ALL.some(x=>x.id===id)).length,t=ALL.length;
 document.getElementById('count').textContent=r+' از '+t+' درس خوانده شد';

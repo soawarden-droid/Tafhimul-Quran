@@ -1,105 +1,500 @@
-// گفتگوی گروهی تفهیم القرآن — Dari UI
+// Tafhimul Quran — premium group messenger. UI in English; people type in any language.
 (function(){
+'use strict';
 const $=id=>document.getElementById(id);
-let token=localStorage.getItem('tq-token')||'',me=null,groups=[],cur=null,msgs=[],lastId=0,pollT=null,replyTo=null,editId=null,members=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=localStorage.getItem('tq-token')||'',me=null,groups=[],cur=null,msgs=[],members=[],seenRows=[],lastId=0,since=null;
+let pollT=null,listT=null,heartT=null,replyTo=null,editId=null,role='member',callInfo=null,searchQ='';
+let rec=null,recChunks=[],recStart=0,recT=null,pendingFile=null;
+const EMOJI={'Smileys':'😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😢 😭 😡 🥺 😇 🤲 🙏 👍 👎 👏 🙌 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ✨ ⭐ 🌙 ☀️ 🔥 🎉',
+'Nature':'🌹 🌸 🌺 🌻 🌿 🍃 🌳 🌴 🍎 🍇 🍉 🍓 🍑 🍒 🥭 🍍 🥥 🍞 🍯 ☕ 🍵 🐱 🐶 🐴 🐦 🦋 🐝 🌊 ❄️ 🌧️ ⛈️ 🌈',
+'Things':'📚 📖 ✏️ 📝 💡 🔑 🏠 🚗 ✈️ 🚲 ⚽ 🏀 🎵 🎧 📷 📱 💻 ⌚ 🎁 👑 💎 🕌 🕋 📿 🤲 ☪️ ✅ ❌ ⚠️ ℹ️ ➕ ➖',
+'Hands':'👋 🤚 ✋ 🖐️ 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 👈 👉 👆 👇 ☝️ ✊ 👊 🤛 🤜 🙏 ✍️ 💅 🤳 💪 🦾'};
 async function api(action,data={}){const r=await fetch('api/group',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...data})});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||r.status),{j});return j;}
-const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(t){const d=document.createElement('div');d.className='tq-toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
-window.openChat=async function(){document.getElementById('reader').innerHTML=`<div class="reader"><div class="in" id="chatIn"></div></div>`;
- if(token){try{me=(await api('me')).user;return groupList();}catch(e){token='';localStorage.removeItem('tq-token');}}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('http'+r.status)),{j});return j;}
+function toast(t){document.querySelectorAll('.tq-toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='tq-toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';
+const hue=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))%360;return h;};
+function avatar(name,photo,size,online){return `<span class="tq-avw" style="--s:${size||44}px">${photo?`<img class="tq-ava" src="${photo}" alt="">`:`<span class="tq-ava tq-ini" style="background:linear-gradient(135deg,hsl(${hue(name)},55%,38%),hsl(${(hue(name)+50)%360},60%,26%))">${esc(initials(name))}</span>`}${online?'<i class="tq-dot"></i>':''}</span>`;}
+const isOnline=u=>u&&u.last_seen&&(Date.now()-new Date(u.last_seen))<45000;
+function lastSeen(u){if(!u||!u.last_seen)return 'last seen recently';const d=new Date(u.last_seen),s=(Date.now()-d)/1000;
+ if(s<45)return 'online';if(s<3600)return 'last seen '+Math.max(1,Math.round(s/60))+' min ago';
+ if(d.toDateString()===new Date().toDateString())return 'last seen today '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ return 'last seen '+d.toLocaleDateString([],{day:'numeric',month:'short'})+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function dayLabel(t){const d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return 'Today';
+ const y=new Date(n-864e5);if(d.toDateString()===y.toDateString())return 'Yesterday';
+ return d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});}
+function preview(g){if(!g.last_body&&!g.last_kind)return 'No messages yet';
+ const who=g.last_sender?g.last_sender.split(' ')[0]+': ':'';
+ if(g.last_kind==='photo')return who+'📷 Photo';if(g.last_kind==='voice')return who+'🎤 Voice message';
+ if(g.last_kind==='video')return who+'🎬 Video';if(g.last_kind==='file')return who+'📎 File';
+ return who+String(g.last_body||'').slice(0,80);}
+function injectCss(){if($('tq-css'))return;const st=document.createElement('style');st.id='tq-css';st.textContent=`
+.tqapp{position:fixed;inset:0;z-index:60;background:#071a14;color:#f3efe4;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;direction:ltr;text-align:left}
+.tqapp *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.tq-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(180deg,#0b2b20,#09231a);border-bottom:1px solid #c9a45c33;box-shadow:0 6px 24px #0007;z-index:5}
+.tq-top h1{font-size:20px;margin:0;color:#f6e7bd;letter-spacing:.2px}.tq-top .sub{font-size:12.5px;color:#a9bfa9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tq-icon{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:0;background:#ffffff12;color:#f3efe4;font-size:19px;cursor:pointer;display:grid;place-items:center}
+.tq-icon:active{background:#ffffff26}.tq-grow{flex:1;min-width:0}
+.tq-search{margin:12px 14px 4px;display:flex;align-items:center;gap:8px;background:#0d2d21;border:1px solid #ffffff1c;border-radius:99px;padding:0 16px}
+.tq-search input{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;padding:13px 0}
+.tq-list{flex:1;overflow:auto;padding:8px 8px calc(20px + env(safe-area-inset-bottom))}
+.tq-row{display:flex;gap:13px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:12px 10px;border-radius:20px;cursor:pointer}
+.tq-row:active{background:#ffffff10}.tq-row .nm{font-weight:700;font-size:16.5px;display:flex;gap:8px;align-items:center}
+.tq-row .pv{color:#a9bfa9;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tq-row .tm{color:#8fa58f;font-size:12px;white-space:nowrap}.tq-unread{background:#c9a45c;color:#122a1e;font-weight:800;font-size:12px;min-width:23px;height:23px;border-radius:99px;display:grid;place-items:center;padding:0 7px;margin-top:5px}
+.tq-avw{position:relative;display:inline-grid;flex:0 0 auto}.tq-ava{width:var(--s);height:var(--s);border-radius:50%;object-fit:cover;display:grid;place-items:center}
+.tq-ini{color:#fff;font-weight:800;font-size:calc(var(--s)*.36)}.tq-dot{position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;background:#35d07f;border:2.5px solid #09231a}
+.tq-fab{position:absolute;right:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:20px;border:0;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-size:28px;box-shadow:0 14px 34px #000a;cursor:pointer;z-index:6}
+.tq-auth{flex:1;overflow:auto;display:grid;place-items:center;padding:22px;background:radial-gradient(700px 420px at 50% -10%,#14532d88,transparent),#071a14}
+.tq-card{width:min(430px,100%);background:#0b2b20e8;border:1px solid #c9a45c44;border-radius:28px;padding:28px 24px;box-shadow:0 24px 60px #0009}
+.tq-card h1{margin:6px 0 4px;color:#f6e7bd;font-size:27px}.tq-card p{color:#a9bfa9;line-height:1.65}
+.tq-field{width:100%;background:#071a14;border:1px solid #ffffff24;border-radius:16px;color:#fff;font:inherit;padding:15px 16px;margin:7px 0;outline:0}
+.tq-field:focus{border-color:#c9a45c}.tq-btn{width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-weight:800;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;cursor:pointer;margin-top:9px}
+.tq-btn.ghost{background:#ffffff12;color:#f3efe4}.tq-btn.danger{background:#5a1f1f;color:#ffd7d7}
+.tq-tabs{display:flex;background:#071a14;border-radius:16px;padding:4px;margin:16px 0 8px}.tq-tabs button{flex:1;border:0;background:none;color:#a9bfa9;font:inherit;font-weight:700;padding:11px;border-radius:12px;cursor:pointer}
+.tq-tabs button.on{background:#c9a45c;color:#122a1e}
+.tq-msgs{flex:1;overflow:auto;padding:16px 12px 10px;display:flex;flex-direction:column;gap:3px;background:radial-gradient(600px 300px at 85% 0%,#14532d55,transparent),radial-gradient(500px 260px at 0% 100%,#c9a45c18,transparent),#071a14}
+.tq-day{align-self:center;background:#0d2d21d9;border:1px solid #ffffff1a;color:#cfe0d2;font-size:12px;font-weight:700;padding:5px 14px;border-radius:99px;margin:14px 0 8px}
+.tq-line{display:flex;gap:8px;align-items:flex-end;max-width:100%}.tq-line.mine{justify-content:flex-end}
+.tq-b{position:relative;max-width:min(78%,520px);background:#123528;border:1px solid #ffffff14;border-radius:20px 20px 20px 7px;padding:9px 13px 7px;box-shadow:0 5px 16px #0006;word-break:break-word;line-height:1.55}
+.tq-line.mine .tq-b{background:linear-gradient(150deg,#1d5c3a,#17492e);border-color:#c9a45c33;border-radius:20px 20px 7px 20px}
+.tq-b .who{font-size:12.5px;font-weight:800;margin-bottom:2px}.tq-b .txt{unicode-bidi:plaintext;white-space:pre-wrap;font-size:15.5px}
+.tq-meta{float:right;font-size:11px;color:#9db8a2;margin:8px 0 0 12px;white-space:nowrap}.tq-tick{color:#7dd3fc;font-weight:900;letter-spacing:-2px}
+.tq-quote{border-left:3px solid #c9a45c;background:#00000033;border-radius:10px;padding:6px 10px;margin-bottom:7px;font-size:13.5px;color:#d8e4d2;cursor:pointer}
+.tq-fwd{font-size:11.5px;color:#c9a45c;font-style:italic;margin-bottom:3px}
+.tq-photo{max-width:100%;width:320px;border-radius:15px;display:block;cursor:pointer}.tq-video{max-width:100%;width:320px;border-radius:15px;display:block;background:#000}
+.tq-file{display:flex;gap:11px;align-items:center;color:#f3efe4;text-decoration:none;background:#00000030;border-radius:14px;padding:11px}
+.tq-voice{display:flex;gap:10px;align-items:center;min-width:210px}.tq-voice audio{width:190px;height:38px}
+.tq-reacts{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.tq-reacts span{background:#071a14;border:1px solid #c9a45c55;border-radius:99px;padding:1px 8px;font-size:13px}
+.tq-menu-btn{position:absolute;top:2px;right:4px;border:0;background:none;color:#cfe0d2;opacity:.55;font-size:15px;cursor:pointer;padding:4px}
+.tq-flash{animation:tqflash 1.4s}@keyframes tqflash{0%,60%{box-shadow:0 0 0 3px #c9a45c}100%{box-shadow:none}}
+.tq-pinbar{display:flex;gap:10px;align-items:center;background:#0d2d21;border-bottom:1px solid #c9a45c33;padding:8px 16px;font-size:13.5px;cursor:pointer}
+.tq-callbar{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,#14532d,#0d2d21);padding:10px 16px;font-size:14px}
+.tq-callbar button{margin-left:auto;border:0;border-radius:99px;background:#35d07f;color:#06281a;font:inherit;font-weight:800;padding:9px 18px;cursor:pointer}
+.tq-compose{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#09231a;border-top:1px solid #ffffff14}
+.tq-replybar{display:flex;gap:10px;align-items:center;background:#0d2d21;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13.5px;color:#cfe0d2}
+.tq-bar{display:flex;gap:7px;align-items:flex-end}
+.tq-input{flex:1;background:#0d2d21;border:1px solid #ffffff1e;border-radius:24px;color:#fff;font:inherit;font-size:16px;line-height:1.45;padding:13px 17px;resize:none;outline:0;max-height:130px}
+.tq-send{width:50px;height:50px;flex:0 0 50px;border-radius:50%;border:0;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-size:21px;cursor:pointer;display:grid;place-items:center}
+.tq-emoji{display:none;max-height:290px;overflow:auto;background:#0b2b20;border-radius:20px;padding:12px;margin-bottom:8px}
+.tq-emoji.open{display:block}.tq-emoji h4{margin:8px 4px;color:#a9bfa9;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.tq-emoji button{border:0;background:none;font-size:27px;padding:6px;cursor:pointer;border-radius:12px}.tq-emoji button:active{background:#ffffff1c}
+.tq-rec{display:flex;align-items:center;gap:12px;background:#3a1414;border-radius:20px;padding:12px 16px}
+.tq-rec .pulse{width:13px;height:13px;border-radius:50%;background:#ff5252;animation:tqp 1s infinite}@keyframes tqp{50%{opacity:.25}}
+.tq-sheetwrap{position:fixed;inset:0;z-index:80;background:#000a;backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
+.tq-sheet{width:min(560px,100%);max-height:88dvh;overflow:auto;background:#0b2b20;border:1px solid #c9a45c44;border-bottom:0;border-radius:28px 28px 0 0;padding:14px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px #000c;animation:tqup .22s}
+@keyframes tqup{from{transform:translateY(40px);opacity:.4}}
+.tq-grab{width:46px;height:5px;border-radius:99px;background:#ffffff33;margin:0 auto 14px}
+.tq-sheet h2{margin:4px 0 12px;color:#f6e7bd;font-size:21px}
+.tq-act{display:flex;gap:14px;align-items:center;width:100%;background:none;border:0;color:#f3efe4;font:inherit;font-size:16px;text-align:left;padding:14px 8px;border-radius:16px;cursor:pointer}
+.tq-act:active{background:#ffffff12}.tq-act.danger{color:#ff9c9c}
+.tq-quick{display:flex;justify-content:space-between;background:#071a14;border-radius:99px;padding:7px 12px;margin-bottom:8px}
+.tq-quick button{border:0;background:none;font-size:27px;cursor:pointer;padding:3px}
+.tq-member{display:flex;gap:12px;align-items:center;padding:11px 4px}.tq-member .nm{font-weight:700}.tq-member .sub{color:#a9bfa9;font-size:13px}
+.tq-badge{background:#c9a45c;color:#122a1e;font-size:11px;font-weight:800;border-radius:99px;padding:2px 9px}
+.tq-empty{text-align:center;color:#a9bfa9;padding:60px 30px;line-height:1.7}.tq-empty .big{font-size:56px}
+.tq-call{position:fixed;inset:0;z-index:90;background:radial-gradient(700px 500px at 50% 0%,#1d5c3a,#051612 70%);display:flex;flex-direction:column;align-items:center;padding:calc(26px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));color:#f3efe4;text-align:center}
+.tq-call h2{color:#f6e7bd;margin:10px 0 2px}.tq-call .st{color:#a9bfa9}
+.tq-tiles{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin:auto 0}
+.tq-tile{background:#ffffff10;border:1px solid #ffffff22;border-radius:24px;padding:20px 16px;width:132px}
+.tq-tile .nm{font-weight:700;margin-top:10px;word-break:break-word}.tq-tile .lv{font-size:12px;color:#a9bfa9}
+.tq-callbtns{display:flex;gap:18px}.tq-callbtns button{width:64px;height:64px;border-radius:50%;border:0;font-size:25px;background:#ffffff1c;color:#fff;cursor:pointer}
+.tq-callbtns button.on{background:#c9a45c;color:#122a1e}.tq-callbtns button.end{background:#d33;color:#fff;transform:rotate(135deg)}
+.tq-toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#f6e7bd;color:#122a1e;padding:12px 20px;border-radius:99px;font-weight:700;z-index:120;box-shadow:0 12px 34px #000a;max-width:92vw;text-align:center}
+@media(min-width:760px){.tqapp{left:50%;right:auto;width:min(760px,100%);transform:translateX(-50%);border-left:1px solid #c9a45c33;border-right:1px solid #c9a45c33}}
+`;document.head.appendChild(st);}
+function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
+function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);cur=null;document.title='تفهیم القرآن';closeR();}
+window.openChat=async function(){injectCss();shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
+ if(token){try{me=(await api('me')).user;startHeart();return groupList();}catch(e){token='';localStorage.removeItem('tq-token');}}
  authView();};
-function authView(){$('chatIn').innerHTML=`<button class="btn ghost" onclick="closeR()">→ برگشت</button>
- <h1>💬 گفتگوی گروهی</h1><p class="muted">با ایمیل حساب بساز، گروه بساز یا با کد دعوت به گروه بپیوند و فکرهایت را شریک کن.</p>
- <div class="card" style="cursor:default"><input id="cName" placeholder="نام تو"><br><br>
- <input id="cEmail" type="email" placeholder="ایمیل" dir="ltr"><br><br>
- <input id="cPass" type="password" placeholder="رمز (حداقل ۸ حرف)"><br><br>
- <label class="muted">عکس پروفایل (اختیاری) <input id="cAvatar" type="file" accept="image/*"></label><br><br>
- <button class="btn" onclick="tqAuth('register')">حساب بساز</button>
- <button class="btn ghost" onclick="tqAuth('login')">وارد شو</button>
- <p class="muted">یادآوری صادقانه: تأیید ایمیل هنوز فعال نیست؛ ایمیل و رمزت کلید حسابت است، رمز قوی بگذار.</p></div>`;}
+function startHeart(){clearInterval(heartT);const beat=()=>api('heartbeat').catch(()=>{});beat();heartT=setInterval(beat,20000);}
+let authMode='register';
+function authView(){clearInterval(pollT);clearInterval(listT);
+ shell(`<div class="tq-auth"><div class="tq-card">
+ <button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
+ <div style="font-size:46px;text-align:center">🕌</div>
+ <h1 style="text-align:center">Tafhimul Quran Chat</h1>
+ <p style="text-align:center">Group messaging for sharing thoughts and learning together. Write in Dari, Pashto, English — any language.</p>
+ <div class="tq-tabs"><button class="${authMode==='register'?'on':''}" onclick="tqAuthMode('register')">Create account</button>
+ <button class="${authMode==='login'?'on':''}" onclick="tqAuthMode('login')">Sign in</button></div>
+ ${authMode==='register'?'<input class="tq-field" id="cName" placeholder="Your name" autocomplete="name">':''}
+ <input class="tq-field" id="cEmail" type="email" placeholder="Email address" autocomplete="email">
+ <input class="tq-field" id="cPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="${authMode==='register'?'new-password':'current-password'}">
+ ${authMode==='register'?'<label style="color:#a9bfa9;font-size:14px">Profile photo (optional)<input class="tq-field" id="cAvatar" type="file" accept="image/*"></label>':''}
+ <button class="tq-btn" id="cGo" onclick="tqAuth()">${authMode==='register'?'Create my account':'Sign in'}</button>
+ <p style="font-size:13px">Honest note: email verification is not active yet, so use a strong password. Your email and password are your key.</p>
+ </div></div>`);}
+window.tqClose=closeChat;
+window.tqAuthMode=m=>{authMode=m;authView();};
+function shrinkImage(file,maxPx,quality){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const s=Math.min(1,maxPx/Math.max(img.width,img.height));const c=document.createElement('canvas');
+  c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',quality));};
+ img.onerror=rej;img.src=url;});}
 function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(f.size>max)return rej(new Error('big'));
  const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
-window.tqAuth=async function(mode){try{const avatar=await fileData($('cAvatar').files[0],150000).catch(()=>{toast('عکس بزرگ است');return''});
- const j=await api(mode,{name:$('cName').value,email:$('cEmail').value,password:$('cPass').value,avatar});
- token=j.token;me=j.user;localStorage.setItem('tq-token',token);toast('خوش آمدی '+me.name);groupList();}
- catch(e){toast({'exists':'این ایمیل حساب دارد، وارد شو','wrong':'ایمیل یا رمز غلط است','bad':'ایمیل درست و رمز حداقل ۸ حرف بنویس','name':'نامت را بنویس','slow':'کمی صبر کن، بعد دوباره کوشش کن','db-not-set':'گفتگو هنوز وصل نشده است، کمی بعد دوباره کوشش کن','server':'مشکل سرور شد، کمی بعد دوباره کوشش کن'}[e.message]||'انترنت یا سرور مشکل دارد، دوباره کوشش کن');}};
-async function groupList(){clearInterval(pollT);cur=null;
- try{groups=(await api('list_groups')).groups;}catch(e){toast('گروه‌ها نیامد');groups=[];}
- const invite=new URLSearchParams(location.search).get('join')||'';
- $('chatIn').innerHTML=`<button class="btn ghost" onclick="closeR()">→ برگشت</button>
- <h1>💬 گروه‌های من</h1><p class="muted">${me.avatar?`<img class="tq-av" src="${me.avatar}">`:''} ${esc(me.name)} · ${esc(me.email)}
- <button class="btn ghost" onclick="tqLogout()">خروج</button></p>
- <div class="card" style="cursor:default"><input id="gName" placeholder="نام گروه تازه"><br><br>
- <button class="btn" onclick="tqCreate()">＋ گروه بساز</button><br><br>
- <input id="gInvite" placeholder="کد دعوت" value="${esc(invite)}" dir="ltr"><br><br>
- <button class="btn ghost" onclick="tqJoin()">به گروه بپیوند</button></div>
- ${groups.map(g=>`<article class="card" onclick="tqOpen(${g.id})"><h2>👥 ${esc(g.name)}</h2>
- <div class="muted">${g.members} عضو ${g.last_id>g.seen_id?'· 🔴 پیام تازه':''}</div>
- <div class="point">${esc(String(g.last_body||'هنوز پیامی نیست').startsWith('data:')?'📎 پیام رسانه‌ای':String(g.last_body||'هنوز پیامی نیست').slice(0,90))}</div></article>`).join('')||'<p class="muted">هنوز گروهی نداری.</p>'}`;}
-window.tqLogout=async()=>{try{await api('logout')}catch(e){}token='';me=null;localStorage.removeItem('tq-token');authView();};
-window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName').value})).group;groups=(await api('list_groups')).groups;toast('گروه ساخته شد');tqOpen(g.id);}catch(e){toast(e.message==='name'?'نام گروه را بنویس':'گروه ساخته نشد، دوباره کوشش کن');}};
-window.tqJoin=async()=>{try{const g=(await api('join',{invite:$('gInvite').value})).group;groups=(await api('list_groups')).groups;toast('به گروه پیوستی');tqOpen(g.id);}catch(e){toast(e.message==='invite'?'کد دعوت درست نیست':'پیوستن نشد، دوباره کوشش کن');}};
-window.tqOpen=async function(id){cur=groups.find(g=>g.id==id)||{id,name:'گروه'};msgs=[];lastId=0;
- $('chatIn').innerHTML=`<div class="tq-head"><button class="btn ghost" onclick="tqBack()">→</button>
- <div><b>👥 ${esc(cur.name)}</b><div class="muted" id="tqSub">…</div></div>
- <button class="btn ghost" onclick="tqMembers()">اعضا</button></div>
- <div id="tqMsgs" class="tq-msgs"></div><div id="tqReply" class="muted"></div>
- <div class="tq-compose"><label class="btn ghost">📎<input id="tqFile" type="file" hidden onchange="tqAttach(this)"></label>
- <textarea id="tqText" rows="1" placeholder="پیام بنویس…" oninput="tqTyping()"></textarea>
- <button class="btn" onclick="tqSend()">بفرست</button></div>`;
- try{msgs=(await api('history',{group_id:id})).messages;lastId=msgs.at(-1)?.id||0;renderMsgs();
-  const m=await api('members',{group_id:id});members=m.members;
-  $('tqSub').textContent=members.length+' عضو';api('seen',{group_id:id,last_id:lastId});}catch(e){toast('پیام‌ها نیامد');}
- clearInterval(pollT);pollT=setInterval(poll,2500);};
+window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textContent='Please wait…';
+ try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkImage(f,320,.82).catch(()=> '');
+  const j=await api(authMode,{name:$('cName')?.value||'',email:$('cEmail').value,password:$('cPass').value,avatar});
+  token=j.token;me=j.user;localStorage.setItem('tq-token',token);startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
+  const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
+ catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
+  toast({exists:'This email already has an account — sign in',wrong:'Email or password is wrong',bad:'Write a correct email and a password of at least 8 characters',name:'Write your name',slow:'Too many tries — wait a little',server:'Server problem — try again soon'}[e.message]||'No connection — try again');}};
+async function groupList(keep){clearInterval(pollT);cur=null;
+ try{groups=(await api('list_groups')).groups;}catch(e){if(!keep)toast('Chats could not load');}
+ const totalUnread=groups.reduce((a,g)=>a+(+g.unread||0),0);
+ document.title=(totalUnread?'('+totalUnread+') ':'')+'Tafhimul Quran Chat';
+ const q=searchQ.toLowerCase(),shown=groups.filter(g=>!q||g.name.toLowerCase().includes(q)||preview(g).toLowerCase().includes(q));
+ shell(`<div class="tq-top"><button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
+ <div class="tq-grow"><h1>Chats</h1><div class="sub">${esc(me.name)} · online</div></div>
+ <button class="tq-icon" onclick="tqNotify()" aria-label="Notifications">${Notification&&Notification.permission==='granted'?'🔔':'🔕'}</button>
+ <button class="tq-icon" onclick="tqProfile()" aria-label="Profile">${me.avatar?`<img class="tq-ava" style="--s:34px" src="${me.avatar}">`:'👤'}</button></div>
+ <div class="tq-search">🔍<input id="tqSearch" placeholder="Search chats" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)"></div>
+ <div class="tq-list">${shown.map(g=>`<button class="tq-row" onclick="tqOpen(${g.id})">
+  ${avatar(g.name,g.photo,54,(+g.online_count)>1)}
+  <span class="tq-grow"><span class="nm">${esc(g.name)} ${g.active_call_id?'📞':''}</span>
+  <span class="pv" style="display:block">${esc(preview(g))}</span></span>
+  <span style="text-align:right"><span class="tm">${g.last_at?clock(g.last_at):''}</span>
+  ${+g.unread?`<span class="tq-unread">${g.unread}</span>`:''}</span></button>`).join('')
+  ||`<div class="tq-empty"><div class="big">🌙</div><b>No groups yet</b><br>Create a group or join with an invite code.<br>Tap the gold ＋ button.</div>`}</div>
+ <button class="tq-fab" onclick="tqNewSheet()" aria-label="New group">＋</button>`);
+ const si=$('tqSearch');if(si&&document.activeElement!==si&&searchQ){si.focus();si.setSelectionRange(si.value.length,si.value.length);}
+ clearInterval(listT);listT=setInterval(async()=>{if(cur)return;const before=groups.reduce((a,g)=>a+(+g.unread||0),0);
+  try{const ng=(await api('list_groups')).groups;const after=ng.reduce((a,g)=>a+(+g.unread||0),0);
+   if(after>before){const g=ng.find(x=>+x.unread>0);notify('New message in '+(g?g.name:'Tafhimul Quran Chat'),g?preview(g):'');}
+   groups=ng;if(!document.querySelector('.tq-sheetwrap'))groupList(true);}catch(e){}},7000);}
+window.tqSearchChats=v=>{searchQ=v;groupList(true);};
+window.tqNotify=async()=>{if(!('Notification' in window))return toast('Notifications are not supported on this phone');
+ const p=await Notification.requestPermission();toast(p==='granted'?'Notifications on while the app is open 🔔':'Notifications are off');groupList(true);};
+function notify(title,body){if(document.visibilityState==='visible'&&cur)return;
+ if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body,icon:'assets/icon-192.png'});}catch(e){}}
+ toast(title);}
+function sheet(html){closeSheet();const d=document.createElement('div');d.className='tq-sheetwrap';d.id='tqSheet';
+ d.innerHTML=`<div class="tq-sheet"><div class="tq-grab"></div>${html}</div>`;
+ d.onclick=e=>{if(e.target===d)closeSheet();};document.body.appendChild(d);}
+function closeSheet(){$('tqSheet')?.remove();}
+window.tqSheetClose=closeSheet;
+window.tqNewSheet=()=>sheet(`<h2>New group</h2>
+ <input class="tq-field" id="gName" placeholder="Group name">
+ <input class="tq-field" id="gDesc" placeholder="Description (optional)">
+ <button class="tq-btn" onclick="tqCreate()">Create group</button>
+ <h2 style="margin-top:26px">Join a group</h2>
+ <input class="tq-field" id="gInvite" placeholder="Invite code">
+ <button class="tq-btn ghost" onclick="tqJoin()">Join with code</button>`);
+function joinSheet(code){sheet(`<h2>Join group</h2><p style="color:#a9bfa9">You opened an invite link.</p>
+ <input class="tq-field" id="gInvite" value="${esc(code)}"><button class="tq-btn" onclick="tqJoin()">Join group</button>`);}
+window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName').value})).group;
+ if($('gDesc').value)await api('group_update',{group_id:g.id,name:g.name,description:$('gDesc').value}).catch(()=>{});
+ closeSheet();groups=(await api('list_groups')).groups;toast('Group created 🎉');tqOpen(g.id);}
+ catch(e){toast(e.message==='name'?'Write a group name':'Group could not be created');}};
+window.tqJoin=async()=>{try{const g=(await api('join',{invite:$('gInvite').value})).group;closeSheet();
+ groups=(await api('list_groups')).groups;toast('You joined '+g.name);tqOpen(g.id);}
+ catch(e){toast(e.message==='invite'?'Invite code is not correct':'Could not join — try again');}};
+window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${avatar(me.name,me.avatar,92,true)}</div>
+ <input class="tq-field" id="pName" value="${esc(me.name)}" placeholder="Your name">
+ <input class="tq-field" id="pBio" value="${esc(me.bio||'')}" placeholder="Bio — a few words about you">
+ <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
+ <div style="color:#a9bfa9;font-size:14px;margin:8px 2px">${esc(me.email)}</div>
+ <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
+ <button class="tq-btn danger" onclick="tqLogout()">Sign out</button>`);
+window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
+ if(f)avatar=await shrinkImage(f,320,.82);
+ const j=await api('profile',{name:$('pName').value,bio:$('pBio').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
+ catch(e){toast('Profile could not be saved');}};
+window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');closeSheet();authView();};
+window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
+ shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
+ <button style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;flex:1;min-width:0;cursor:pointer" onclick="tqGroupInfo()">
+ <span id="tqHeadAv">${avatar(cur.name,cur.photo,44)}</span>
+ <span class="tq-grow"><span style="font-weight:800;font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(cur.name)}</span>
+ <span class="sub" id="tqSub">connecting…</span></span></button>
+ <button class="tq-icon" onclick="tqStartCall()" aria-label="Voice call">📞</button>
+ <button class="tq-icon" onclick="tqSearchSheet()" aria-label="Search">🔍</button></div>
+ <div id="tqPin"></div><div id="tqCallBar"></div>
+ <div class="tq-msgs" id="tqMsgs"><div class="tq-empty">Loading messages…</div></div>
+ <div class="tq-compose"><div id="tqReply"></div>
+ <div class="tq-emoji" id="tqEmoji">${Object.entries(EMOJI).map(([k,v])=>`<h4>${k}</h4><div>${v.split(' ').map(e=>`<button onclick="tqEmojiPick('${e}')">${e}</button>`).join('')}</div>`).join('')}</div>
+ <div id="tqRecBox"></div>
+ <div class="tq-bar" id="tqBar">
+ <button class="tq-icon" onclick="tqEmojiToggle()" aria-label="Emoji">😊</button>
+ <textarea class="tq-input" id="tqText" rows="1" placeholder="Message" dir="auto"></textarea>
+ <button class="tq-icon" onclick="tqAttachSheet()" aria-label="Attach">📎</button>
+ <button class="tq-send" id="tqSendBtn" onclick="tqSendOrMic()" aria-label="Send">🎤</button></div></div>`);
+ const ta=$('tqText');ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(130,ta.scrollHeight)+'px';
+  $('tqSendBtn').textContent=ta.value.trim()?'➤':'🎤';tqTyping();});
+ ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();tqSend();}});
+ ta.addEventListener('focus',()=>$('tqEmoji').classList.remove('open'));
+ try{const [h,m]=await Promise.all([api('history',{group_id:id}),api('members',{group_id:id})]);
+  msgs=h.messages;lastId=msgs.at(-1)?.id||0;members=m.members;seenRows=m.seen;role=m.role;if(m.group)cur={...cur,...m.group};callInfo=m.call;
+  renderHead();renderMsgs();api('seen',{group_id:id,last_id:lastId}).catch(()=>{});}
+ catch(e){toast('Messages could not load');}
+ clearInterval(pollT);pollT=setInterval(poll,2000);};
 window.tqBack=()=>groupList();
-async function poll(){if(!cur)return;try{const j=await api('poll',{group_id:cur.id,after:lastId});
+function renderHead(){const sub=$('tqSub');if(!sub)return;
+ const typing=seenRows.filter(s=>s.user_id!=me.id&&s.typing_until&&new Date(s.typing_until)>new Date())
+  .map(s=>members.find(m=>m.id==s.user_id)?.name?.split(' ')[0]).filter(Boolean);
+ const online=members.filter(isOnline).length;
+ sub.textContent=typing.length?typing.join(', ')+' is typing…':members.length+' members'+(online?' · '+online+' online':'');
+ const pin=msgs.filter(m=>m.pinned&&!m.deleted).at(-1);
+ $('tqPin').innerHTML=pin?`<div class="tq-pinbar" onclick="tqJump(${pin.id})">📌<span class="tq-grow"><b>Pinned message</b><br><span style="color:#a9bfa9">${esc(pin.kind==='text'?pin.body.slice(0,90):pin.kind)}</span></span>›</div>`:'';
+ $('tqCallBar').innerHTML=callInfo&&!inCall?`<div class="tq-callbar">📞<span class="tq-grow"><b>Voice call is live</b><br><span style="color:#a9bfa9">${(callInfo.participants||[]).length} in the call</span></span><button onclick="tqStartCall()">Join</button></div>`:'';
+ const ha=$('tqHeadAv');if(ha)ha.innerHTML=avatar(cur.name,cur.photo,44,online>1);}
+async function poll(){if(!cur)return;try{const j=await api('poll',{group_id:cur.id,after:lastId,since});
+ since=j.now||new Date().toISOString();seenRows=j.seen;if(j.members)members=j.members;callInfo=j.call;
+ let changed=false;
+ for(const c of j.changes||[]){const i=msgs.findIndex(m=>m.id==c.id);
+  if(i>=0){msgs[i]={...msgs[i],...c,body:c.kind==='text'||c.deleted?c.body:msgs[i].body};changed=true;}}
  const fresh=j.messages.filter(m=>!msgs.some(x=>x.id===m.id));
- if(fresh.length){msgs.push(...fresh);lastId=Math.max(lastId,...fresh.map(m=>m.id));renderMsgs(true);
-  api('seen',{group_id:cur.id,last_id:lastId});}
- const typing=j.seen.filter(s=>s.user_id!=me.id&&new Date(s.typing_until)>new Date());
- const sub=$('tqSub');if(sub)sub.textContent=typing.length?'در حال نوشتن…':members.length+' عضو';
- }catch(e){}}
-let typingAt=0;window.tqTyping=()=>{if(Date.now()-typingAt>4000&&cur){typingAt=Date.now();api('typing',{group_id:cur.id}).catch(()=>{});}};
-function bodyHtml(m){if(m.deleted)return '<i class="muted">پیام حذف شد</i>';
- if(m.kind==='photo')return `<img class="tq-photo" src="${m.body}">`;
- if(m.kind==='voice')return `<audio controls src="${m.body}"></audio>`;
- if(m.kind==='file')return `<a href="${m.body}" download="file">📎 فایل را بگیر</a>`;
- return esc(m.body).replace(/\n/g,'<br>');}
-function renderMsgs(keep){const box=$('tqMsgs');if(!box)return;const near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
- box.innerHTML=msgs.map(m=>{const mine=m.sender==me.id;const reacts=(m.reactions||[]).map(r=>r.emoji).join(' ');
+ if(fresh.length){msgs.push(...fresh);msgs.sort((a,b)=>a.id-b.id);lastId=Math.max(lastId,...fresh.map(m=>m.id));changed=true;
+  api('seen',{group_id:cur.id,last_id:lastId}).catch(()=>{});
+  const other=fresh.filter(m=>m.sender!=me.id);
+  if(other.length&&document.visibilityState!=='visible')notify(cur.name,other.at(-1).sender_name+': '+(other.at(-1).kind==='text'?other.at(-1).body.slice(0,80):other.at(-1).kind));}
+ if(changed)renderMsgs(true);renderHead();}catch(e){}}
+let typingAt=0;function tqTyping(){if(cur&&Date.now()-typingAt>4000){typingAt=Date.now();api('typing',{group_id:cur.id}).catch(()=>{});}}
+function ticks(m){if(m.sender!=me.id)return '';
+ const seenBy=seenRows.some(s=>s.user_id!=me.id&&+s.last_id>=+m.id);
+ const delivered=members.some(u=>u.id!=me.id&&u.last_seen&&new Date(u.last_seen)>=new Date(m.created_at));
+ if(seenBy)return ' <span class="tq-tick">✓✓</span>';if(delivered)return ' ✓✓';return ' ✓';}
+function metaOf(m){try{return JSON.parse(m.meta||'{}');}catch(e){return {};}}
+function bodyHtml(m){if(m.deleted)return '<i style="color:#a9bfa9">This message was deleted</i>';
+ const meta=metaOf(m);
+ if(m.kind==='photo')return `<img class="tq-photo" src="${m.body}" onclick="tqPhoto(this.src)" alt="Photo">`;
+ if(m.kind==='video')return `<video class="tq-video" src="${m.body}" controls playsinline></video>`;
+ if(m.kind==='voice')return `<span class="tq-voice"><span style="font-size:24px">🎤</span><audio controls src="${m.body}"></audio><span style="color:#a9bfa9;font-size:12px">${meta.dur?meta.dur+'s':''}</span></span>`;
+ if(m.kind==='file')return `<a class="tq-file" href="${m.body}" download="${esc(meta.name||'file')}"><span style="font-size:28px">📄</span><span><b>${esc(meta.name||'File')}</b><br><small style="color:#a9bfa9">Tap to download</small></span></a>`;
+ return `<span class="txt" dir="auto">${esc(m.body)}</span>`;}
+window.tqPhoto=src=>sheet(`<img src="${src}" style="width:100%;border-radius:20px" alt="Photo">
+ <a class="tq-btn" style="display:block;text-align:center;text-decoration:none" href="${src}" download="photo.jpg">Save photo</a>`);
+function renderMsgs(keep){const box=$('tqMsgs');if(!box)return;
+ const near=box.scrollHeight-box.scrollTop-box.clientHeight<180;let lastDay='',lastSender=null,lastTime=0;
+ box.innerHTML=msgs.map(m=>{const mine=m.sender==me.id;const day=dayLabel(m.created_at);
+  const head=day!==lastDay?`<div class="tq-day">${day}</div>`:'';lastDay=day;
+  const grouped=lastSender==m.sender&&(new Date(m.created_at)-lastTime)<300000;lastSender=m.sender;lastTime=new Date(m.created_at);
   const rep=m.reply_to?msgs.find(x=>x.id==m.reply_to):null;
-  return `<div class="tq-b ${mine?'mine':''}" onclick="tqMenu(${m.id})">
-  <div class="muted">${m.sender_avatar?`<img class="tq-av" src="${m.sender_avatar}">`:''} ${esc(m.sender_name)} · ${new Date(m.created_at).toLocaleTimeString('fa',{hour:'2-digit',minute:'2-digit'})}${m.edited?' · ویرایش شد':''}</div>
-  ${rep?`<div class="point">↩ ${esc(String(rep.body).slice(0,70))}</div>`:''}<div>${bodyHtml(m)}</div>
-  ${reacts?`<div>${reacts}</div>`:''}</div>`;}).join('')||'<p class="muted">اولین پیام را تو بنویس 🌙</p>';
- if(!keep||near)box.scrollTop=box.scrollHeight;}
-window.tqSend=async function(){const t=$('tqText').value.trim();if(!t)return;
- try{if(editId){await api('edit',{group_id:cur.id,id:editId,body:t});const m=msgs.find(x=>x.id===editId);if(m){m.body=t;m.edited=true;}editId=null;renderMsgs(true);}
-  else{const j=await api('send',{group_id:cur.id,body:t,reply_to:replyTo,cid:Date.now()+'-'+Math.random()});
+  const reacts={};(m.reactions||[]).forEach(r=>reacts[r.emoji]=(reacts[r.emoji]||0)+1);
+  return head+`<div class="tq-line ${mine?'mine':''}" id="tqm-${m.id}">
+  ${!mine?`<span style="width:32px;flex:0 0 32px">${grouped?'':avatar(m.sender_name,m.sender_avatar,32,isOnline(members.find(u=>u.id==m.sender)))}</span>`:''}
+  <div class="tq-b" oncontextmenu="event.preventDefault();tqMenu(${m.id})">
+  <button class="tq-menu-btn" onclick="tqMenu(${m.id})" aria-label="Message options">⌄</button>
+  ${!mine&&!grouped?`<div class="who" style="color:hsl(${hue(m.sender_name)},70%,72%)">${esc(m.sender_name)}</div>`:''}
+  ${m.forwarded?'<div class="tq-fwd">Forwarded</div>':''}
+  ${rep?`<div class="tq-quote" onclick="tqJump(${rep.id})"><b>${esc(rep.sender_name||'')}</b><br>${esc(rep.deleted?'Deleted message':rep.kind==='text'?rep.body.slice(0,90):rep.kind)}</div>`:''}
+  ${bodyHtml(m)}<span class="tq-meta">${m.pinned?'📌 ':''}${m.edited?'edited · ':''}${clock(m.created_at)}${ticks(m)}</span>
+  ${Object.keys(reacts).length?`<div class="tq-reacts">${Object.entries(reacts).map(([e,n])=>`<span>${e}${n>1?' '+n:''}</span>`).join('')}</div>`:''}
+  </div></div>`;}).join('')||'<div class="tq-empty"><div class="big">🌙</div><b>No messages yet</b><br>Write the first kind word.</div>';
+ if(!keep||near)box.scrollTop=box.scrollHeight;renderHead();}
+window.tqJump=id=>{const el=$('tqm-'+id);if(!el)return toast('Message is not loaded');
+ el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('.tq-b')?.classList.add('tq-flash');};
+window.tqEmojiToggle=()=>$('tqEmoji').classList.toggle('open');
+window.tqEmojiPick=e=>{const ta=$('tqText');ta.value+=e;ta.dispatchEvent(new Event('input'));ta.focus();};
+window.tqSendOrMic=()=>{if($('tqText').value.trim())tqSend();else tqRecord();};
+window.tqSend=async function(){const ta=$('tqText'),t=ta.value.trim();if(!t)return;ta.value='';ta.style.height='auto';$('tqSendBtn').textContent='🎤';
+ try{if(editId){const id=editId;editId=null;await api('edit',{group_id:cur.id,id,body:t});
+   const m=msgs.find(x=>x.id===id);if(m){m.body=t;m.edited=true;}renderMsgs(true);clearReply();}
+  else{const cid=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
+   const j=await api('send',{group_id:cur.id,body:t,reply_to:replyTo,cid});
    j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
-   if(!msgs.some(x=>x.id===j.message.id))msgs.push(j.message);lastId=Math.max(lastId,j.message.id);renderMsgs();}
-  $('tqText').value='';replyTo=null;$('tqReply').textContent='';}catch(e){toast('پیام نرفت');}};
-window.tqAttach=async function(inp){const f=inp.files[0];if(!f)return;
- const kind=f.type.startsWith('image/')?'photo':f.type.startsWith('audio/')?'voice':'file';
- try{const data=await fileData(f,500000);const j=await api('send',{group_id:cur.id,body:data,kind,cid:Date.now()+'-'+Math.random()});
-  j.message.sender_name=me.name;j.message.reactions=[];msgs.push(j.message);lastId=Math.max(lastId,j.message.id);renderMsgs();}
- catch(e){toast('فایل بزرگ است (حداکثر حدود نیم مگابایت)');}inp.value='';};
+   if(!msgs.some(x=>x.id===j.message.id))msgs.push(j.message);lastId=Math.max(lastId,j.message.id);clearReply();renderMsgs();}}
+ catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));toast('Message did not send — tap send again');}};
+function clearReply(){replyTo=null;editId=null;const r=$('tqReply');if(r)r.innerHTML='';}
+window.tqClearReply=clearReply;
+window.tqAttachSheet=()=>sheet(`<h2>Attach</h2>
+ <button class="tq-act" onclick="tqPick('image/*','photo')">🖼️ Photo</button>
+ <button class="tq-act" onclick="tqPick('video/*','video')">🎬 Video <small style="color:#a9bfa9">small, under 500 KB</small></button>
+ <button class="tq-act" onclick="tqPick('*/*','file')">📎 File <small style="color:#a9bfa9">under 500 KB</small></button>
+ <input id="tqFile" type="file" hidden>`);
+window.tqPick=(accept,kind)=>{const inp=$('tqFile');inp.accept=accept;inp.onchange=()=>tqAttach(inp,kind);inp.click();};
+window.tqAttach=async function(inp,kind){const f=inp.files[0];if(!f)return;closeSheet();toast('Sending…');
+ try{let data,meta={name:f.name};
+  if(kind==='photo')data=await shrinkImage(f,1280,.82);
+  else data=await fileData(f,500000);
+  const j=await api('send',{group_id:cur.id,body:data,kind,meta:JSON.stringify(meta),reply_to:replyTo,cid:Date.now()+'-'+Math.random()});
+  j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
+  msgs.push(j.message);lastId=Math.max(lastId,j.message.id);clearReply();renderMsgs();}
+ catch(e){toast(e.message==='big'?'Too big — maximum about 500 KB':'Could not send this file');}};
+window.tqRecord=async function(){if(rec)return;
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  rec=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000});
+  recChunks=[];recStart=Date.now();
+  rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const dur=Math.max(1,Math.round((Date.now()-recStart)/1000));
+   const blob=new Blob(recChunks,{type:rec.mimeType||'audio/webm'});rec=null;$('tqRecBox').innerHTML='';$('tqBar').style.display='flex';
+   if(dur<1||blob.size<800)return;
+   if(blob.size>500000)return toast('Voice is too long — keep it under about 2 minutes');
+   toast('Sending voice…');
+   try{const data=await fileData(blob,500000);
+    const j=await api('send',{group_id:cur.id,body:data,kind:'voice',meta:JSON.stringify({dur}),reply_to:replyTo,cid:Date.now()+'-'+Math.random()});
+    j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
+    msgs.push(j.message);lastId=Math.max(lastId,j.message.id);clearReply();renderMsgs();}
+   catch(e){toast('Voice did not send');}};
+  rec.start(250);$('tqBar').style.display='none';
+  $('tqRecBox').innerHTML=`<div class="tq-rec"><span class="pulse"></span><b id="tqRecTime">0:00</b><span style="color:#e8b4b4">Recording…</span>
+  <span class="tq-grow"></span><button class="tq-icon" onclick="tqRecCancel()" aria-label="Cancel">🗑</button>
+  <button class="tq-send" onclick="tqRecSend()" aria-label="Send voice">➤</button></div>`;
+  clearInterval(recT);recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);
+   const el=$('tqRecTime');if(el)el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+   if(s>=120)tqRecSend();},250);}
+ catch(e){toast('Microphone is not allowed — allow it in browser settings');}};
+window.tqRecSend=()=>{clearInterval(recT);if(rec&&rec.state!=='inactive')rec.stop();};
+window.tqRecCancel=()=>{clearInterval(recT);if(rec){rec.onstop=null;rec.stream?.getTracks().forEach(t=>t.stop());
+ if(rec.state!=='inactive')rec.stop();rec=null;}$('tqRecBox').innerHTML='';$('tqBar').style.display='flex';};
 window.tqMenu=function(id){const m=msgs.find(x=>x.id===id);if(!m||m.deleted)return;const mine=m.sender==me.id;
- const acts=['❤️ واکنش','↩ پاسخ'];if(mine&&m.kind==='text')acts.push('✏️ ویرایش');if(mine)acts.push('🗑 حذف');
- if(!mine)acts.push('🚩 گزارش','⛔ بند کردن فرستنده');
- const pick=prompt(acts.map((a,i)=>(i+1)+'. '+a).join('\n')+'\nشماره را بنویس');const act=acts[+pick-1];if(!act)return;
- if(act.includes('واکنش'))api('react',{group_id:cur.id,id,emoji:'❤️'}).then(()=>{m.reactions=[...(m.reactions||[]),{emoji:'❤️',user_id:me.id}];renderMsgs(true);});
- if(act.includes('پاسخ')){replyTo=id;$('tqReply').textContent='↩ پاسخ به: '+String(m.body).slice(0,60);$('tqText').focus();}
- if(act.includes('ویرایش')){editId=id;$('tqText').value=m.body;$('tqText').focus();}
- if(act.includes('حذف')&&confirm('حذف شود؟'))api('delete',{group_id:cur.id,id}).then(()=>{m.deleted=true;m.body='';renderMsgs(true);});
- if(act.includes('گزارش'))api('report',{group_id:cur.id,id,reason:'user'}).then(()=>toast('گزارش ثبت شد'));
- if(act.includes('بند'))api('block',{group_id:cur.id,user_id:m.sender}).then(()=>{msgs=msgs.filter(x=>x.sender!=m.sender);renderMsgs(true);toast('بند شد');});};
-window.tqMembers=async function(){const m=await api('members',{group_id:cur.id});members=m.members;
+ sheet(`<div class="tq-quick">${['❤️','👍','😂','😮','😢','🤲'].map(e=>`<button onclick="tqReact(${id},'${e}')">${e}</button>`).join('')}</div>
+ <button class="tq-act" onclick="tqReply(${id})">↩️ Reply</button>
+ ${m.kind==='text'?`<button class="tq-act" onclick="tqCopy(${id})">📋 Copy text</button>`:''}
+ <button class="tq-act" onclick="tqForwardSheet(${id})">➡️ Forward</button>
+ ${role==='admin'?`<button class="tq-act" onclick="tqPin(${id},${m.pinned?'false':'true'})">📌 ${m.pinned?'Unpin':'Pin'} message</button>`:''}
+ ${mine&&m.kind==='text'?`<button class="tq-act" onclick="tqEdit(${id})">✏️ Edit</button>`:''}
+ <button class="tq-act" onclick="tqDeleteMe(${id})">🙈 Delete for me</button>
+ ${mine||role==='admin'?`<button class="tq-act danger" onclick="tqDeleteAll(${id})">🗑 Delete for everyone</button>`:''}
+ ${!mine?`<button class="tq-act" onclick="tqReport(${id})">🚩 Report</button>
+ <button class="tq-act danger" onclick="tqBlock(${m.sender})">⛔ Block sender</button>`:''}`);};
+window.tqReact=async(id,e)=>{closeSheet();try{await api('react',{group_id:cur.id,id,emoji:e});
+ const m=msgs.find(x=>x.id===id);m.reactions=(m.reactions||[]).filter(r=>r.user_id!=me.id);
+ if(!(m.reactions||[]).some(r=>r.emoji===e&&r.user_id==me.id))m.reactions.push({emoji:e,user_id:me.id});
+ renderMsgs(true);}catch(err){toast('Reaction did not save');}};
+window.tqReply=id=>{closeSheet();replyTo=id;editId=null;const m=msgs.find(x=>x.id===id);
+ $('tqReply').innerHTML=`<div class="tq-replybar">↩️<span class="tq-grow"><b>Reply to ${esc(m.sender_name||'')}</b><br>${esc(m.kind==='text'?m.body.slice(0,80):m.kind)}</span>
+ <button class="tq-icon" onclick="tqClearReply()">✕</button></div>`;$('tqText').focus();};
+window.tqCopy=async id=>{closeSheet();try{await navigator.clipboard.writeText(msgs.find(x=>x.id===id).body);toast('Copied ✓');}catch(e){toast('Copy is not allowed here');}};
+window.tqEdit=id=>{closeSheet();editId=id;replyTo=null;const m=msgs.find(x=>x.id===id);const ta=$('tqText');
+ ta.value=m.body;ta.dispatchEvent(new Event('input'));ta.focus();
+ $('tqReply').innerHTML=`<div class="tq-replybar">✏️<span class="tq-grow"><b>Edit message</b></span><button class="tq-icon" onclick="tqClearReply()">✕</button></div>`;};
+window.tqPin=async(id,pinned)=>{closeSheet();try{await api('pin',{group_id:cur.id,id,pinned});
+ msgs.forEach(m=>{if(m.id===id)m.pinned=pinned;});renderMsgs(true);toast(pinned?'Pinned 📌':'Unpinned');}catch(e){toast('Only admins can pin');}};
+window.tqDeleteMe=async id=>{closeSheet();try{await api('delete_me',{group_id:cur.id,id});
+ msgs=msgs.filter(m=>m.id!==id);renderMsgs(true);toast('Deleted for you');}catch(e){toast('Could not delete');}};
+window.tqDeleteAll=id=>sheet(`<h2>Delete for everyone?</h2><p style="color:#a9bfa9">Everyone in the group will see “This message was deleted”.</p>
+ <button class="tq-btn danger" onclick="tqDeleteAllGo(${id})">Delete for everyone</button>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Cancel</button>`);
+window.tqDeleteAllGo=async id=>{closeSheet();try{await api('delete',{group_id:cur.id,id});
+ const m=msgs.find(x=>x.id===id);if(m){m.deleted=true;m.body='';m.pinned=false;}renderMsgs(true);}catch(e){toast('Could not delete');}};
+window.tqReport=async id=>{closeSheet();try{await api('report',{group_id:cur.id,id,reason:'user report'});toast('Report saved. Thank you.');}catch(e){toast('Report did not save');}};
+window.tqBlock=async uid=>{closeSheet();try{await api('block',{group_id:cur.id,user_id:uid});
+ msgs=msgs.filter(m=>m.sender!=uid);renderMsgs(true);toast('Sender blocked');}catch(e){toast('Could not block');}};
+window.tqForwardSheet=async id=>{try{groups=(await api('list_groups')).groups;}catch(e){}
+ sheet(`<h2>Forward to…</h2>${groups.map(g=>`<button class="tq-act" onclick="tqForward(${id},${g.id})">${avatar(g.name,g.photo,40)} ${esc(g.name)}</button>`).join('')||'<p style="color:#a9bfa9">No groups.</p>'}`);};
+window.tqForward=async(id,target)=>{closeSheet();try{await api('forward',{group_id:cur.id,id,target_group_id:target,cid:Date.now()+'-'+Math.random()});
+ toast('Forwarded ✓');if(target==cur.id)poll();}catch(e){toast('Forward did not work');}};
+window.tqSearchSheet=()=>sheet(`<h2>Search in ${esc(cur.name)}</h2>
+ <input class="tq-field" id="tqQ" placeholder="Search messages" onkeydown="if(event.key==='Enter')tqDoSearch()">
+ <button class="tq-btn" onclick="tqDoSearch()">Search</button><div id="tqResults"></div>`);
+window.tqDoSearch=async()=>{const q=$('tqQ').value.trim();if(!q)return;$('tqResults').innerHTML='<p style="color:#a9bfa9">Searching…</p>';
+ try{const j=await api('search',{group_id:cur.id,q});
+  $('tqResults').innerHTML=j.messages.map(m=>`<button class="tq-act" onclick="tqSheetClose();tqJump(${m.id})">
+  <span class="tq-grow"><b>${esc(m.sender_name)}</b> · ${clock(m.created_at)}<br><span dir="auto">${esc(m.body.slice(0,110))}</span></span></button>`).join('')
+  ||'<p style="color:#a9bfa9">Nothing found.</p>';}catch(e){$('tqResults').innerHTML='<p>Search failed.</p>';}};
+window.tqGroupInfo=async()=>{try{const m=await api('members',{group_id:cur.id});members=m.members;seenRows=m.seen;role=m.role;if(m.group)cur={...cur,...m.group};}catch(e){}
  const link=location.origin+location.pathname+'?join='+(cur.invite||'');
- alert('اعضا:\n'+members.map(x=>'• '+x.name+(x.role==='admin'?' (مدیر)':'')).join('\n')+
-  (cur.invite?'\n\nکد دعوت: '+cur.invite+'\nلینک دعوت:\n'+link:''));
- if(m.role==='admin'){const name=prompt('مدیر هستی. برای بیرون کردن عضو نامش را بنویس، یا خالی بگذار'); 
-  const u=members.find(x=>x.name===name&&x.id!=me.id);
-  if(u&&confirm(u.name+' بیرون شود؟')){await api('remove_member',{group_id:cur.id,user_id:u.id});toast('بیرون شد');}}};
+ sheet(`<div style="text-align:center">${avatar(cur.name,cur.photo,92)}<h2>${esc(cur.name)}</h2>
+ <p style="color:#a9bfa9;margin:0">${esc(cur.description||'Group chat')}</p>
+ <p style="color:#a9bfa9">${members.length} members · ${members.filter(isOnline).length} online</p></div>
+ <button class="tq-act" onclick="tqCopyInvite()">🔗 Copy invite link</button>
+ <button class="tq-act" onclick="tqShareInvite()">📤 Share invite</button>
+ <div style="color:#a9bfa9;font-size:13px;word-break:break-all;padding:0 8px">Code: <b>${esc(cur.invite||'')}</b><br>${esc(link)}</div>
+ ${role==='admin'?`<button class="tq-act" onclick="tqGroupEdit()">✏️ Edit group</button>
+ <button class="tq-act" onclick="tqRotateInvite()">🔄 New invite code</button>`:''}
+ <h2 style="margin-top:20px">Members</h2>
+ ${members.map(u=>`<div class="tq-member">${avatar(u.name,u.avatar,46,isOnline(u))}
+ <span class="tq-grow"><span class="nm">${esc(u.name)}${u.id==me.id?' (you)':''}</span>
+ <span class="sub" style="display:block">${u.bio?esc(u.bio)+' · ':''}${lastSeen(u)}</span></span>
+ ${u.role==='admin'?'<span class="tq-badge">admin</span>':''}
+ ${role==='admin'&&u.id!=me.id?`<button class="tq-icon" onclick="tqRemove(${u.id},'${esc(u.name).replace(/'/g,'')}')" aria-label="Remove">✕</button>`:''}</div>`).join('')}
+ <button class="tq-btn danger" onclick="tqLeave()">Leave group</button>`);};
+window.tqCopyInvite=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+'?join='+cur.invite);toast('Invite link copied ✓');}catch(e){toast('Copy is not allowed here');}};
+window.tqShareInvite=async()=>{const url=location.origin+location.pathname+'?join='+cur.invite;
+ if(navigator.share){try{await navigator.share({title:cur.name,text:'Join our Tafhimul Quran group',url});}catch(e){}}
+ else tqCopyInvite();};
+window.tqRotateInvite=async()=>{try{const j=await api('rotate_invite',{group_id:cur.id});cur.invite=j.invite;toast('New invite code ready');tqGroupInfo();}catch(e){toast('Could not change code');}};
+window.tqGroupEdit=()=>sheet(`<h2>Edit group</h2><div style="text-align:center">${avatar(cur.name,cur.photo,84)}</div>
+ <input class="tq-field" id="geName" value="${esc(cur.name)}" placeholder="Group name">
+ <input class="tq-field" id="geDesc" value="${esc(cur.description||'')}" placeholder="Description">
+ <label style="color:#a9bfa9;font-size:14px">Group photo<input class="tq-field" id="gePhoto" type="file" accept="image/*"></label>
+ <button class="tq-btn" onclick="tqGroupSave()">Save</button>`);
+window.tqGroupSave=async()=>{try{let photo=cur.photo;const f=$('gePhoto').files[0];if(f)photo=await shrinkImage(f,420,.82);
+ const j=await api('group_update',{group_id:cur.id,name:$('geName').value,description:$('geDesc').value,photo});
+ cur={...cur,...j.group};closeSheet();toast('Group saved ✓');tqOpen(cur.id);}catch(e){toast('Group could not be saved');}};
+window.tqRemove=(uid,name)=>sheet(`<h2>Remove ${esc(name)}?</h2><p style="color:#a9bfa9">They will leave the group and cannot read new messages.</p>
+ <button class="tq-btn danger" onclick="tqRemoveGo(${uid})">Remove member</button>
+ <button class="tq-btn ghost" onclick="tqGroupInfo()">Cancel</button>`);
+window.tqRemoveGo=async uid=>{try{await api('remove_member',{group_id:cur.id,user_id:uid});toast('Member removed');tqGroupInfo();}catch(e){toast('Could not remove');}};
+window.tqLeave=()=>sheet(`<h2>Leave ${esc(cur.name)}?</h2><p style="color:#a9bfa9">You can join again with an invite code.</p>
+ <button class="tq-btn danger" onclick="tqLeaveGo()">Leave group</button>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Stay</button>`);
+window.tqLeaveGo=async()=>{try{await api('leave',{group_id:cur.id});closeSheet();toast('You left the group');groupList();}catch(e){toast('Could not leave');}};
+// ---- Voice call: WebRTC mesh, signaling through the group API. Rings only while app is open. ----
+let inCall=false,callId=null,localStream=null,peers={},callPollT=null,callStart=0,callTimerT=null,muted=false,signalAfter=0,callParts=[];
+window.tqStartCall=async function(){if(inCall)return;
+ try{localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+ catch(e){return toast('Microphone is not allowed — allow it to call');}
+ try{const j=await api('call_start',{group_id:cur.id});callId=j.call.id;inCall=true;muted=false;signalAfter=0;callStart=Date.now();
+  callParts=[{id:me.id,name:me.name,avatar:me.avatar}];showCall('Connecting…');
+  clearInterval(callPollT);callPollT=setInterval(callPoll,1000);callPoll();
+  clearInterval(callTimerT);callTimerT=setInterval(()=>{const el=$('tqCallTime');if(el){const s=Math.floor((Date.now()-callStart)/1000);
+   el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}},1000);}
+ catch(e){localStream?.getTracks().forEach(t=>t.stop());toast('Call could not start');}};
+function showCall(status){document.querySelectorAll('.tq-call').forEach(x=>x.remove());
+ const d=document.createElement('div');d.className='tq-call';d.id='tqCall';
+ d.innerHTML=`<div style="font-size:40px">📞</div><h2>${esc(cur.name)}</h2>
+ <div class="st" id="tqCallStatus">${esc(status)}</div><div class="st" id="tqCallTime">0:00</div>
+ <div class="tq-tiles" id="tqTiles"></div>
+ <div class="tq-callbtns">
+ <button id="tqMute" onclick="tqMute()" aria-label="Mute">🎤</button>
+ <button onclick="tqSpeaker()" aria-label="Speaker">🔊</button>
+ <button class="end" onclick="tqEndCall()" aria-label="End call">📞</button></div>
+ <p style="color:#8fa58f;font-size:13px;max-width:420px">Voice only. The call rings people who have the app open. On some strict networks the voice may not connect.</p>
+ <div id="tqAudios"></div>`;
+ document.body.appendChild(d);renderTiles();}
+function renderTiles(){const t=$('tqTiles');if(!t)return;
+ t.innerHTML=callParts.map(u=>`<div class="tq-tile">${avatar(u.name,u.avatar,72,true)}
+ <div class="nm">${esc(u.name)}${u.id==me.id?' (you)':''}</div><div class="lv">${u.id==me.id?(muted?'muted':'your microphone'):(peers[u.id]?.connected?'connected':'connecting…')}</div></div>`).join('')
+ ||'<div class="tq-tile">Waiting…</div>';
+ const st=$('tqCallStatus');if(st)st.textContent=callParts.length>1?callParts.length+' people in the call':'Waiting for others to join…';}
+function makePeer(uid){if(peers[uid])return peers[uid];
+ const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]});
+ const entry={pc,connected:false,polite:+me.id<+uid,making:false};peers[uid]=entry;
+ localStream.getTracks().forEach(tr=>pc.addTrack(tr,localStream));
+ pc.onicecandidate=e=>{if(e.candidate)signal(uid,'ice',JSON.stringify(e.candidate));};
+ pc.ontrack=e=>{entry.connected=true;let a=$('tqAudio-'+uid);
+  if(!a){a=document.createElement('audio');a.id='tqAudio-'+uid;a.autoplay=true;a.playsInline=true;$('tqAudios').appendChild(a);}
+  a.srcObject=e.streams[0];a.play().catch(()=>{});renderTiles();};
+ pc.onconnectionstatechange=()=>{entry.connected=pc.connectionState==='connected';renderTiles();
+  if(['failed','disconnected','closed'].includes(pc.connectionState)&&inCall)setTimeout(()=>{if(peers[uid]===entry&&pc.connectionState!=='connected'){try{pc.restartIce();}catch(e){}}},2500);};
+ pc.onnegotiationneeded=async()=>{try{entry.making=true;await pc.setLocalDescription();
+   signal(uid,'offer',JSON.stringify(pc.localDescription));}catch(e){}finally{entry.making=false;}};
+ return entry;}
+function signal(to,kind,payload){api('call_signal',{group_id:cur.id,call_id:callId,to_user:to,kind,payload}).catch(()=>{});}
+async function callPoll(){if(!inCall)return;try{const j=await api('call_poll',{group_id:cur.id,call_id:callId,after:signalAfter});
+ callParts=j.participants||callParts;
+ for(const u of callParts)if(u.id!=me.id&&!peers[u.id])makePeer(u.id);
+ for(const uid of Object.keys(peers))if(!callParts.some(u=>u.id==uid)){peers[uid].pc.close();delete peers[uid];$('tqAudio-'+uid)?.remove();}
+ for(const s of j.signals||[]){signalAfter=Math.max(signalAfter,s.id);const entry=makePeer(s.from_user),pc=entry.pc;
+  try{if(s.kind==='offer'){const offer=JSON.parse(s.payload);
+    const collision=entry.making||pc.signalingState!=='stable';
+    if(collision&&!entry.polite)continue;
+    if(collision)await Promise.all([pc.setLocalDescription({type:'rollback'}),pc.setRemoteDescription(offer)]);
+    else await pc.setRemoteDescription(offer);
+    await pc.setLocalDescription();signal(s.from_user,'answer',JSON.stringify(pc.localDescription));}
+   else if(s.kind==='answer'){if(pc.signalingState!=='stable')await pc.setRemoteDescription(JSON.parse(s.payload));}
+   else if(s.kind==='ice'){await pc.addIceCandidate(JSON.parse(s.payload)).catch(()=>{});}}
+  catch(e){}}
+ if(j.call&&!j.call.active)return tqEndCall(true);
+ renderTiles();}catch(e){}}
+window.tqMute=()=>{muted=!muted;localStream?.getAudioTracks().forEach(t=>t.enabled=!muted);
+ const b=$('tqMute');if(b){b.textContent=muted?'🔇':'🎤';b.classList.toggle('on',muted);}renderTiles();};
+window.tqSpeaker=async()=>{const audios=document.querySelectorAll('#tqAudios audio');
+ if(!audios.length)return toast('No voice yet');
+ let done=false;for(const a of audios){if(a.setSinkId){try{await a.setSinkId('');done=true;}catch(e){}}}
+ toast(done?'Speaker route refreshed 🔊':'Your phone chooses the speaker itself');};
+window.tqEndCall=async function(remote){if(!inCall)return;inCall=false;
+ clearInterval(callPollT);clearInterval(callTimerT);
+ Object.values(peers).forEach(p=>{try{p.pc.close();}catch(e){}});peers={};
+ localStream?.getTracks().forEach(t=>t.stop());localStream=null;
+ $('tqCall')?.remove();
+ if(callId&&cur)api('call_leave',{group_id:cur.id,call_id:callId}).catch(()=>{});
+ callId=null;callParts=[];toast(remote?'Call ended':'You left the call');poll();};
 })();
