@@ -73,14 +73,17 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-pinbar{display:flex;gap:10px;align-items:center;background:#0d2d21;border-bottom:1px solid #c9a45c33;padding:8px 16px;font-size:13.5px;cursor:pointer}
 .tq-callbar{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,#14532d,#0d2d21);padding:10px 16px;font-size:14px}
 .tq-callbar button{margin-left:auto;border:0;border-radius:99px;background:#35d07f;color:#06281a;font:inherit;font-weight:800;padding:9px 18px;cursor:pointer}
-.tq-compose{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#09231a;border-top:1px solid #ffffff14}
+.tqapp .tq-compose{position:relative;left:auto;right:auto;bottom:auto;width:100%;max-width:none;margin:0;display:block;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#09231a;border:0;border-top:1px solid #ffffff14;border-radius:0}
+.tqapp .tq-msgs{max-height:none}
 .tq-replybar{display:flex;gap:10px;align-items:center;background:#0d2d21;border-radius:14px;padding:8px 12px;margin-bottom:8px;font-size:13.5px;color:#cfe0d2}
-.tq-bar{display:flex;gap:7px;align-items:flex-end}
-.tq-input{flex:1;background:#0d2d21;border:1px solid #ffffff1e;border-radius:24px;color:#fff;font:inherit;font-size:16px;line-height:1.45;padding:13px 17px;resize:none;outline:0;max-height:130px}
+.tq-bar{display:flex;gap:7px;align-items:flex-end;width:100%;max-width:100%;direction:ltr}
+.tq-input{flex:1 1 auto;min-width:0;width:auto;background:#0d2d21;border:1px solid #ffffff1e;border-radius:24px;color:#fff;font:inherit;font-size:16px;line-height:1.45;padding:13px 17px;resize:none;outline:0;max-height:130px}
 .tq-send{width:50px;height:50px;flex:0 0 50px;border-radius:50%;border:0;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-size:21px;cursor:pointer;display:grid;place-items:center}
-.tq-emoji{display:none;max-height:290px;overflow:auto;background:#0b2b20;border-radius:20px;padding:12px;margin-bottom:8px}
-.tq-emoji.open{display:block}.tq-emoji h4{margin:8px 4px;color:#a9bfa9;font-size:12px;text-transform:uppercase;letter-spacing:1px}
-.tq-emoji button{border:0;background:none;font-size:27px;padding:6px;cursor:pointer;border-radius:12px}.tq-emoji button:active{background:#ffffff1c}
+.tq-emoji{display:none;width:100%;height:min(320px,46dvh);max-height:46dvh;overflow-y:auto;overflow-x:hidden;background:#0b2b20;border-radius:20px;padding:10px;margin-bottom:8px;direction:ltr;text-align:left;overscroll-behavior:contain}
+.tq-emoji.open{display:block}.tq-emoji h4{margin:10px 4px 4px;color:#a9bfa9;font-size:12px;text-transform:uppercase;letter-spacing:1px;direction:ltr;text-align:left}
+.tq-emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px;direction:ltr}
+.tq-emoji button{width:100%;height:46px;border:0;background:none;font-size:26px;line-height:1;padding:0;cursor:pointer;border-radius:12px;display:grid;place-items:center}.tq-emoji button:active{background:#ffffff1c}
+@media(max-width:430px){.tqapp .tq-compose{padding-left:7px;padding-right:7px}.tq-bar{gap:5px}.tq-bar .tq-icon{width:40px;height:40px;flex-basis:40px}.tq-send{width:46px;height:46px;flex-basis:46px}.tq-input{padding:12px 14px}}
 .tq-rec{display:flex;align-items:center;gap:12px;background:#3a1414;border-radius:20px;padding:12px 16px}
 .tq-rec .pulse{width:13px;height:13px;border-radius:50%;background:#ff5252;animation:tqp 1s infinite}@keyframes tqp{50%{opacity:.25}}
 .tq-sheetwrap{position:fixed;inset:0;z-index:80;background:#000a;backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
@@ -216,7 +219,7 @@ window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==i
  <div id="tqPin"></div><div id="tqCallBar"></div>
  <div class="tq-msgs" id="tqMsgs"><div class="tq-empty">Loading messages…</div></div>
  <div class="tq-compose"><div id="tqReply"></div>
- <div class="tq-emoji" id="tqEmoji">${Object.entries(EMOJI).map(([k,v])=>`<h4>${k}</h4><div>${v.split(' ').map(e=>`<button onclick="tqEmojiPick('${e}')">${e}</button>`).join('')}</div>`).join('')}</div>
+ <div class="tq-emoji" id="tqEmoji" dir="ltr">${Object.entries(EMOJI).map(([k,v])=>`<h4>${k}</h4><div class="tq-emoji-grid" dir="ltr">${v.split(' ').map(e=>`<button type="button" onclick="tqEmojiPick('${e}')">${e}</button>`).join('')}</div>`).join('')}</div>
  <div id="tqRecBox"></div>
  <div class="tq-bar" id="tqBar">
  <button class="tq-icon" onclick="tqEmojiToggle()" aria-label="Emoji">😊</button>
@@ -289,7 +292,7 @@ function renderMsgs(keep){const box=$('tqMsgs');if(!box)return;
 window.tqJump=id=>{const el=$('tqm-'+id);if(!el)return toast('Message is not loaded');
  el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('.tq-b')?.classList.add('tq-flash');};
 window.tqEmojiToggle=()=>$('tqEmoji').classList.toggle('open');
-window.tqEmojiPick=e=>{const ta=$('tqText');ta.value+=e;ta.dispatchEvent(new Event('input'));ta.focus();};
+window.tqEmojiPick=e=>{const ta=$('tqText');ta.value+=e;ta.dispatchEvent(new Event('input'));/* keep panel open for more picks; tapping Message closes it */};
 window.tqSendOrMic=()=>{if($('tqText').value.trim())tqSend();else tqRecord();};
 window.tqSend=async function(){const ta=$('tqText'),t=ta.value.trim();if(!t)return;ta.value='';ta.style.height='auto';$('tqSendBtn').textContent='🎤';
  try{if(editId){const id=editId;editId=null;await api('edit',{group_id:cur.id,id,body:t});
