@@ -10,3 +10,9 @@ Premium Dari Islamic daily app: Qur'an, Hadith, Book of the Day, Science & Qur'a
 - Nav «📝 امتحان هفته»: real exam every **Thursday** (end of week in Afghanistan, day before Friday) from that week's lessons + Aqeedah. 20 MCQ, 20-min timer, progress, submit → score/100, pass 60, grade, correct answers + explanation review, retake, history in localStorage `tq-exam`. Data: `data/exam.json` (sample week 1 built 2026-12-24 from 23–24 Dec lessons + aqeedah course).
 - Book sequence curriculum `data/curriculum.json`: book road = ONLY **Sharh al-Aqeedah al-Tahawiyyah** topics in matn order (38 topics, next index tracked). Riyad as-Salihin removed 2026-12-24 per owner correction — forget it for now. No repeats; advance `next` after each use.
 - Daily cron must: follow curriculum order, advance next indexes, and on Thursday build that week's exam into data/exam.json before publish.
+
+## آفلاین / Offline reading (2026-12-25, Zain order)
+- Service worker `sw.js` **tq-v18**: cache-first app shell + all lesson data (`daily`, `archive` = previous days, `aqeedah`, `exam`, `curriculum`) + images. After one online open, today + past days + Aqeedah + exam read fully offline; Dari offline banner explains this in-app.
+- Online: cached files revalidate in background; changed lesson data notifies the page (`tq-data-updated`) and it refreshes itself — new day appears without manual reload. Page also keeps a localStorage snapshot (`tq-offline-data-v1`) as second fallback if cache is evicted.
+- Chat API + weather are network-only (honest). Opening chat offline shows a "No internet — lessons still work offline" screen and must NOT clear the saved login (only HTTP 401 does).
+- Proof: `node test-offline.mjs` — SW simulation harness, 19 checks (install cache list, offline navigation/data with `?t=`, chat/weather passthrough, online update + notify). No headless Chrome in VM, so real-phone airplane-mode tap is the final verdict.

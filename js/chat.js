@@ -11,7 +11,7 @@ const EMOJI={'Smileys':'😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😢 �
 'Things':'📚 📖 ✏️ 📝 💡 🔑 🏠 🚗 ✈️ 🚲 ⚽ 🏀 🎵 🎧 📷 📱 💻 ⌚ 🎁 👑 💎 🕌 🕋 📿 🤲 ☪️ ✅ ❌ ⚠️ ℹ️ ➕ ➖',
 'Hands':'👋 🤚 ✋ 🖐️ 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 👈 👉 👆 👇 ☝️ ✊ 👊 🤛 🤜 🙏 ✍️ 💅 🤳 💪 🦾'};
 async function api(action,data={}){const r=await fetch('api/group',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...data})});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('http'+r.status)),{j});return j;}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('http'+r.status)),{j,status:r.status});return j;}
 function toast(t){document.querySelectorAll('.tq-toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='tq-toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
 const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';
 const hue=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))%360;return h;};
@@ -110,8 +110,19 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
 function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
-window.openChat=async function(){injectCss();shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
- if(token){try{me=(await api('me')).user;startHeart();return groupList();}catch(e){token='';localStorage.removeItem('tq-token');}}
+function offlineView(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);
+ shell(`<div class="tq-auth"><div class="tq-card" style="text-align:center">
+ <button class="tq-icon" onclick="tqClose()" aria-label="Back" style="float:left">←</button>
+ <div style="font-size:46px">📴</div><h1>No internet</h1>
+ <p>Chat needs an internet connection. Your lessons still work offline — today, past days, Aqeedah and the exam.</p>
+ <button class="tq-btn" onclick="openChat()">Try again</button>
+ <button class="tq-btn ghost" onclick="tqClose()">Back to lessons 📚</button></div></div>`);}
+window.openChat=async function(){injectCss();
+ if(!navigator.onLine)return offlineView();
+ shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
+ if(token){try{me=(await api('me')).user;startHeart();return groupList();}
+  catch(e){if(e.status===401){token='';localStorage.removeItem('tq-token');}
+   else return offlineView();}}
  authView();};
 function startHeart(){clearInterval(heartT);const beat=()=>api('heartbeat').catch(()=>{});beat();heartT=setInterval(beat,20000);}
 let authMode='register';
@@ -301,7 +312,7 @@ window.tqSend=async function(){const ta=$('tqText'),t=ta.value.trim();if(!t)retu
    const j=await api('send',{group_id:cur.id,body:t,reply_to:replyTo,cid});
    j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
    if(!msgs.some(x=>x.id===j.message.id))msgs.push(j.message);lastId=Math.max(lastId,j.message.id);clearReply();renderMsgs();}}
- catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));toast('Message did not send — tap send again');}};
+ catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));toast(navigator.onLine?'Message did not send — tap send again':'No internet — message not sent');}};
 function clearReply(){replyTo=null;editId=null;const r=$('tqReply');if(r)r.innerHTML='';}
 window.tqClearReply=clearReply;
 window.tqAttachSheet=()=>sheet(`<h2>Attach</h2>

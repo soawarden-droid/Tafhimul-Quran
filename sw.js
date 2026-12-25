@@ -1,5 +1,106 @@
-const C='tq-v17';
-const CORE=['.','index.html','js/chat.js','data/daily.json','data/archive.json','data/aqeedah.json','data/exam.json','data/curriculum.json','manifest.webmanifest','assets/logo.png','assets/icon-192.png','assets/icon-512.png','assets/icon-maskable-512.png','assets/apple-touch-icon.png','assets/hero-lake.jpg','assets/sec-quran.jpg','assets/sec-hadith.jpg','assets/sec-book.jpg','assets/sec-science.jpg','assets/sec-seerah.jpg','assets/sec-dua.jpg'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)));self.skipWaiting()});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(C).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match('index.html'))))});
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v18)
+// Cache-first app shell + lesson data: today + previous days (archive),
+// aqeedah, exam and curriculum all read offline after one online open.
+// Online, every cached file revalidates in the background; if lesson data
+// changed, open pages are told so they refresh without a manual reload.
+// Chat API and weather are network-only (honest: they need internet).
+const C = 'tq-v18';
+const CORE = [
+  '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
+  'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
+  'data/exam.json', 'data/curriculum.json',
+  'assets/logo.png', 'assets/favicon-32.png', 'assets/apple-touch-icon.png',
+  'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/icon-maskable-192.png', 'assets/icon-maskable-512.png',
+  'assets/hero-lake.jpg', 'assets/sec-quran.jpg', 'assets/sec-hadith.jpg',
+  'assets/sec-book.jpg', 'assets/sec-science.jpg', 'assets/sec-seerah.jpg',
+  'assets/sec-dua.jpg'
+];
+const TEXTY = /\.(?:html|js|json|webmanifest)$/;
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(C);
+    // Fetch fresh copies; one missing file must not kill the whole install.
+    await Promise.allSettled(CORE.map(async u => {
+      const r = await fetch(u, { cache: 'reload' });
+      if (r.ok) await cache.put(u, r);
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== C).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'tq-skip-waiting') self.skipWaiting();
+});
+
+async function notify(msg) {
+  const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  cs.forEach(c => c.postMessage(msg));
+}
+
+// Background update: fetch fresh, store it, and tell pages if text changed.
+async function revalidate(cache, key, cached) {
+  try {
+    const r = await fetch(key, { cache: 'no-store' });
+    if (!r || !r.ok) return;
+    const url = new URL(key);
+    if (TEXTY.test(url.pathname)) {
+      const [oldText, newText] = await Promise.all([
+        cached ? cached.clone().text().catch(() => '') : Promise.resolve(''),
+        r.clone().text().catch(() => '')
+      ]);
+      await cache.put(key, r);
+      if (cached && oldText !== newText) {
+        notify({ type: url.pathname.includes('/data/') ? 'tq-data-updated' : 'tq-shell-updated', path: url.pathname });
+      }
+    } else {
+      await cache.put(key, r);
+    }
+  } catch (err) { /* offline: keep serving the cached copy */ }
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return; // chat POSTs go straight to network
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // weather etc: network only
+  if (url.pathname.includes('/api/')) return; // chat API: network only
+
+  // Cache key ignores query strings (?t=…, ?join=…) so offline hits work.
+  const key = url.origin + url.pathname;
+  const isNav = req.mode === 'navigate';
+
+  e.respondWith((async () => {
+    const cache = await caches.open(C);
+    let cached = await cache.match(key, { ignoreSearch: true });
+    if (!cached && isNav) cached = await cache.match('index.html', { ignoreSearch: true });
+    if (cached) {
+      e.waitUntil(revalidate(cache, isNav ? new URL('index.html', self.location.href).href : key, cached));
+      return cached;
+    }
+    try {
+      const r = await fetch(req);
+      if (r && r.ok) e.waitUntil(cache.put(key, r.clone()));
+      return r;
+    } catch (err) {
+      if (isNav) {
+        const shell = await cache.match('index.html', { ignoreSearch: true });
+        if (shell) return shell;
+      }
+      if (url.pathname.includes('/data/')) {
+        return new Response(JSON.stringify({ error: 'offline' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('', { status: 504, statusText: 'Offline' });
+    }
+  })());
+});
