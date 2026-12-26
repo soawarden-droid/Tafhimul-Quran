@@ -37,3 +37,21 @@ Premium Dari Islamic daily app: Qur'an, Hadith, Book of the Day, Science & Qur'a
   Forgotten-code recovery road in `BACKUP.md` — messages never lost.
 - Backup: `backup.sh` daily snapshot + git bundle + checksums,
   `restore-check.sh` dry-run proof, `BACKUP.md`, `ROADMAP.md`.
+
+## دفتر حفظ قرآن (2026-12-26, Zain order — printable first, app companion)
+- Printable notebook PDF (print-ready, fill-in tables): `assets/hifz-notebook.pdf`
+  A4 15pp + `assets/hifz-notebook-a5.pdf` A5 22pp, built by `make-hifz-pdf.py`.
+  Cover with name/teacher/goal lines, brain science in simple Dari (forgetting
+  curve, retrieval practice, spaced intervals, sleep, chunking, interleaving),
+  daily/weekly/monthly/yearly plan, schedule table (604pp/6236 ayahs),
+  2 months daily sabaq/sabqi/manzil tracker, spaced-revision queue table
+  (tomorrow/3/7/14/30/60 days), 12-week + 12-month tables, mistakes &
+  mutashabihat page, recall-exam record, teacher class sheet.
+- App companion tq-v27 (`js/hifz.js`): 🧠 دفتر حفظ tile + home card; tabs
+  امروز (daily tracker + streak + stats) / برنامه (calculator pages+ayahs,
+  days/week, already memorized, target years; plans; PDF link) / مرور
+  (due queue, intervals 1-3-7-14-30-60-120-240, again/hard/good/easy,
+  interleaved) / امتحان یادآوری (closed-mushaf recall test) / استاد
+  (multi-student local notebooks, switch, copy report) / علم حفظ.
+  Data on phone only (`tq-hifz-v1`); new sabaq auto-enters revision queue.
+- Proof: `node test-hifz.mjs` 32/32; sections 27/27; offline 22/22.

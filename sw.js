@@ -1,12 +1,12 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v26)
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v27)
 // Cache-first app shell + lesson data: today + previous days (archive),
 // aqeedah, exam and curriculum all read offline after one online open.
 // Online, every cached file revalidates in the background; if lesson data
 // changed, open pages are told so they refresh without a manual reload.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v26';
+const C = 'tq-v27';
 const CORE = [
-  '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
+  '.', 'index.html', 'js/chat.js','js/hifz.js','assets/hifz-notebook.pdf', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
   'data/exam.json', 'data/curriculum.json', 'data/siraj.json', 'assets/siraj/p-01.jpg',
   'assets/logo.png', 'assets/favicon-32.png', 'assets/apple-touch-icon.png',
@@ -79,10 +79,10 @@ self.addEventListener('fetch', e => {
   const key = url.origin + url.pathname;
   const isNav = req.mode === 'navigate';
 
-  const isShell = isNav || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/js/chat.js');
+  const isShell = isNav || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/js/chat.js')||url.pathname.endsWith('/js/hifz.js');
   e.respondWith((async () => {
     const cache = await caches.open(C);
-    // SHELL IS NETWORK-FIRST (tq-v26 fix): cache-first shell trapped phones
+    // SHELL IS NETWORK-FIRST (tq-v27 fix): cache-first shell trapped phones
     // on the old page — new buttons never arrived and ?v= links were ignored.
     // Online: fresh index/chat.js always. Offline/slow (>3.5s): cached shell.
     if (isShell) {
