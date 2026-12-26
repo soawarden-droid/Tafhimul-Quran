@@ -90,13 +90,13 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 .listhead{color:#f6e7bd;font-size:23px;margin:22px 4px 2px}
 @media(max-width:380px){.secgrid{grid-template-columns:repeat(3,1fr)}.secgrid button{font-size:14px}}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۴ · چت باز می‌شود 💬</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۵ · چت سریع‌تر · مالک جدا 🕌</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <section class="sections" aria-label="بخش‌ها"><h2>🌙 بخش‌ها</h2><div class="secgrid" id="secgrid"></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۴ (tq-v24)</footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۵ (tq-v25)</footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null; // EXAM declared here: drawSections() reads it before the exam block below (TDZ crash killed the whole script in v23)
@@ -297,7 +297,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
 addEventListener('appinstalled',()=>document.getElementById('install').style.display='none');
 showInstall();
 if('serviceWorker' in navigator){let swReg=null;
-navigator.serviceWorker.register('sw.js?v=24').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
+navigator.serviceWorker.register('sw.js?v=25').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
 setInterval(()=>{if(swReg&&navigator.onLine)swReg.update().catch(()=>{});},3600000);
 let updT=null;
 navigator.serviceWorker.addEventListener('message',e=>{const t=e.data&&e.data.type;
@@ -324,11 +324,11 @@ window.__tqChatPending=false;window.__tqChatLoading=false;
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">Opening Chat…</h2><p class="muted">One moment — connecting 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">Back to lessons</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=24&retry='+Date.now();
+ const sc=document.createElement('script');sc.src='js/chat.js?v=25&retry='+Date.now();
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='Chat could not load — check internet, then tap Chat again.';};
  document.body.appendChild(sc);
  setTimeout(()=>{const w=document.getElementById('tqChatWait');
   if(w&&window.__tqChatPending)w.textContent='Still loading… weak internet. Please wait a little.';},6000);};
-</script><script src="js/chat.js?v=24"></script></body></html>
+</script><script src="js/chat.js?v=25"></script></body></html>

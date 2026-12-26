@@ -7,6 +7,10 @@ async function sql(q,p=[]){const u=DB();if(!u)throw Object.assign(new Error('db-
  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('db '+r.status+' '+String(j.message||j.error||'').slice(0,200));return j.rows||[];}
 let ready=false;
 async function ensure(){if(ready)return;
+ // Fast path (v25): schema already built -> ONE tiny check instead of ~40
+ // sequential DDL round-trips on every cold start (that was the slow chat).
+ try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
+  if(v[0]&&v[0].v==='25'){ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -51,6 +55,7 @@ async function ensure(){if(ready)return;
  await sql(`CREATE UNIQUE INDEX IF NOT EXISTS tq_p2p_cid ON tq_p2p_messages(sender,cid) WHERE cid IS NOT NULL`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_p2p_reactions(msg_id BIGINT NOT NULL,user_id BIGINT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(msg_id,user_id))`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_p2p_seen(thread_id BIGINT NOT NULL,user_id BIGINT NOT NULL,last_id BIGINT DEFAULT 0,typing_until TIMESTAMPTZ,PRIMARY KEY(thread_id,user_id))`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','25') ON CONFLICT(k) DO UPDATE SET v='25'`);
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -101,6 +106,39 @@ async function verifyOwnerCode(code){code=String(code||'').trim().toUpperCase();
  if(stored)return crypto.timingSafeEqual(Buffer.from(hash(code)),Buffer.from(stored));
  if(envCode)return code===envCode;
  return crypto.timingSafeEqual(Buffer.from(hash(code)),Buffer.from(OWNER_CLAIM_HASH));}
+
+// v25 speed: one 'home' request returns groups + owner + directs together,
+// queries in parallel, instead of 4 sequential phone round-trips.
+async function groupsFor(me){return sql(`SELECT g.id,g.name,g.owner,g.invite,g.description,g.photo,m.role,(SELECT count(*)::int FROM tq_members WHERE group_id=g.id) members,
+   (SELECT count(*)::int FROM tq_members mm JOIN tq_users uu ON uu.id=mm.user_id WHERE mm.group_id=g.id AND uu.last_seen>now()-interval '45 seconds') online_count,
+   (SELECT body FROM tq_messages WHERE group_id=g.id AND NOT deleted AND kind='text' ORDER BY id DESC LIMIT 1) last_body,
+   (SELECT kind FROM tq_messages WHERE group_id=g.id AND NOT deleted ORDER BY id DESC LIMIT 1) last_kind,
+   (SELECT u2.name FROM tq_messages mm2 JOIN tq_users u2 ON u2.id=mm2.sender WHERE mm2.group_id=g.id AND NOT mm2.deleted ORDER BY mm2.id DESC LIMIT 1) last_sender,
+   (SELECT created_at FROM tq_messages WHERE group_id=g.id ORDER BY id DESC LIMIT 1) last_at,
+   (SELECT id FROM tq_calls WHERE group_id=g.id AND active AND created_at>now()-interval '2 hours' ORDER BY id DESC LIMIT 1) active_call_id,
+   (SELECT count(*)::int FROM tq_messages WHERE group_id=g.id AND sender<>$1 AND id>COALESCE((SELECT last_id FROM tq_seen WHERE group_id=g.id AND user_id=$1),0)) unread
+   FROM tq_groups g JOIN tq_members m ON m.group_id=g.id AND m.user_id=$1 ORDER BY last_at DESC NULLS LAST,g.id DESC`,[me.id]);}
+async function directsFor(me){const rows=await sql(`SELECT t.id,t.updated_at,
+    CASE WHEN t.user_a=$1 THEN t.user_b ELSE t.user_a END other_id,
+    (SELECT CASE WHEN deleted THEN '' WHEN kind='text' THEN body ELSE '' END FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
+    (SELECT kind FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_kind,
+    (SELECT sender FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_sender,
+    (SELECT created_at FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
+    (SELECT count(*)::int FROM tq_p2p_messages m WHERE m.thread_id=t.id AND m.sender<>$1 AND m.id>COALESCE((SELECT last_id FROM tq_p2p_seen WHERE thread_id=t.id AND user_id=$1),0)) unread,
+    u.id ou_id,u.name ou_name,u.username ou_username,u.avatar ou_avatar,u.bio ou_bio,u.last_seen ou_last_seen
+    FROM tq_p2p_threads t JOIN tq_users u ON u.id=(CASE WHEN t.user_a=$1 THEN t.user_b ELSE t.user_a END)
+    WHERE (t.user_a=$1 OR t.user_b=$1)
+    AND EXISTS(SELECT 1 FROM tq_p2p_messages WHERE thread_id=t.id) ORDER BY last_at DESC NULLS LAST`,[me.id]);
+ return rows.map(t=>({id:t.id,updated_at:t.updated_at,other_id:t.other_id,last_body:t.last_body,last_kind:t.last_kind,last_sender:t.last_sender,last_at:t.last_at,unread:t.unread,
+  other:{id:t.ou_id,name:t.ou_name,username:t.ou_username,avatar:t.ou_avatar,bio:t.ou_bio||'',last_seen:t.ou_last_seen}}));}
+async function ownerInfoFor(me){const oid=await ownerId(me),isOwner=!!(oid&&+oid===+me.id);
+ let owner=null;
+ if(oid)owner=(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]||null;
+ let unread=0;
+ if(isOwner)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`))[0].c;
+ else{const t=(await sql(`SELECT id FROM tq_dm_threads WHERE user_id=$1`,[me.id]))[0];
+  if(t)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE m.thread_id=$1 AND m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=$1 AND who='user'),0)`,[t.id]))[0].c;}
+ return{handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:isOwner,owner,unread};}
 module.exports=async(req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');
  if(req.method==='OPTIONS')return res.status(200).end();
@@ -161,6 +199,9 @@ module.exports=async(req,res)=>{
    return res.json({ok:!taken,reason:taken?'username-exists':null});}
   const me=await auth(req);if(!me)return res.status(401).json({error:'login'});
   if(a==='me')return res.json({user:me});
+  if(a==='home'){const[groups,owner,directs]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me)]);
+   sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
+   return res.json({user:me,groups,owner,directs});}
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
   if(a==='heartbeat'){await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);return res.json({ok:1,now:new Date().toISOString()});}
   if(a==='profile'){const avatar=b.avatar===undefined?me.avatar:(String(b.avatar||'').slice(0,200000)||null);
@@ -190,22 +231,10 @@ module.exports=async(req,res)=>{
   if(a==='join'){const g=(await sql(`SELECT * FROM tq_groups WHERE invite=$1`,[String(b.invite||'').trim()]))[0];
    if(!g)return res.status(404).json({error:'invite'});
    await sql(`INSERT INTO tq_members(group_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,[g.id,me.id]);return res.json({group:g});}
-  if(a==='list_groups'){await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);
-   const groups=await sql(`SELECT g.*,m.role,(SELECT count(*)::int FROM tq_members WHERE group_id=g.id) members,
-   (SELECT count(*)::int FROM tq_members mm JOIN tq_users uu ON uu.id=mm.user_id WHERE mm.group_id=g.id AND uu.last_seen>now()-interval '45 seconds') online_count,
-   (SELECT body FROM tq_messages WHERE group_id=g.id AND NOT deleted ORDER BY id DESC LIMIT 1) last_body,
-   (SELECT kind FROM tq_messages WHERE group_id=g.id AND NOT deleted ORDER BY id DESC LIMIT 1) last_kind,
-   (SELECT u2.name FROM tq_messages mm2 JOIN tq_users u2 ON u2.id=mm2.sender WHERE mm2.group_id=g.id AND NOT mm2.deleted ORDER BY mm2.id DESC LIMIT 1) last_sender,
-   (SELECT created_at FROM tq_messages WHERE group_id=g.id ORDER BY id DESC LIMIT 1) last_at,
-   (SELECT max(id) FROM tq_messages WHERE group_id=g.id) last_id,
-   COALESCE((SELECT last_id FROM tq_seen WHERE group_id=g.id AND user_id=$1),0) seen_id,
-   (SELECT id FROM tq_calls WHERE group_id=g.id AND active AND created_at>now()-interval '2 hours' ORDER BY id DESC LIMIT 1) active_call_id,
-   (SELECT count(*)::int FROM tq_messages WHERE group_id=g.id AND sender<>$1 AND id>COALESCE((SELECT last_id FROM tq_seen WHERE group_id=g.id AND user_id=$1),0)) unread
-   FROM tq_groups g JOIN tq_members m ON m.group_id=g.id AND m.user_id=$1 ORDER BY last_at DESC NULLS LAST,g.id DESC`,[me.id]);
-   return res.json({groups});}
+  if(a==='list_groups'){const groups=await groupsFor(me);return res.json({groups});}
 
   // ---- Owner private inbox (Ask the owner) ----
-  if(a==='owner_info'||a==='owner_claim'||a==='owner_transfer'||a==='owner_change_code'||a==='change_password'||a.startsWith('dm_')){
+  if(a==='owner_info'||a==='owner_claim'||a==='owner_transfer'||a==='owner_release'||a==='owner_change_code'||a==='change_password'||a.startsWith('dm_')){
    const oid=await ownerId(me),isOwner=oid&&+oid===+me.id;
    if(a==='owner_info'){let owner=null;
     if(oid)await sql(`UPDATE tq_users SET username='tafhimulquran' WHERE id=$1 AND (username IS NULL OR username<>'tafhimulquran')`,[oid]).catch(()=>{});
@@ -228,7 +257,29 @@ module.exports=async(req,res)=>{
     await sql(`DELETE FROM tq_claim_attempts WHERE user_id=$1`,[me.id]);
     await sql(`UPDATE tq_users SET username='tafhimulquran' WHERE id=$1`,[me.id]);
     await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(me.id)]);
+    // One-time means one-time: activation code hash is replaced with a random
+    // unknown hash. Owner sets his own code later (password proof).
+    await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_code_hash',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[hash(crypto.randomBytes(24).toString('hex'))]);
     return res.json({ok:1,is_owner:true,handle:OWNER_HANDLE,username:'tafhimulquran'});}
+   if(a==='owner_release'){if(!isOwner)return res.status(403).json({error:'owner-only'});
+    // Zain claimed by mistake; brother must be separate ID. Release keeps
+    // every queued Ask-the-Owner thread/message, frees @tafhimulquran,
+    // gives Zain his own username, and mints a NEW one-time code for brother.
+    if(!rate('ownrel'+me.id,5,3600000))return res.status(429).json({error:'slow'});
+    if(!(await verifyPassword(me.id,b.current_password)))return res.status(403).json({error:'wrong-password'});
+    const envEmail=(process.env.TAFHIM_OWNER_EMAIL||'').trim().toLowerCase();
+    if(envEmail&&me.email&&envEmail===String(me.email).toLowerCase())return res.status(409).json({error:'env-owner'});
+    const username=cleanUsername(b.username);
+    if(!validUsername(username))return res.status(400).json({error:'bad-username'});
+    if(RESERVED.has(username))return res.status(409).json({error:'username-reserved'});
+    if((await sql(`SELECT 1 FROM tq_users WHERE lower(username)=$1 AND id<>$2`,[username,me.id])).length)return res.status(409).json({error:'username-exists'});
+    const code='TQ-'+crypto.randomBytes(3).toString('hex').toUpperCase()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();
+    await sql(`DELETE FROM tq_settings WHERE k='owner_user_id'`);
+    await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_code_hash',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[hash(code)]);
+    await sql(`DELETE FROM tq_claim_attempts`);
+    await sql(`UPDATE tq_users SET username=$1 WHERE id=$2`,[username,me.id]);
+    return res.json({ok:1,is_owner:false,claimed:false,username,new_code:code,
+     note:'Give this NEW code only to your brother. He creates his own account, then Profile > Owner > enter code. Queued questions stay and will appear in his inbox.'});}
    if(a==='owner_change_code'){if(!isOwner)return res.status(403).json({error:'owner-only'});
     if(!rate('owncode'+me.id,10,3600000))return res.status(429).json({error:'slow'});
     if(!(await verifyPassword(me.id,b.current_password)))return res.status(403).json({error:'wrong-password'});
@@ -332,18 +383,7 @@ module.exports=async(req,res)=>{
     return res.json({ok:1});}
    return res.status(400).json({error:'action'});}
   // ---- Private direct chat between any two people (@username) ----
-  if(a==='list_direct'){
-   const threads=await sql(`SELECT t.id,t.updated_at,
-    CASE WHEN t.user_a=$1 THEN t.user_b ELSE t.user_a END other_id,
-    (SELECT CASE WHEN deleted THEN '' WHEN kind='text' THEN body ELSE '' END FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
-    (SELECT kind FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_kind,
-    (SELECT sender FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_sender,
-    (SELECT created_at FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
-    (SELECT count(*)::int FROM tq_p2p_messages m WHERE m.thread_id=t.id AND m.sender<>$1 AND m.id>COALESCE((SELECT last_id FROM tq_p2p_seen WHERE thread_id=t.id AND user_id=$1),0)) unread
-    FROM tq_p2p_threads t WHERE (t.user_a=$1 OR t.user_b=$1)
-    AND EXISTS(SELECT 1 FROM tq_p2p_messages WHERE thread_id=t.id) ORDER BY last_at DESC NULLS LAST`,[me.id]);
-   for(const t of threads){const u=(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[t.other_id]))[0];t.other=pubUser(u);}
-   return res.json({threads});}
+  if(a==='list_direct'){const threads=await directsFor(me);return res.json({threads});}
   if(a.startsWith('p2p_')){
    let thread=null,other=null;
    if(b.thread_id){thread=(await sql(`SELECT * FROM tq_p2p_threads WHERE id=$1 AND (user_a=$2 OR user_b=$2)`,[+b.thread_id,me.id]))[0]||null;}

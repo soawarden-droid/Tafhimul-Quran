@@ -151,8 +151,12 @@ let chatOpening=false;
 window.openChat=async function(){if(chatOpening)return;chatOpening=true;injectCss();
  try{
  if(!navigator.onLine)return offlineView();
+ // Instant: cached list paints now, one 'home' trip refreshes behind it.
+ if(token&&readCacheHome()){renderList();startHeart();
+  try{await loadHome();renderList();startListPoll();return;}
+  catch(e){if(e.status===401){token='';me=null;localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');authView();}return;}}
  shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
- if(token){try{me=(await api('me')).user;startHeart();return await groupList();}
+ if(token){try{await loadHome();startHeart();renderList();startListPoll();return;}
   catch(e){if(e.status===401){token='';localStorage.removeItem('tq-token');}
    else return offlineView();}}
  authView();
@@ -216,8 +220,15 @@ window.tqEmojiSearch=q=>{q=String(q||'').trim().toLowerCase();const body=$('tqEm
  if(!q){const on=document.querySelector('#tqEmojiCats button.on');if(on)on.click();return;}
  body.innerHTML=emojiGrid(EMOJI_DATA.filter(e=>e[1].includes(q)).slice(0,120));};
 function emojiInit(){const b=$('tqEmojiBody');if(b&&!b.innerHTML)b.innerHTML=emojiGrid(EMOJI_DATA.filter(e=>e[2]==='Smileys'));}
+function cacheHome(){try{const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='avatar'||k==='photo')&&typeof v==='string'&&v.length>300?null:v));
+ localStorage.setItem('tq-home',JSON.stringify(strip({me,groups,ownerInfo,directs})));}catch(e){}}
+function readCacheHome(){try{const c=JSON.parse(localStorage.getItem('tq-home')||'null');
+ if(c&&c.me){me=c.me;groups=c.groups||[];ownerInfo=c.ownerInfo||null;directs=c.directs||[];return true;}}catch(e){}return false;}
+async function loadHome(){const j=await api('home');me=j.user;groups=j.groups||[];ownerInfo=j.owner;directs=j.directs||[];cacheHome();return j;}
 async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=null;dmThreadId=null;
- try{groups=(await api('list_groups')).groups;ownerInfo=await api('owner_info').catch(()=>ownerInfo);directs=(await api('list_direct').catch(()=>({threads:[]}))).threads||[];}catch(e){if(!keep)toast('Chats could not load');}
+ try{await loadHome();}catch(e){if(!keep)toast('Chats could not load');}
+ renderList();startListPoll();}
+function renderList(){
  const totalUnread=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0);
  document.title=(totalUnread?'('+totalUnread+') ':'')+'Tafhimul Quran Chat';
  const q=searchQ.toLowerCase(),shown=groups.filter(g=>!q||g.name.toLowerCase().includes(q)||preview(g).toLowerCase().includes(q));
@@ -234,7 +245,7 @@ async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=n
  ${ownerInfo?`<button class="tq-row" onclick="tqAskOwner()" style="background:linear-gradient(135deg,#14532d66,#0d2d21);border:1px solid #c9a45c55">
   <span class="tq-avw" style="--s:54px"><span class="tq-ava tq-ini" style="background:linear-gradient(135deg,#c9a45c,#8a6d2f)">🕌</span>${ownerInfo.owner&&isOnline(ownerInfo.owner)?'<i class="tq-dot"></i>':''}</span>
   <span class="tq-grow"><span class="nm">${ownerInfo.is_owner?'📥 Owner Inbox':'Ask the Owner'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
-  <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it'}</span></span>
+  <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':ownerInfo.claimed?'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it':'General questions for '+esc(ownerInfo.owner_name)+' — private, only he will see them'}</span></span>
   ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:''}</button>`:''}
  ${directs.length?`<div class="tq-sect">Private chats</div>`+directs.map(t=>`<button class="tq-row" onclick="tqP2pOpen(${t.id})">
   ${avatar(t.other?t.other.name:'?',t.other&&t.other.avatar,54,t.other&&isOnline(t.other))}
@@ -252,15 +263,21 @@ async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=n
   ||(directs.length?'':`<div class="tq-empty"><div class="big">🌙</div><b>No chats yet</b><br>Search a @username above, create a group, or join with an invite code.<br>Tap the gold ＋ button.</div>`)}</div>
  <button class="tq-fab" onclick="tqNewSheet()" aria-label="New group">＋</button>`);
  const si=$('tqSearch');if(si&&document.activeElement!==si&&searchQ){si.focus();si.setSelectionRange(si.value.length,si.value.length);}
- clearInterval(listT);listT=setInterval(async()=>{if(cur)return;const before=groups.reduce((a,g)=>a+(+g.unread||0),0);
-  try{const ng=(await api('list_groups')).groups;const after=ng.reduce((a,g)=>a+(+g.unread||0),0);
-   if(after>before){const g=ng.find(x=>+x.unread>0);notify('New message in '+(g?g.name:'Tafhimul Quran Chat'),g?preview(g):'');}
-   groups=ng;if(!document.querySelector('.tq-sheetwrap'))groupList(true);}catch(e){}},7000);}
+}
+function startListPoll(){clearInterval(listT);listT=setInterval(async()=>{if(cur||document.hidden)return;
+  const before=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0);
+  const sig0=JSON.stringify([groups.map(g=>[g.id,g.last_at,g.unread]),directs.map(t=>[t.id,t.last_at,t.unread]),ownerInfo&&ownerInfo.unread,ownerInfo&&ownerInfo.is_owner,ownerInfo&&ownerInfo.claimed]);
+  try{await loadHome();
+   const after=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0);
+   const sig1=JSON.stringify([groups.map(g=>[g.id,g.last_at,g.unread]),directs.map(t=>[t.id,t.last_at,t.unread]),ownerInfo&&ownerInfo.unread,ownerInfo&&ownerInfo.is_owner,ownerInfo&&ownerInfo.claimed]);
+   if(after>before)notify('New message in Tafhimul Quran Chat','Open Chat to read it privately');
+   if(sig1!==sig0&&!document.querySelector('.tq-sheetwrap')&&document.activeElement?.id!=='tqSearch')renderList();
+  }catch(e){}},9000);}
 window.tqSearchChats=v=>{searchQ=v;clearTimeout(peopleT);
  const q=v.trim().replace(/^@/,'');
- if(q.length>=2){peopleT=setTimeout(async()=>{try{people=(await api('search_users',{q})).users||[];}catch(e){people=[];}groupList(true);},350);}
+ if(q.length>=2){peopleT=setTimeout(async()=>{try{people=(await api('search_users',{q})).users||[];}catch(e){people=[];}renderList();},350);}
  else people=[];
- groupList(true);};
+ renderList();};
 window.tqPerson=(id,isOwner)=>{if(isOwner)return tqAskOwner();
  const u=people.find(x=>x.id==id);if(!u)return;
  sheet(`<div style="text-align:center">${avatar(u.name,u.avatar,92,isOnline(u))}
@@ -314,6 +331,13 @@ window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').fil
 window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
   return sheet(`<h2>📥 Owner Inbox ${esc(ownerInfo.handle)}</h2>
   <p style="color:#a9bfa9;font-size:14px">Private questions come only to you.</p>
+  <div style="border:1px solid #c9a45c88;border-radius:16px;padding:14px;margin:14px 0;background:#c9a45c14">
+  <h2 style="margin:0 0 6px">🕌 Give owner inbox to my brother</h2>
+  <p style="color:#d8e6d8;font-size:14px">If owner was claimed on the wrong account: tap below. You become a normal user with your own @username, you will <b>not</b> see Ask-the-Owner questions anymore, all queued questions stay safe, and you get a <b>NEW one-time code</b> to give only to your brother. He creates his own account first, then Profile → Owner → enters the code and becomes @tafhimulquran.</p>
+  <input class="tq-field" id="relUser" placeholder="Your own new @username (example: zain)" autocapitalize="none" spellcheck="false">
+  <input class="tq-field" id="relPass" type="password" placeholder="Your account password" autocomplete="current-password">
+  <button class="tq-btn" onclick="tqOwnerRelease()">Give owner to my brother → new code</button>
+  <div id="relOut"></div></div>
   <h2 style="margin-top:18px">🔑 Change owner code</h2>
   <p style="color:#a9bfa9;font-size:14px">Choose a new secret code only you know. The old code stops working at once. Nobody else can see or recover it — write it somewhere safe.</p>
   <input class="tq-field" id="ownCurPass" type="password" placeholder="Your account password" autocomplete="current-password">
@@ -578,6 +602,15 @@ window.tqChangePassword=async()=>{try{await api('change_password',{current_passw
 window.tqOwnerTransfer=async()=>{try{const j=await api('owner_transfer',{username:$('ownTransfer').value,current_password:$('ownTransferPass')?$('ownTransferPass').value:''});
  ownerInfo={...ownerInfo,is_owner:false};closeSheet();toast('Inbox transferred to '+j.transferred_to);groupList();}
  catch(e){toast(e.message==='proof-required'?'Write your password to confirm the transfer':e.message==='no-user'?'No account with that @username — they must register first':'Transfer did not work');}};
+window.tqOwnerRelease=async()=>{const out=$('relOut');try{
+  const j=await api('owner_release',{username:$('relUser').value,current_password:$('relPass').value});
+  if(me)me.username=j.username;ownerInfo={...ownerInfo,is_owner:false,claimed:false,owner:null,unread:0};cacheHome();
+  out.innerHTML=`<div style="text-align:center;padding:12px"><div style="color:#7ee2a8;font-weight:800">✓ Done. You are a normal user now: @${esc(j.username)}</div>
+  <p style="color:#d8e6d8;font-size:14px">Give this NEW code only to your brother. It works one time, on his own account.</p>
+  <div style="font-size:24px;font-weight:900;letter-spacing:1px;background:#071a14;border:1px dashed #c9a45c;border-radius:14px;padding:14px" dir="ltr">${esc(j.new_code)}</div>
+  <button class="tq-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(j.new_code)}');toast('Code copied ✓')">📋 Copy code for my brother</button>
+  <button class="tq-btn ghost" onclick="tqSheetClose();groupList()">Close</button></div>`;
+ }catch(e){toast({'wrong-password':'Password is wrong','bad-username':'Your @username: 3–20 English letters/numbers/_','username-reserved':'That @username is reserved — choose your own, like zain','username-exists':'That @username is taken — choose another','owner-only':'Only the current owner account can do this'}[e.message]||'Could not release — try again');}};
 window.tqAskOwner=async function(){clearInterval(listT);clearInterval(pollT);cur=null;dmMode='owner';
  try{ownerInfo=await api('owner_info');}catch(e){}
  if(ownerInfo&&ownerInfo.is_owner)return dmInbox();
