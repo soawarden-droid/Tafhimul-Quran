@@ -38,7 +38,7 @@ Premium Dari Islamic daily app: Qur'an, Hadith, Book of the Day, Science & Qur'a
 - Backup: `backup.sh` daily snapshot + git bundle + checksums,
   `restore-check.sh` dry-run proof, `BACKUP.md`, `ROADMAP.md`.
 
-## دفتر حفظ قرآن (2026-12-26, Zain order — printable first, app companion)
+## دفتر حفظ قرآن (2026-12-26 — PRINTABLE ONLY, removed from app tq-v28 at Zain order; do NOT re-add to app until Zain says so. js/hifz.js kept locally, not shipped.)
 - Printable notebook PDF (print-ready, fill-in tables): `assets/hifz-notebook.pdf`
   A4 15pp + `assets/hifz-notebook-a5.pdf` A5 22pp, built by `make-hifz-pdf.py`.
   Cover with name/teacher/goal lines, brain science in simple Dari (forgetting
