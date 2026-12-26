@@ -9,6 +9,7 @@
 header{text-align:center;padding:28px 10px 8px}
 .logo img{width:150px;height:150px;border-radius:50%;background:#fff;border:3px solid #e8cf96;box-shadow:0 10px 34px rgba(0,0,0,.55),0 0 0 7px rgba(232,207,150,.14)}.title{font-family:Georgia,serif;font-size:44px;margin:4px 0;color:#e8cf96}.sub{color:#b9c9bd}
 .date{color:#c9a45c;font-weight:700}
+.ver{display:inline-block;margin-top:8px;padding:3px 14px;border:1px solid #c9a45c88;border-radius:99px;background:#c9a45c22;color:#f6e7bd;font-size:13px;font-weight:700}
 .weather{display:none;width:fit-content;max-width:94%;margin:12px auto 2px;padding:7px 16px;border:1px solid #c9a45c55;border-radius:99px;background:#0a2a21cc;backdrop-filter:blur(8px);color:#eef3e6;font-size:14px;box-shadow:0 8px 24px #0006}
 .offlinebar{display:none;margin:12px auto 2px;max-width:94%;padding:10px 16px;border:1px solid #c9a45c88;border-radius:18px;background:#2a2110e6;color:#f6e7bd;font-size:14.5px;text-align:center;box-shadow:0 8px 24px #0006}
 .offlinebar button{margin-inline-start:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:4px 14px;font:inherit;font-weight:700;cursor:pointer}
@@ -60,13 +61,13 @@ nav,nav button,.btn,.exam-opt{-webkit-user-select:none;user-select:none}
 .cardacts button{flex:1;background:#051612b3;color:#f6e7bd;border:1px solid #c9a45c55;border-radius:12px;padding:9px;font:inherit;font-weight:700;cursor:pointer}
 .tq-toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#c9a45c;color:#07201a;padding:10px 18px;border-radius:99px;font-weight:700;z-index:99;box-shadow:0 12px 34px #000a}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۰ · 📋 کاپی و اشتراک درس</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…">
 <main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع</footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۰ (tq-v20)</footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today';
@@ -250,7 +251,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
 addEventListener('appinstalled',()=>document.getElementById('install').style.display='none');
 showInstall();
 if('serviceWorker' in navigator){let swReg=null;
-navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
+navigator.serviceWorker.register('sw.js?v=20').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
 setInterval(()=>{if(swReg&&navigator.onLine)swReg.update().catch(()=>{});},3600000);
 let updT=null;
 navigator.serviceWorker.addEventListener('message',e=>{const t=e.data&&e.data.type;
@@ -258,6 +259,15 @@ if(t==='tq-data-updated'){clearTimeout(updT);updT=setTimeout(()=>{
 if(document.getElementById('reader').innerHTML.trim()){const el=document.getElementById('offlineBar');
 el.innerHTML='🌙 درس تازه رسید <button onclick="hideOfflineBar();loadAll()">نشان بده</button>';el.style.display='block';}
 else loadAll();},400);}
-else if(t==='tq-shell-updated'){const el=document.getElementById('offlineBar');
-if(el.style.display!=='block'||navigator.onLine){el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';}}});}
-</script><script src="js/chat.js"></script></body></html>
+else if(t==='tq-shell-updated'){autoFresh();}});
+// New service worker took control: reload ONCE so new buttons appear by
+// themselves (no tap needed). Guard stops any reload loop; never interrupt
+// an open lesson/exam/chat — show the tap pill instead there.
+let hadController=!!navigator.serviceWorker.controller;
+navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)autoFresh();hadController=true;});
+function autoFresh(){try{if(sessionStorage.getItem('tq-fresh20'))throw 0;sessionStorage.setItem('tq-fresh20','1');}catch(e){
+const el=document.getElementById('offlineBar');el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
+if(document.getElementById('reader').innerHTML.trim()||document.querySelector('.tqapp')){const el=document.getElementById('offlineBar');
+el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
+location.reload();}}
+</script><script src="js/chat.js?v=20"></script></body></html>

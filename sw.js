@@ -1,10 +1,10 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v19)
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v20)
 // Cache-first app shell + lesson data: today + previous days (archive),
 // aqeedah, exam and curriculum all read offline after one online open.
 // Online, every cached file revalidates in the background; if lesson data
 // changed, open pages are told so they refresh without a manual reload.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v19';
+const C = 'tq-v20';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
@@ -79,8 +79,28 @@ self.addEventListener('fetch', e => {
   const key = url.origin + url.pathname;
   const isNav = req.mode === 'navigate';
 
+  const isShell = isNav || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/js/chat.js');
   e.respondWith((async () => {
     const cache = await caches.open(C);
+    // SHELL IS NETWORK-FIRST (tq-v20 fix): cache-first shell trapped phones
+    // on the old page — new buttons never arrived and ?v= links were ignored.
+    // Online: fresh index/chat.js always. Offline/slow (>3.5s): cached shell.
+    if (isShell) {
+      const shellKey = isNav ? new URL('index.html', self.location.href).href : key;
+      try {
+        const r = await Promise.race([
+          fetch(shellKey, { cache: 'no-store' }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 3500))
+        ]);
+        if (r && r.ok) { e.waitUntil(cache.put(shellKey, r.clone())); return r; }
+        throw new Error('bad');
+      } catch (err) {
+        const c = await cache.match(shellKey, { ignoreSearch: true })
+          || await cache.match('index.html', { ignoreSearch: true });
+        if (c) return c;
+        return new Response('', { status: 504, statusText: 'Offline' });
+      }
+    }
     let cached = await cache.match(key, { ignoreSearch: true });
     if (!cached && isNav) cached = await cache.match('index.html', { ignoreSearch: true });
     if (cached) {
