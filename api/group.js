@@ -30,6 +30,9 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_call_members(call_id BIGINT,user_id BIGINT,joined TIMESTAMPTZ DEFAULT now(),left_at TIMESTAMPTZ,PRIMARY KEY(call_id,user_id))`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_call_signals(id BIGSERIAL PRIMARY KEY,call_id BIGINT NOT NULL,from_user BIGINT NOT NULL,to_user BIGINT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_settings(k TEXT PRIMARY KEY,v TEXT)`);
+ await sql(`ALTER TABLE tq_users ADD COLUMN IF NOT EXISTS username TEXT`);
+ await sql(`ALTER TABLE tq_users ALTER COLUMN email DROP NOT NULL`);
+ await sql(`CREATE UNIQUE INDEX IF NOT EXISTS tq_users_username ON tq_users(lower(username)) WHERE username IS NOT NULL`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_dm_threads(id BIGSERIAL PRIMARY KEY,user_id BIGINT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),updated_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_dm_messages(id BIGSERIAL PRIMARY KEY,thread_id BIGINT NOT NULL,sender BIGINT NOT NULL,from_owner BOOLEAN DEFAULT false,body TEXT NOT NULL,cid TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE UNIQUE INDEX IF NOT EXISTS tq_dm_cid ON tq_dm_messages(sender,cid) WHERE cid IS NOT NULL`);
@@ -38,10 +41,14 @@ async function ensure(){if(ready)return;
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
 const esc=s=>String(s||'').slice(0,4000);
+const RESERVED=new Set(['tafhimulquran','admin','administrator','owner','support','tafhim','madrasa','system','root','help','official']);
+const cleanUsername=v=>String(v||'').trim().replace(/^@/,'').toLowerCase();
+const validUsername=u=>/^[a-z][a-z0-9_]{2,19}$/.test(u);
+const pubUser=u=>u?{id:u.id,name:u.name,username:u.username||null,avatar:u.avatar||null,bio:u.bio||'',last_seen:u.last_seen||null}:null;
 const rl=new Map();
 function rate(k,limit,win){const now=Date.now();const a=(rl.get(k)||[]).filter(t=>now-t<win);if(a.length>=limit)return false;a.push(now);rl.set(k,a);return true;}
 async function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
- const r=await sql(`SELECT u.id,u.email,u.name,u.avatar,u.bio,u.last_seen FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`,[hash(t)]);return r[0]||null;}
+ const r=await sql(`SELECT u.id,u.email,u.username,u.name,u.avatar,u.bio,u.last_seen FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`,[hash(t)]);return r[0]||null;}
 async function member(gid,uid){const r=await sql(`SELECT role FROM tq_members WHERE group_id=$1 AND user_id=$2`,[gid,uid]);return r[0]?.role||null;}
 
 // Owner private inbox: public handle @tafhimulquran. One private thread per
@@ -69,25 +76,57 @@ module.exports=async(req,res)=>{
   const a=b.action;
   if(a==='register'||a==='login'){
    if(!rate('auth'+ip,60,600000))return res.status(429).json({error:'slow'});
-   const email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'');
-   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||pw.length<8)return res.status(400).json({error:'bad'});
+   const pw=String(b.password||'');
+   if(pw.length<8)return res.status(400).json({error:'bad-pass'});
    let u;
-   if(a==='register'){const name=esc(b.name).trim().slice(0,60);if(!name)return res.status(400).json({error:'name'});
+   if(a==='register'){
+    const name=esc(b.name).trim().slice(0,60);if(!name)return res.status(400).json({error:'name'});
+    const username=cleanUsername(b.username);
+    if(!validUsername(username))return res.status(400).json({error:'bad-username'});
+    if(RESERVED.has(username))return res.status(409).json({error:'username-reserved'});
+    const email=String(b.email||'').trim().toLowerCase()||null;
+    if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return res.status(400).json({error:'bad-email'});
+    if((await sql(`SELECT 1 FROM tq_users WHERE lower(username)=$1`,[username])).length)return res.status(409).json({error:'username-exists'});
+    if(email&&(await sql(`SELECT 1 FROM tq_users WHERE email=$1`,[email])).length)return res.status(409).json({error:'email-exists'});
     const salt=crypto.randomBytes(16).toString('hex');
-    try{u=(await sql(`INSERT INTO tq_users(email,pass,salt,name,avatar) VALUES($1,$2,$3,$4,$5) RETURNING id,email,name,avatar`,[email,passHash(pw,salt),salt,name,String(b.avatar||'').slice(0,200000)||null]))[0];}
-    catch(e){if(/duplicate|unique/i.test(e.message||''))return res.status(409).json({error:'exists'});throw e;}}
-   else{const r=await sql(`SELECT * FROM tq_users WHERE email=$1`,[email]);const row=r[0];
-    if(!row||crypto.timingSafeEqual(Buffer.from(passHash(pw,row.salt)),Buffer.from(row.pass))===false)return res.status(401).json({error:'wrong'});
-    u={id:row.id,email:row.email,name:row.name,avatar:row.avatar,bio:row.bio||''};}
+    try{u=(await sql(`INSERT INTO tq_users(email,username,pass,salt,name,avatar) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,email,username,name,avatar,bio`,[email,username,passHash(pw,salt),salt,name,String(b.avatar||'').slice(0,200000)||null]))[0];}
+    catch(e){if(/duplicate|unique/i.test(e.message||''))return res.status(409).json({error:'username-exists'});throw e;}}
+   else{
+    const ident=String(b.identifier||b.username||b.email||'').trim().toLowerCase().replace(/^@/,'');
+    if(!ident)return res.status(400).json({error:'bad'});
+    const r=ident.includes('@')
+      ?await sql(`SELECT * FROM tq_users WHERE email=$1`,[ident])
+      :await sql(`SELECT * FROM tq_users WHERE lower(username)=$1`,[ident]);
+    const row=r[0];
+    if(!row||row.pass.length!==passHash(pw,row.salt).length||!crypto.timingSafeEqual(Buffer.from(passHash(pw,row.salt)),Buffer.from(row.pass)))return res.status(401).json({error:'wrong'});
+    u={id:row.id,email:row.email,username:row.username||null,name:row.name,avatar:row.avatar,bio:row.bio||''};}
    const token=crypto.randomBytes(32).toString('hex');
    await sql(`INSERT INTO tq_sessions(th,user_id,expires) VALUES($1,$2,now()+interval '60 days')`,[hash(token),u.id]);
-   return res.json({token,user:u,note:'email-verify-pending'});}
+   return res.json({token,user:u});}
   const me=await auth(req);if(!me)return res.status(401).json({error:'login'});
   if(a==='me')return res.json({user:me});
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
   if(a==='heartbeat'){await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);return res.json({ok:1,now:new Date().toISOString()});}
   if(a==='profile'){const avatar=b.avatar===undefined?me.avatar:(String(b.avatar||'').slice(0,200000)||null);
-   const u=(await sql(`UPDATE tq_users SET name=$1,avatar=$2,bio=$3,last_seen=now() WHERE id=$4 RETURNING id,email,name,avatar,bio`,[esc(b.name).slice(0,60)||me.name,avatar,esc(b.bio??me.bio).slice(0,240),me.id]))[0];return res.json({ok:1,user:u});}
+   let username=me.username||null;
+   if(b.username!==undefined&&cleanUsername(b.username)!==(me.username||'')){
+    const oid0=await ownerId(me);
+    if(oid0&&+oid0===+me.id)return res.status(403).json({error:'owner-username-locked'});
+    username=cleanUsername(b.username);
+    if(!validUsername(username))return res.status(400).json({error:'bad-username'});
+    if(RESERVED.has(username))return res.status(409).json({error:'username-reserved'});
+    if((await sql(`SELECT 1 FROM tq_users WHERE lower(username)=$1 AND id<>$2`,[username,me.id])).length)return res.status(409).json({error:'username-exists'});}
+   let email=me.email||null;
+   if(b.email!==undefined){email=String(b.email||'').trim().toLowerCase()||null;
+    if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return res.status(400).json({error:'bad-email'});
+    if(email&&(await sql(`SELECT 1 FROM tq_users WHERE email=$1 AND id<>$2`,[email,me.id])).length)return res.status(409).json({error:'email-exists'});}
+   const u=(await sql(`UPDATE tq_users SET name=$1,avatar=$2,bio=$3,username=$4,email=$5,last_seen=now() WHERE id=$6 RETURNING id,email,username,name,avatar,bio`,[esc(b.name).slice(0,60)||me.name,avatar,esc(b.bio??me.bio).slice(0,240),username,email,me.id]))[0];return res.json({ok:1,user:u});}
+  if(a==='search_users'){const q=cleanUsername(b.q).replace(/[%_]/g,'');
+   if(q.length<2)return res.json({users:[]});
+   const oidS=await ownerId(me);
+   const users=await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users
+    WHERE username IS NOT NULL AND (lower(username) LIKE $1 OR lower(name) LIKE $1) ORDER BY (lower(username)=$2) DESC,username LIMIT 20`,[q+'%',q]);
+   return res.json({users:users.map(u=>({...pubUser(u),is_owner:!!oidS&&+u.id===+oidS}))});}
   if(a==='create_group'){const name=esc(b.name).trim().slice(0,80);if(!name)return res.status(400).json({error:'name'});
    const invite=crypto.randomBytes(6).toString('base64url');
    const g=(await sql(`INSERT INTO tq_groups(name,owner,invite) VALUES($1,$2,$3) RETURNING *`,[name,me.id,invite]))[0];
@@ -113,7 +152,8 @@ module.exports=async(req,res)=>{
   if(a==='owner_info'||a==='owner_claim'||a==='owner_transfer'||a.startsWith('dm_')){
    const oid=await ownerId(me),isOwner=oid&&+oid===+me.id;
    if(a==='owner_info'){let owner=null;
-    if(oid)owner=(await sql(`SELECT id,name,avatar,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]||null;
+    if(oid)await sql(`UPDATE tq_users SET username='tafhimulquran' WHERE id=$1 AND (username IS NULL OR username<>'tafhimulquran')`,[oid]).catch(()=>{});
+    if(oid)owner=(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]||null;
     let unread=0;
     if(isOwner)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`))[0].c;
     else{const t=(await sql(`SELECT id FROM tq_dm_threads WHERE user_id=$1`,[me.id]))[0];
@@ -126,15 +166,21 @@ module.exports=async(req,res)=>{
     const envCode=(process.env.TAFHIM_OWNER_CODE||'').trim().toUpperCase();
     const ok=envCode?code===envCode:hash(code)===OWNER_CLAIM_HASH;
     if(!ok)return res.status(403).json({error:'bad-code'});
+    await sql(`UPDATE tq_users SET username='tafhimulquran' WHERE id=$1`,[me.id]);
     await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(me.id)]);
-    return res.json({ok:1,is_owner:true,handle:OWNER_HANDLE});}
+    return res.json({ok:1,is_owner:true,handle:OWNER_HANDLE,username:'tafhimulquran'});}
    if(a==='owner_transfer'){if(!isOwner)return res.status(403).json({error:'owner-only'});
-    const u=(await sql(`SELECT id,name,email FROM tq_users WHERE email=$1`,[String(b.email||'').trim().toLowerCase()]))[0];
+    const ident=String(b.username||b.email||'').trim().toLowerCase().replace(/^@/,'');
+    const u=(ident.includes('@')
+      ?await sql(`SELECT id,name,username FROM tq_users WHERE email=$1`,[ident])
+      :await sql(`SELECT id,name,username FROM tq_users WHERE lower(username)=$1`,[ident]))[0];
     if(!u)return res.status(404).json({error:'no-user'});
+    await sql(`UPDATE tq_users SET username=NULL WHERE id=$1`,[me.id]);
+    await sql(`UPDATE tq_users SET username='tafhimulquran' WHERE id=$1`,[u.id]);
     await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(u.id)]);
     return res.json({ok:1,transferred_to:u.name});}
    if(a==='dm_inbox'){if(!isOwner)return res.status(403).json({error:'owner-only'});
-    const threads=await sql(`SELECT t.id,t.user_id,t.updated_at,u.name,u.avatar,u.bio,u.last_seen,
+    const threads=await sql(`SELECT t.id,t.user_id,t.updated_at,u.name,u.username,u.avatar,u.bio,u.last_seen,
      (SELECT body FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
      (SELECT from_owner FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_from_owner,
      (SELECT created_at FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
@@ -150,8 +196,8 @@ module.exports=async(req,res)=>{
    if(a==='dm_thread'){if(isOwner&&!thread)return res.status(400).json({error:'use-inbox'});
     if(!thread)return res.status(404).json({error:'thread'});
     const messages=await dmMessages(thread.id);
-    const other=isOwner?(await sql(`SELECT id,name,avatar,last_seen FROM tq_users WHERE id=$1`,[thread.user_id]))[0]
-      :(oid?(await sql(`SELECT id,name,avatar,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]:null);
+    const other=isOwner?(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[thread.user_id]))[0]
+      :(oid?(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]:null);
     const last=messages.at(-1)?.id||0;
     await sql(`INSERT INTO tq_dm_seen(thread_id,who,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,who) DO UPDATE SET last_id=GREATEST(tq_dm_seen.last_id,$3)`,[thread.id,isOwner?'owner':'user',last]);
     return res.json({thread_id:thread.id,messages,other,handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:!!isOwner});}
@@ -177,7 +223,7 @@ module.exports=async(req,res)=>{
    return res.status(400).json({error:'action'});}
   const gid=+b.group_id;if(!gid)return res.status(400).json({error:'group'});
   const role=await member(gid,me.id);if(!role)return res.status(403).json({error:'not-member'});
-  if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);
+  if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);
    const seen=await sql(`SELECT user_id,last_id,typing_until FROM tq_seen WHERE group_id=$1`,[gid]);
    const group=(await sql(`SELECT * FROM tq_groups WHERE id=$1`,[gid]))[0];
    const call=(await sql(`SELECT c.*,(SELECT json_agg(json_build_object('id',u.id,'name',u.name,'avatar',u.avatar)) FROM tq_call_members cm JOIN tq_users u ON u.id=cm.user_id WHERE cm.call_id=c.id AND cm.left_at IS NULL) participants FROM tq_calls c WHERE c.group_id=$1 AND c.active AND c.created_at>now()-interval '2 hours' ORDER BY c.id DESC LIMIT 1`,[gid]))[0]||null;
@@ -205,7 +251,7 @@ module.exports=async(req,res)=>{
    const changes=await sql(`SELECT m.id,m.group_id,m.sender,CASE WHEN m.kind='text' THEN m.body ELSE '' END body,m.kind,m.reply_to,m.edited,m.deleted,m.pinned,m.forwarded,m.meta,m.created_at,m.updated_at,u.name sender_name,u.avatar sender_avatar,
     COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_reactions WHERE msg_id=m.id),'[]') reactions
     FROM tq_messages m JOIN tq_users u ON u.id=m.sender WHERE m.group_id=$1 AND m.updated_at>$2 AND m.id<=$3 ORDER BY m.updated_at LIMIT 60`,[gid,since,after]);
-   const members=await sql(`SELECT u.id,u.name,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1`,[gid]);
+   const members=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1`,[gid]);
    const call=(await sql(`SELECT c.*,(SELECT json_agg(json_build_object('id',u.id,'name',u.name,'avatar',u.avatar)) FROM tq_call_members cm JOIN tq_users u ON u.id=cm.user_id WHERE cm.call_id=c.id AND cm.left_at IS NULL) participants FROM tq_calls c WHERE c.group_id=$1 AND c.active AND c.created_at>now()-interval '2 hours' ORDER BY c.id DESC LIMIT 1`,[gid]))[0]||null;
    return res.json({messages:msgs,seen,changes,members,call,now:new Date().toISOString()});}
   if(a==='history'){const msgs=await sql(`SELECT m.*,u.name sender_name,u.avatar sender_avatar,

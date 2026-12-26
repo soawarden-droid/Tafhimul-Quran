@@ -6,7 +6,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let token=localStorage.getItem('tq-token')||'',me=null,groups=[],cur=null,msgs=[],members=[],seenRows=[],lastId=0,since=null;
 let pollT=null,listT=null,heartT=null,replyTo=null,editId=null,role='member',callInfo=null,searchQ='';
 let rec=null,recChunks=[],recStart=0,recT=null,pendingFile=null;
-let ownerInfo=null,dmPollT=null,dmThreadId=null,dmMsgs=[],dmOther=null;
+let ownerInfo=null,dmPollT=null,dmThreadId=null,dmMsgs=[],dmOther=null,people=[],peopleT=null;
 const EMOJI={'Smileys':'😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😢 😭 😡 🥺 😇 🤲 🙏 👍 👎 👏 🙌 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ✨ ⭐ 🌙 ☀️ 🔥 🎉',
 'Nature':'🌹 🌸 🌺 🌻 🌿 🍃 🌳 🌴 🍎 🍇 🍉 🍓 🍑 🍒 🥭 🍍 🥥 🍞 🍯 ☕ 🍵 🐱 🐶 🐴 🐦 🦋 🐝 🌊 ❄️ 🌧️ ⛈️ 🌈',
 'Things':'📚 📖 ✏️ 📝 💡 🔑 🏠 🚗 ✈️ 🚲 ⚽ 🏀 🎵 🎧 📷 📱 💻 ⌚ 🎁 👑 💎 🕌 🕋 📿 🤲 ☪️ ✅ ❌ ⚠️ ℹ️ ➕ ➖',
@@ -97,7 +97,7 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-quick{display:flex;justify-content:space-between;background:#071a14;border-radius:99px;padding:7px 12px;margin-bottom:8px}
 .tq-quick button{border:0;background:none;font-size:27px;cursor:pointer;padding:3px}
 .tq-member{display:flex;gap:12px;align-items:center;padding:11px 4px}.tq-member .nm{font-weight:700}.tq-member .sub{color:#a9bfa9;font-size:13px}
-.tq-badge{background:#c9a45c;color:#122a1e;font-size:11px;font-weight:800;border-radius:99px;padding:2px 9px}
+.tq-hint{color:#8fa58f;font-size:12.5px;margin:2px 4px 6px;line-height:1.5}.tq-user{color:#c9a45c;font-weight:700}.tq-sect{color:#a9bfa9;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:16px 12px 4px}.tq-badge{background:#c9a45c;color:#122a1e;font-size:11px;font-weight:800;border-radius:99px;padding:2px 9px}
 .tq-empty{text-align:center;color:#a9bfa9;padding:60px 30px;line-height:1.7}.tq-empty .big{font-size:56px}
 .tq-call{position:fixed;inset:0;z-index:90;background:radial-gradient(700px 500px at 50% 0%,#1d5c3a,#051612 70%);display:flex;flex-direction:column;align-items:center;padding:calc(26px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));color:#f3efe4;text-align:center}
 .tq-call h2{color:#f6e7bd;margin:10px 0 2px}.tq-call .st{color:#a9bfa9}
@@ -135,12 +135,15 @@ function authView(){clearInterval(pollT);clearInterval(listT);
  <p style="text-align:center">Group messaging for sharing thoughts and learning together. Write in Dari, Pashto, English — any language.</p>
  <div class="tq-tabs"><button class="${authMode==='register'?'on':''}" onclick="tqAuthMode('register')">Create account</button>
  <button class="${authMode==='login'?'on':''}" onclick="tqAuthMode('login')">Sign in</button></div>
- ${authMode==='register'?'<input class="tq-field" id="cName" placeholder="Your name" autocomplete="name">':''}
- <input class="tq-field" id="cEmail" type="email" placeholder="Email address" autocomplete="email">
+ ${authMode==='register'?`<input class="tq-field" id="cName" placeholder="Your name (shown to people)" autocomplete="name">
+ <input class="tq-field" id="cUser" placeholder="@username — your public name" autocomplete="username" autocapitalize="none" spellcheck="false">
+ <div class="tq-hint">People find you by @username, like @tafhimulquran. English letters, numbers and _ only.</div>
+ <input class="tq-field" id="cEmail" type="email" placeholder="Email (optional, private — never shown)" autocomplete="email">`
+ :'<input class="tq-field" id="cIdent" placeholder="@username or email" autocomplete="username" autocapitalize="none" spellcheck="false">'}
  <input class="tq-field" id="cPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="${authMode==='register'?'new-password':'current-password'}">
  ${authMode==='register'?'<label style="color:#a9bfa9;font-size:14px">Profile photo (optional)<input class="tq-field" id="cAvatar" type="file" accept="image/*"></label>':''}
  <button class="tq-btn" id="cGo" onclick="tqAuth()">${authMode==='register'?'Create my account':'Sign in'}</button>
- <p style="font-size:13px">Honest note: email verification is not active yet, so use a strong password. Your email and password are your key.</p>
+ <p style="font-size:13px">🔒 Your email and phone are never shown to anyone. People only see your name and @username. Keep your password safe — it is your only key.</p>
  </div></div>`);}
 window.tqClose=closeChat;
 window.tqAuthMode=m=>{authMode=m;authView();};
@@ -153,22 +156,27 @@ function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(
  const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
 window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textContent='Please wait…';
  try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkImage(f,320,.82).catch(()=> '');
-  const j=await api(authMode,{name:$('cName')?.value||'',email:$('cEmail').value,password:$('cPass').value,avatar});
+  const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,email:$('cEmail').value,password:$('cPass').value,avatar}:{identifier:$('cIdent').value,password:$('cPass').value});
   token=j.token;me=j.user;localStorage.setItem('tq-token',token);startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
  catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
-  toast({exists:'This email already has an account — sign in',wrong:'Email or password is wrong',bad:'Write a correct email and a password of at least 8 characters',name:'Write your name',slow:'Too many tries — wait a little',server:'Server problem — try again soon'}[e.message]||'No connection — try again');}};
+  toast({'username-exists':'That @username is taken — choose another','username-reserved':'That @username is reserved for the madrasa','email-exists':'That email already has an account — sign in','bad-username':'@username: 3–20 English letters/numbers/_, starting with a letter','bad-email':'That email does not look correct','bad-pass':'Password must be at least 8 characters',wrong:'Username/email or password is wrong',bad:'Write your @username and password',name:'Write your name',slow:'Too many tries — wait a little',server:'Server problem — try again soon'}[e.message]||'No connection — try again');}};
 async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=null;dmThreadId=null;
  try{groups=(await api('list_groups')).groups;ownerInfo=await api('owner_info').catch(()=>ownerInfo);}catch(e){if(!keep)toast('Chats could not load');}
  const totalUnread=groups.reduce((a,g)=>a+(+g.unread||0),0);
  document.title=(totalUnread?'('+totalUnread+') ':'')+'Tafhimul Quran Chat';
  const q=searchQ.toLowerCase(),shown=groups.filter(g=>!q||g.name.toLowerCase().includes(q)||preview(g).toLowerCase().includes(q));
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
- <div class="tq-grow"><h1>Chats</h1><div class="sub">${esc(me.name)} · online</div></div>
+ <div class="tq-grow"><h1>Chats</h1><div class="sub">${esc(me.name)}${me.username?' · <span class="tq-user">@'+esc(me.username)+'</span>':' · set your @username in profile 👤'} · online</div></div>
  <button class="tq-icon" onclick="tqNotify()" aria-label="Notifications">${Notification&&Notification.permission==='granted'?'🔔':'🔕'}</button>
  <button class="tq-icon" onclick="tqProfile()" aria-label="Profile">${me.avatar?`<img class="tq-ava" style="--s:34px" src="${me.avatar}">`:'👤'}</button></div>
- <div class="tq-search">🔍<input id="tqSearch" placeholder="Search chats" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)"></div>
- <div class="tq-list">${ownerInfo?`<button class="tq-row" onclick="tqAskOwner()" style="background:linear-gradient(135deg,#14532d66,#0d2d21);border:1px solid #c9a45c55">
+ <div class="tq-search">🔍<input id="tqSearch" placeholder="Search @username or chats — try @tafhimulquran" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)" autocapitalize="none" spellcheck="false"></div>
+ <div class="tq-list">${people.length?`<div class="tq-sect">People</div>`+people.map(u=>`<button class="tq-row" onclick="tqPerson(${u.id},${u.is_owner?'true':'false'})">
+  ${avatar(u.name,u.avatar,54,isOnline(u))}
+  <span class="tq-grow"><span class="nm">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">Owner 🕌</span>':''}</span>
+  <span class="pv" style="display:block"><span class="tq-user">@${esc(u.username||'')}</span>${u.bio?' · '+esc(u.bio):''} · ${lastSeen(u)}</span></span>
+  ${u.is_owner?'<span class="tq-badge">Message privately</span>':''}</button>`).join(''):''}
+ ${ownerInfo?`<button class="tq-row" onclick="tqAskOwner()" style="background:linear-gradient(135deg,#14532d66,#0d2d21);border:1px solid #c9a45c55">
   <span class="tq-avw" style="--s:54px"><span class="tq-ava tq-ini" style="background:linear-gradient(135deg,#c9a45c,#8a6d2f)">🕌</span>${ownerInfo.owner&&isOnline(ownerInfo.owner)?'<i class="tq-dot"></i>':''}</span>
   <span class="tq-grow"><span class="nm">${ownerInfo.is_owner?'📥 Owner Inbox':'Ask the Owner'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
   <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it'}</span></span>
@@ -186,7 +194,19 @@ async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=n
   try{const ng=(await api('list_groups')).groups;const after=ng.reduce((a,g)=>a+(+g.unread||0),0);
    if(after>before){const g=ng.find(x=>+x.unread>0);notify('New message in '+(g?g.name:'Tafhimul Quran Chat'),g?preview(g):'');}
    groups=ng;if(!document.querySelector('.tq-sheetwrap'))groupList(true);}catch(e){}},7000);}
-window.tqSearchChats=v=>{searchQ=v;groupList(true);};
+window.tqSearchChats=v=>{searchQ=v;clearTimeout(peopleT);
+ const q=v.trim().replace(/^@/,'');
+ if(q.length>=2){peopleT=setTimeout(async()=>{try{people=(await api('search_users',{q})).users||[];}catch(e){people=[];}groupList(true);},350);}
+ else people=[];
+ groupList(true);};
+window.tqPerson=(id,isOwner)=>{if(isOwner)return tqAskOwner();
+ const u=people.find(x=>x.id==id);if(!u)return;
+ sheet(`<div style="text-align:center">${avatar(u.name,u.avatar,92,isOnline(u))}
+ <h2 style="margin:10px 0 0">${esc(u.name)}</h2>
+ <div class="tq-user">@${esc(u.username||'')}</div>
+ <p style="color:#a9bfa9">${esc(u.bio||'')}<br>${lastSeen(u)}</p>
+ <p class="tq-hint">🔒 Email and phone are private and never shown. To write to the madrasa owner, search @tafhimulquran.</p></div>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);};
 window.tqNotify=async()=>{if(!('Notification' in window))return toast('Notifications are not supported on this phone');
  const p=await Notification.requestPermission();toast(p==='granted'?'Notifications on while the app is open 🔔':'Notifications are off');groupList(true);};
 function notify(title,body){if(document.visibilityState==='visible'&&cur)return;
@@ -215,13 +235,16 @@ window.tqJoin=async()=>{try{const g=(await api('join',{invite:$('gInvite').value
  catch(e){toast(e.message==='invite'?'Invite code is not correct':'Could not join — try again');}};
 window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${avatar(me.name,me.avatar,92,true)}</div>
  <input class="tq-field" id="pName" value="${esc(me.name)}" placeholder="Your name">
+ <input class="tq-field" id="pUser" value="${esc(me.username||'')}" placeholder="@username — people find you by this" autocapitalize="none" spellcheck="false" ${ownerInfo&&ownerInfo.is_owner?'disabled':''}>
+ <div class="tq-hint">${ownerInfo&&ownerInfo.is_owner?'Your owner username is fixed: @tafhimulquran 🕌':'English letters, numbers and _ · 3–20 characters'}</div>
  <input class="tq-field" id="pBio" value="${esc(me.bio||'')}" placeholder="Bio — a few words about you">
+ <input class="tq-field" id="pEmail" type="email" value="${esc(me.email||'')}" placeholder="Email (optional, private — never shown)">
+ <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
  <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
- <div style="color:#a9bfa9;font-size:14px;margin:8px 2px">${esc(me.email)}</div>
  <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
  ${ownerInfo&&ownerInfo.is_owner?`<h2 style="margin-top:22px">📥 Owner Inbox ${esc(ownerInfo.handle)}</h2>
- <p style="color:#a9bfa9;font-size:14px">You are the owner. Private questions come only to you. To hand the inbox to another account, write its email:</p>
- <input class="tq-field" id="ownTransfer" type="email" placeholder="New owner email">
+ <p style="color:#a9bfa9;font-size:14px">You are the owner @tafhimulquran. Private questions come only to you. To hand the inbox to another account, write its @username:</p>
+ <input class="tq-field" id="ownTransfer" placeholder="New owner @username" autocapitalize="none" spellcheck="false">
  <button class="tq-btn ghost" onclick="tqOwnerTransfer()">Transfer owner inbox</button>`
  :ownerInfo&&!ownerInfo.claimed?`<h2 style="margin-top:22px">🕌 Owner setup</h2>
  <p style="color:#a9bfa9;font-size:14px">Only for عزت الله متواضع, the madrasa owner. Write the one-time owner code Zain gave you. After this, private questions come only to this account.</p>
@@ -230,8 +253,8 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <button class="tq-btn danger" onclick="tqLogout()">Sign out</button>`);
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkImage(f,320,.82);
- const j=await api('profile',{name:$('pName').value,bio:$('pBio').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
- catch(e){toast('Profile could not be saved');}};
+  const j=await api('profile',{name:$('pName').value,username:$('pUser').value,bio:$('pBio').value,email:$('pEmail').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
+ catch(e){toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'Owner username is fixed @tafhimulquran'}[e.message]||'Profile could not be saved');}};
 window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');closeSheet();authView();};
 window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
@@ -430,7 +453,7 @@ window.tqGroupInfo=async()=>{try{const m=await api('members',{group_id:cur.id});
  <h2 style="margin-top:20px">Members</h2>
  ${members.map(u=>`<div class="tq-member">${avatar(u.name,u.avatar,46,isOnline(u))}
  <span class="tq-grow"><span class="nm">${esc(u.name)}${u.id==me.id?' (you)':''}</span>
- <span class="sub" style="display:block">${u.bio?esc(u.bio)+' · ':''}${lastSeen(u)}</span></span>
+ <span class="sub" style="display:block">${u.username?'<span class="tq-user">@'+esc(u.username)+'</span> · ':''}${u.bio?esc(u.bio)+' · ':''}${lastSeen(u)}</span></span>
  ${u.role==='admin'?'<span class="tq-badge">admin</span>':''}
  ${role==='admin'&&u.id!=me.id?`<button class="tq-icon" onclick="tqRemove(${u.id},'${esc(u.name).replace(/'/g,'')}')" aria-label="Remove">✕</button>`:''}</div>`).join('')}
  <button class="tq-btn danger" onclick="tqLeave()">Leave group</button>`);};
@@ -457,10 +480,10 @@ window.tqLeave=()=>sheet(`<h2>Leave ${esc(cur.name)}?</h2><p style="color:#a9bfa
 window.tqLeaveGo=async()=>{try{await api('leave',{group_id:cur.id});closeSheet();toast('You left the group');groupList();}catch(e){toast('Could not leave');}};
 
 // ---- Owner private inbox: Ask the Owner (@tafhimulquran) ----
-window.tqOwnerClaim=async()=>{try{ownerInfo={...(ownerInfo||{}),...(await api('owner_claim',{code:$('ownCode').value})),claimed:true,is_owner:true};
+window.tqOwnerClaim=async()=>{try{ownerInfo={...(ownerInfo||{}),...(await api('owner_claim',{code:$('ownCode').value})),claimed:true,is_owner:true};if(me)me.username='tafhimulquran';
  closeSheet();toast('📥 Owner inbox is yours now');groupList();}
  catch(e){toast(e.message==='already-claimed'?'Owner inbox is already claimed':e.message==='bad-code'?'Owner code is not correct':'Could not claim — try again');}};
-window.tqOwnerTransfer=async()=>{try{const j=await api('owner_transfer',{email:$('ownTransfer').value});
+window.tqOwnerTransfer=async()=>{try{const j=await api('owner_transfer',{username:$('ownTransfer').value});
  ownerInfo={...ownerInfo,is_owner:false};closeSheet();toast('Inbox transferred to '+j.transferred_to);groupList();}
  catch(e){toast(e.message==='no-user'?'No account with that email — they must register first':'Transfer did not work');}};
 window.tqAskOwner=async function(){clearInterval(listT);clearInterval(pollT);cur=null;
@@ -474,7 +497,7 @@ async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
  const load=async()=>{try{const j=await api('dm_inbox');const el=$('dmList');if(!el)return;
   el.innerHTML=j.threads.map(t=>`<button class="tq-row" onclick="tqDmOpen(${t.id})">
    ${avatar(t.name,t.avatar,54,isOnline(t))}
-   <span class="tq-grow"><span class="nm">${esc(t.name)}</span>
+   <span class="tq-grow"><span class="nm">${esc(t.name)}${t.username?' <span class="tq-user">@'+esc(t.username)+'</span>':''}</span>
    <span class="pv" style="display:block" dir="auto">${t.last_from_owner?'You: ':''}${esc(String(t.last_body||'').slice(0,80))}</span></span>
    <span style="text-align:right"><span class="tm">${t.last_at?clock(t.last_at):''}</span>
    ${+t.unread?`<span class="tq-unread">${t.unread}</span>`:''}</span></button>`).join('')
@@ -502,7 +525,7 @@ async function dmOpen(threadId){clearInterval(listT);clearInterval(pollT);clearI
    dmThreadId=j.thread_id;dmOther=j.other;ownerInfo={...ownerInfo,claimed:j.claimed,is_owner:j.is_owner};
    const nm=$('dmName');if(nm&&j.other)nm.textContent=isOwner?j.other.name:'Ask the Owner · '+ownerInfo.owner_name;
    const av=$('dmAv');if(av&&j.other)av.innerHTML=avatar(j.other.name,j.other.avatar,44,isOnline(j.other));
-   const sub=$('dmSub');if(sub&&j.other&&!isOwner)sub.textContent='🔒 Private · '+lastSeen(j.other)+' · '+ownerInfo.handle;
+   const sub=$('dmSub');if(sub&&j.other)sub.textContent=isOwner?('🔒 Private · '+(j.other.username?'@'+j.other.username+' · ':'')+lastSeen(j.other)):('🔒 Private · '+lastSeen(j.other)+' · '+ownerInfo.handle);
    if(first||j.messages.length!==dmMsgs.length||(j.messages.at(-1)?.id!==dmMsgs.at(-1)?.id)){dmMsgs=j.messages;renderDm();}
   }catch(e){if(first)toast('Private chat could not load');}};
  load(true);dmPollT=setInterval(()=>load(false),2500);}

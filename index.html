@@ -58,16 +58,32 @@ nav,nav button,.btn,.exam-opt{-webkit-user-select:none;user-select:none}
 .sharebar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .sharebar .btn{flex:1;min-width:100px;padding:12px 8px}
 .cardacts{display:flex;gap:8px;margin-top:12px}
-.cardacts button{flex:1;background:#051612b3;color:#f6e7bd;border:1px solid #c9a45c55;border-radius:12px;padding:9px;font:inherit;font-weight:700;cursor:pointer}
+.cardacts button{flex:1;background:#051612e6;color:#f6e7bd;border:1px solid #c9a45c88;border-radius:14px;padding:12px 6px;font:inherit;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px}
+.cardacts button:active{background:#c9a45c;color:#07201a}
+.cardacts svg,.rtool svg{width:19px;height:19px;flex:0 0 19px}
+.rtool{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:8px;margin:-20px -16px 14px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#07201af2;backdrop-filter:blur(16px);border-bottom:1px solid #c9a45c55;box-shadow:0 10px 30px #0009}
+.rtool .back{display:flex;align-items:center;gap:6px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;min-height:46px}
+.rtool .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f6e7bd;font-weight:700;font-size:15px}
+.rtool .ic{width:46px;height:46px;flex:0 0 46px;border-radius:50%;border:1px solid #c9a45c77;background:#0b3529;color:#f6e7bd;display:grid;place-items:center;cursor:pointer}
+.rtool .ic:active{background:#c9a45c;color:#07201a}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 2px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;background:#0a2a21;color:#cfe0d2;border:1px solid #c9a45c44;border-radius:99px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+.chips button.on{background:#c9a45c;color:#07201a}
+nav{overflow:visible}
+nav button{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12.5px;padding:7px 2px}
+nav button .ni{font-size:21px;line-height:1.15}
+nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px solid #c9a45c88;color:#f6e7bd;font-weight:800}
+@media(max-width:430px){.rtool .ttl{display:none}.cardacts button{font-size:14.5px;padding:11px 2px}}
 .tq-toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#c9a45c;color:#07201a;padding:10px 18px;border-radius:99px;font-weight:700;z-index:99;box-shadow:0 12px 34px #000a}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۰ · 📋 کاپی و اشتراک درس</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۱ · کاپی، اشتراک و چت 💬</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
-<input id="q" placeholder="🔍 جستجو در درس‌ها…">
+<input id="q" placeholder="🔍 جستجو در درس‌ها…"><div class="chips" id="chips"></div>
 <main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۰ (tq-v20)</footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۱ (tq-v21)</footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today';
@@ -77,11 +93,16 @@ function counter(){const r=read().filter(id=>ALL.some(x=>x.id===id)).length,t=AL
 document.getElementById('count').textContent=r+' از '+t+' درس خوانده شد';
 document.getElementById('left').textContent=(t-r)+' درس مانده · '+Math.round(t?r/t*100:0)+'٪';
 document.getElementById('bar').style.width=(t?r/t*100:0)+'%';}
+const ICO={
+copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6 15.4 6.4M8.6 13.4l6.8 4.2"/></svg>',
+wa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.8 8.6c.3-.7 1.4-.7 1.7 0l.4 1.2c.1.4 0 .8-.3 1.1.8 1.4 1.9 2.5 3.3 3.3.3-.3.7-.4 1.1-.3l1.2.4c.7.3.7 1.4 0 1.7-3.6 1.7-9.1-3.8-7.4-7.4Z" fill="currentColor" stroke="none"/></svg>',
+back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="width:19px;height:19px"><path d="M9 5l7 7-7 7"/></svg>'};
 function card(x){return `<article class="card bg-${x.section}" onclick="cardTap(event,'${x.id}')">
 <div class="sec">${x.icon} ${x.sectionName} ${read().includes(x.id)?'· ✓ خوانده شد':''}</div><h2>${x.title}</h2>
 <div class="muted">${x.subtitle}${x._label?' · '+x._label:''}</div><div class="point">🎯 ${x.point}</div>
 <div class="point">🌱 ${x.moral}</div>
-<div class="cardacts"><button onclick="event.stopPropagation();copyLesson('${x.id}')">📋 کاپی درس</button><button onclick="event.stopPropagation();shareLesson('${x.id}')">📤 اشتراک</button></div></article>`;}
+<div class="cardacts"><button onclick="event.stopPropagation();copyLesson('${x.id}')">${ICO.copy} کاپی</button><button onclick="event.stopPropagation();shareLesson('${x.id}')">${ICO.share} اشتراک</button><button onclick="event.stopPropagation();whatsLesson('${x.id}')">${ICO.wa} واتساپ</button></div></article>`;}
 function cardTap(e,id){const sel=window.getSelection&&window.getSelection().toString().trim();if(sel)return;openItem(id);}
 function render(){const q=document.getElementById('q').value.trim();
 const match=x=>!q||(x.title+x.subtitle+x.point+x.moral).includes(q);
@@ -93,9 +114,15 @@ html=past.length?past.map(day=>`<h2 style="color:#e8cf96;margin:26px 4px 4px">�
 else{let items=ALL.filter(x=>(filter==='today'?x._date===TODAY:filter==='library'?true:x.section===filter)&&match(x));
 html=items.map(card).join('');}
 document.getElementById('list').innerHTML=html||'<p class="muted">چیزی پیدا نشد.</p>';counter();}
-function openItem(id){const x=ALL.find(y=>y.id===id);const done=read().includes(id);
+let readerOpen=false;
+function openItem(id,push){const x=ALL.find(y=>y.id===id);if(!x)return;const done=read().includes(id);
+if(push!==false&&!readerOpen){try{history.pushState({tqReader:id},'')}catch(e){}}
+readerOpen=true;
 document.getElementById('reader').innerHTML=`<div class="reader"><div class="in">
-<button class="btn ghost" onclick="closeR()">→ برگشت</button>
+<div class="rtool"><button class="back" onclick="closeR()">${ICO.back} برگشت</button><span class="ttl">${x.title}</span>
+<button class="ic" aria-label="کاپی درس" title="کاپی درس" onclick="copyLesson('${x.id}')">${ICO.copy}</button>
+<button class="ic" aria-label="اشتراک درس" title="اشتراک درس" onclick="shareLesson('${x.id}')">${ICO.share}</button>
+<button class="ic" aria-label="واتساپ" title="واتساپ" onclick="whatsLesson('${x.id}')">${ICO.wa}</button></div>
 <div class="rhero bg-${x.section}"><span>${x.icon} ${x.sectionName}</span></div><h1>${x.title}</h1><div class="muted">${x.subtitle}</div>
 ${x.arabic?`<div class="arabic">${x.arabic}</div>`:''}
 <div class="point">🎯 <b>نکتهٔ اصلی:</b> ${x.point}</div><div class="point">🌱 <b>درس اخلاقی:</b> ${x.moral}</div>
@@ -103,15 +130,19 @@ ${x.body.map(p=>`<p>${p}</p>`).join('')}
 ${x.qa?x.qa.map(q=>`<div class="qa"><p><b class="q">❓ سؤال:</b> ${q[0]}</p><p><b class="q">✅ جواب:</b> ${q[1]}</p></div>`).join(''):''}
 ${x.terms?'<div>'+x.terms.map(t=>`<span class="term"><b>${t[0]}</b> = ${t[1]}</span>`).join('')+'</div>':''}
 <p class="src">منبع: ${x.source}</p>
-<div class="sharebar"><button class="btn" onclick="copyLesson('${x.id}')">📋 کاپی درس</button><button class="btn ghost" onclick="shareLesson('${x.id}')">📤 اشتراک</button><button class="btn ghost" onclick="whatsLesson('${x.id}')">💬 واتساپ</button></div>
+<div class="sharebar"><button class="btn" onclick="copyLesson('${x.id}')">📋 کاپی درس</button><button class="btn ghost" onclick="shareLesson('${x.id}')">📤 اشتراک درس</button><button class="btn ghost" onclick="whatsLesson('${x.id}')">💬 واتساپ</button></div>
 <p class="muted">✂️ هر بخش متن را هم می‌توانی انتخاب کنی: انگشتت را روی متن نگه دار، بخش دلخواه را انتخاب کن و Copy را بزن.</p>
 <button class="btn" onclick="toggleRead('${x.id}')">${done?'✓ خواندم — برداشتن نشان':'✓ خواندم، تمام شد'}</button>
 </div></div>`;window.scrollTo(0,0);}
-function closeR(){document.getElementById('reader').innerHTML='';render();}
+function closeReaderDom(){readerOpen=false;document.getElementById('reader').innerHTML='';render();}
+function closeR(){if(readerOpen&&history.state&&history.state.tqReader){history.back();}else closeReaderDom();}
+addEventListener('popstate',()=>{if(readerOpen)closeReaderDom();});
 function toggleRead(id){let r=read();r=r.includes(id)?r.filter(x=>x!==id):[...r,id];
-localStorage.setItem('tq-read',JSON.stringify(r));openItem(id);counter();}
-document.getElementById('nav').innerHTML=SECTIONS.map(s=>`<button data-f="${s[0]}" onclick="setF('${s[0]}')">${s[1]}</button>`).join('');
-function setF(f){if(f==='chat'){openChat();return;}filter=f;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));render();}
+localStorage.setItem('tq-read',JSON.stringify(r));openItem(id,false);counter();}
+const NAV=[['today','🏠','امروز'],['aqeedah','🕌','عقیده'],['exam','📝','امتحان'],['library','📚','گذشته'],['chat','💬','Chat']];
+document.getElementById('nav').innerHTML=NAV.map(s=>`<button data-f="${s[0]}" class="${s[0]==='chat'?'chatbtn':''}" onclick="setF('${s[0]}')"><span class="ni">${s[1]}</span>${s[2]}</button>`).join('');
+document.getElementById('chips').innerHTML=SECTIONS.filter(s=>s[0]!=='chat').map(s=>`<button data-f="${s[0]}" onclick="setF('${s[0]}')">${s[1]}</button>`).join('');
+function setF(f){if(f==='chat'){openChat();return;}filter=f;document.querySelectorAll('nav button,.chips button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));render();}
 document.getElementById('q').oninput=render;
 
 let EXAM=null,examAns={},examTimer=null,examLeft=0,examDone=false;
@@ -251,7 +282,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
 addEventListener('appinstalled',()=>document.getElementById('install').style.display='none');
 showInstall();
 if('serviceWorker' in navigator){let swReg=null;
-navigator.serviceWorker.register('sw.js?v=20').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
+navigator.serviceWorker.register('sw.js?v=21').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
 setInterval(()=>{if(swReg&&navigator.onLine)swReg.update().catch(()=>{});},3600000);
 let updT=null;
 navigator.serviceWorker.addEventListener('message',e=>{const t=e.data&&e.data.type;
@@ -265,9 +296,9 @@ else if(t==='tq-shell-updated'){autoFresh();}});
 // an open lesson/exam/chat — show the tap pill instead there.
 let hadController=!!navigator.serviceWorker.controller;
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)autoFresh();hadController=true;});
-function autoFresh(){try{if(sessionStorage.getItem('tq-fresh20'))throw 0;sessionStorage.setItem('tq-fresh20','1');}catch(e){
+function autoFresh(){try{if(sessionStorage.getItem('tq-fresh21'))throw 0;sessionStorage.setItem('tq-fresh20','1');}catch(e){
 const el=document.getElementById('offlineBar');el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
 if(document.getElementById('reader').innerHTML.trim()||document.querySelector('.tqapp')){const el=document.getElementById('offlineBar');
 el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
 location.reload();}}
-</script><script src="js/chat.js?v=20"></script></body></html>
+</script><script src="js/chat.js?v=21"></script></body></html>
