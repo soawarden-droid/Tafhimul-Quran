@@ -23,3 +23,17 @@ Premium Dari Islamic daily app: Qur'an, Hadith, Book of the Day, Science & Qur'a
 - Owner private inbox: Chat list top card **Ask the Owner @tafhimulquran** (عزت الله متواضع). One private thread per person (`tq_dm_threads`/`tq_dm_messages`); only that person + claimed owner can read it — non-owner thread_id is ignored server-side, inbox is owner-only 403 for others. Messages sent before claim are queued and appear in inbox after claim. Owner replies privately, unread badges, block. English chat UI.
 - Owner setup (one step): brother registers/signs in with his email, opens Chat → profile 👤 → Owner setup → enters the one-time owner code Zain gives him. Only the code's SHA-256 hash is in code; after claim the code is dead (409). Alternatives: `TAFHIM_OWNER_EMAIL` env auto-designates that account; owner can transfer inbox to another registered email from profile. Public handle only — owner email is never shown.
 - Proof: `node test-copy-owner.mjs` (PGlite real Postgres, fake accounts: queued-before-claim, A/B isolation by thread id, wrong code, claim, code dead, inbox, private reply, transfer) + `node test-offline.mjs` 19/19 (SW tq-v19). Live fake-account check must NOT claim owner on production.
+
+## چت تازه v22 + پشتیبان (2026-12-26, Zain order)
+- Root fix: owner claimed on same account he asked from could not reply
+  (server blocked self-thread). Self-thread reply now works; owner→asker
+  and asker→owner E2E proven (`test-chat-v22.mjs` 49/49).
+- Futuristic glass chat: private DM between any @username people, owner DM
+  and groups all with emoji (611, categories+search+recent), voice/photo/
+  video/file, reply/edit/delete/react/seen/typing/online.
+- Owner claim discreet: tiny **Owner** link at profile bottom only;
+  5 wrong tries = 1-hour persistent lockout. Owner can change his code
+  himself (hash only, old dead), change password, transfer needs proof.
+  Forgotten-code recovery road in `BACKUP.md` — messages never lost.
+- Backup: `backup.sh` daily snapshot + git bundle + checksums,
+  `restore-check.sh` dry-run proof, `BACKUP.md`, `ROADMAP.md`.
