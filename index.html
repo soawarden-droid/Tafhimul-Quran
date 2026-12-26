@@ -90,16 +90,16 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 .listhead{color:#f6e7bd;font-size:23px;margin:22px 4px 2px}
 @media(max-width:380px){.secgrid{grid-template-columns:repeat(3,1fr)}.secgrid button{font-size:14px}}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۳ · همهٔ بخش‌ها برگشت 🌙</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۲۴ · چت باز می‌شود 💬</div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <section class="sections" aria-label="بخش‌ها"><h2>🌙 بخش‌ها</h2><div class="secgrid" id="secgrid"></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۳ (tq-v23)</footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۲۴ (tq-v24)</footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
-let ALL=[],DAYS=[],TODAY='',filter='today';
+let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null; // EXAM declared here: drawSections() reads it before the exam block below (TDZ crash killed the whole script in v23)
 const SECTIONS=[['today','🏠','امروز'],['quran','📖','قرآن'],['hadith','🌙','حدیث'],['aqeedah','🕌','عقیده'],['book','📚','کتاب روز'],['science','🔭','علم و قرآن'],['seerah','🕋','سیرت'],['dua','🤲','دعا و ذکر'],['exam','📝','امتحان هفته'],['library','📅','روزهای گذشته'],['chat','💬','Chat']];
 function secCount(f){if(f==='today')return ALL.filter(x=>x._date===TODAY).length;if(f==='library')return DAYS.filter(d=>d.date<TODAY).length;if(f==='exam')return EXAM?EXAM.questions.length:0;if(f==='chat')return '';return ALL.filter(x=>x.section===f).length;}
 function drawSections(){const fa2=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);document.getElementById('secgrid').innerHTML=SECTIONS.map(s=>{const c=secCount(s[0]);const sub=s[0]==='chat'?'گفتگو':s[0]==='library'?fa2(c)+' روز':s[0]==='exam'?fa2(c)+' سؤال':fa2(c)+' درس';return `<button data-f="${s[0]}" class="${s[0]==='chat'?'chat-tile':''} ${filter===s[0]?'on':''}" onclick="setF('${s[0]}',true)"><span class="si">${s[1]}</span>${s[2]}<span class="sc">${sub}</span></button>`;}).join('');}
@@ -160,7 +160,7 @@ drawSections();
 function setF(f,scroll){if(f==='chat'){openChat();return;}filter=f;document.querySelectorAll('nav button,.secgrid button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));const sec=SECTIONS.find(s=>s[0]===f);document.getElementById('listhead').textContent=sec?sec[1]+' '+(f==='today'?'درس‌های امروز':sec[2]):'';render();if(scroll)document.getElementById('listhead').scrollIntoView({behavior:'smooth',block:'start'});}
 document.getElementById('q').oninput=render;
 
-let EXAM=null,examAns={},examTimer=null,examLeft=0,examDone=false;
+let examAns={},examTimer=null,examLeft=0,examDone=false;
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function examHist(){try{return JSON.parse(localStorage.getItem('tq-exam')||'[]')}catch(e){return[]}}
 function examHome(){if(!EXAM)return '<div class="card" style="cursor:default"><h2>📝 امتحان هفته</h2><p class="muted">امتحان در حال آماده شدن است…</p></div>';
@@ -297,7 +297,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
 addEventListener('appinstalled',()=>document.getElementById('install').style.display='none');
 showInstall();
 if('serviceWorker' in navigator){let swReg=null;
-navigator.serviceWorker.register('sw.js?v=23').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
+navigator.serviceWorker.register('sw.js?v=24').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
 setInterval(()=>{if(swReg&&navigator.onLine)swReg.update().catch(()=>{});},3600000);
 let updT=null;
 navigator.serviceWorker.addEventListener('message',e=>{const t=e.data&&e.data.type;
@@ -311,9 +311,24 @@ else if(t==='tq-shell-updated'){autoFresh();}});
 // an open lesson/exam/chat — show the tap pill instead there.
 let hadController=!!navigator.serviceWorker.controller;
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)autoFresh();hadController=true;});
-function autoFresh(){try{if(sessionStorage.getItem('tq-fresh21'))throw 0;sessionStorage.setItem('tq-fresh20','1');}catch(e){
+function autoFresh(){try{if(sessionStorage.getItem('tq-fresh24'))throw 0;sessionStorage.setItem('tq-fresh24','1');}catch(e){
 const el=document.getElementById('offlineBar');el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
 if(document.getElementById('reader').innerHTML.trim()||document.querySelector('.tqapp')){const el=document.getElementById('offlineBar');
 el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
 location.reload();}}
-</script><script src="js/chat.js?v=23"></script></body></html>
+</script><script>
+// v24: Chat tap must ALWAYS open something. If js/chat.js is slow/blocked
+// on a weak connection, show the opening screen at once and load it again;
+// chat.js replaces window.openChat and honours the pending tap.
+window.__tqChatPending=false;window.__tqChatLoading=false;
+window.openChat=function(){window.__tqChatPending=true;
+ document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">Opening Chat…</h2><p class="muted">One moment — connecting 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">Back to lessons</button></div></div>';
+ if(window.__tqChatLoading)return;window.__tqChatLoading=true;
+ const sc=document.createElement('script');sc.src='js/chat.js?v=24&retry='+Date.now();
+ sc.onload=()=>{window.__tqChatLoading=false;};
+ sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
+  if(w)w.innerHTML='Chat could not load — check internet, then tap Chat again.';};
+ document.body.appendChild(sc);
+ setTimeout(()=>{const w=document.getElementById('tqChatWait');
+  if(w&&window.__tqChatPending)w.textContent='Still loading… weak internet. Please wait a little.';},6000);};
+</script><script src="js/chat.js?v=24"></script></body></html>
