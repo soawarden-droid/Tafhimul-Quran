@@ -29,6 +29,11 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_calls(id BIGSERIAL PRIMARY KEY,group_id BIGINT NOT NULL,starter BIGINT NOT NULL,active BOOLEAN DEFAULT true,created_at TIMESTAMPTZ DEFAULT now(),ended_at TIMESTAMPTZ)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_call_members(call_id BIGINT,user_id BIGINT,joined TIMESTAMPTZ DEFAULT now(),left_at TIMESTAMPTZ,PRIMARY KEY(call_id,user_id))`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_call_signals(id BIGSERIAL PRIMARY KEY,call_id BIGINT NOT NULL,from_user BIGINT NOT NULL,to_user BIGINT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_settings(k TEXT PRIMARY KEY,v TEXT)`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_dm_threads(id BIGSERIAL PRIMARY KEY,user_id BIGINT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),updated_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_dm_messages(id BIGSERIAL PRIMARY KEY,thread_id BIGINT NOT NULL,sender BIGINT NOT NULL,from_owner BOOLEAN DEFAULT false,body TEXT NOT NULL,cid TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE UNIQUE INDEX IF NOT EXISTS tq_dm_cid ON tq_dm_messages(sender,cid) WHERE cid IS NOT NULL`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_dm_seen(thread_id BIGINT NOT NULL,who TEXT NOT NULL,last_id BIGINT DEFAULT 0,PRIMARY KEY(thread_id,who))`);
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -38,6 +43,23 @@ function rate(k,limit,win){const now=Date.now();const a=(rl.get(k)||[]).filter(t
 async function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
  const r=await sql(`SELECT u.id,u.email,u.name,u.avatar,u.bio,u.last_seen FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`,[hash(t)]);return r[0]||null;}
 async function member(gid,uid){const r=await sql(`SELECT role FROM tq_members WHERE group_id=$1 AND user_id=$2`,[gid,uid]);return r[0]?.role||null;}
+
+// Owner private inbox: public handle @tafhimulquran. One private thread per
+// person; only that person and the claimed owner can read it. Owner is set by
+// TAFHIM_OWNER_EMAIL env, or one-time claim code (only its SHA-256 hash is in
+// code; Zain gives the code to his brother). After claim the code is dead.
+const OWNER_HANDLE='@tafhimulquran',OWNER_NAME='عزت الله متواضع';
+const OWNER_CLAIM_HASH='a7129ddf6f09dad2224d628cec9c940737af7e91afd6115d73b0fa5f6d13367a';
+async function ownerId(me){
+ const envEmail=(process.env.TAFHIM_OWNER_EMAIL||'').trim().toLowerCase();
+ if(envEmail){const r=await sql(`SELECT id FROM tq_users WHERE email=$1`,[envEmail]);
+  if(r[0]){await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(r[0].id)]);return +r[0].id;}}
+ const r=await sql(`SELECT v FROM tq_settings WHERE k='owner_user_id'`);
+ return r[0]?+r[0].v:null;}
+async function dmThreadFor(uid){let t=(await sql(`SELECT * FROM tq_dm_threads WHERE user_id=$1`,[uid]))[0];
+ if(!t)t=(await sql(`INSERT INTO tq_dm_threads(user_id) VALUES($1) ON CONFLICT(user_id) DO UPDATE SET updated_at=tq_dm_threads.updated_at RETURNING *`,[uid]))[0];
+ return t;}
+async function dmMessages(tid){return sql(`SELECT m.*,u.name sender_name,u.avatar sender_avatar FROM tq_dm_messages m JOIN tq_users u ON u.id=m.sender WHERE m.thread_id=$1 ORDER BY m.id LIMIT 200`,[tid]);}
 module.exports=async(req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');
  if(req.method==='OPTIONS')return res.status(200).end();
@@ -86,6 +108,73 @@ module.exports=async(req,res)=>{
    (SELECT count(*)::int FROM tq_messages WHERE group_id=g.id AND sender<>$1 AND id>COALESCE((SELECT last_id FROM tq_seen WHERE group_id=g.id AND user_id=$1),0)) unread
    FROM tq_groups g JOIN tq_members m ON m.group_id=g.id AND m.user_id=$1 ORDER BY last_at DESC NULLS LAST,g.id DESC`,[me.id]);
    return res.json({groups});}
+
+  // ---- Owner private inbox (Ask the owner) ----
+  if(a==='owner_info'||a==='owner_claim'||a==='owner_transfer'||a.startsWith('dm_')){
+   const oid=await ownerId(me),isOwner=oid&&+oid===+me.id;
+   if(a==='owner_info'){let owner=null;
+    if(oid)owner=(await sql(`SELECT id,name,avatar,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]||null;
+    let unread=0;
+    if(isOwner)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`))[0].c;
+    else{const t=(await sql(`SELECT id FROM tq_dm_threads WHERE user_id=$1`,[me.id]))[0];
+     if(t)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE m.thread_id=$1 AND m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=$1 AND who='user'),0)`,[t.id]))[0].c;}
+    return res.json({handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:!!isOwner,owner,unread});}
+   if(a==='owner_claim'){if(oid&&!isOwner)return res.status(409).json({error:'already-claimed'});
+    if(isOwner)return res.json({ok:1,is_owner:true,handle:OWNER_HANDLE});
+    if(!rate('claim'+me.id,5,3600000))return res.status(429).json({error:'slow'});
+    const code=String(b.code||'').trim().toUpperCase();
+    const envCode=(process.env.TAFHIM_OWNER_CODE||'').trim().toUpperCase();
+    const ok=envCode?code===envCode:hash(code)===OWNER_CLAIM_HASH;
+    if(!ok)return res.status(403).json({error:'bad-code'});
+    await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(me.id)]);
+    return res.json({ok:1,is_owner:true,handle:OWNER_HANDLE});}
+   if(a==='owner_transfer'){if(!isOwner)return res.status(403).json({error:'owner-only'});
+    const u=(await sql(`SELECT id,name,email FROM tq_users WHERE email=$1`,[String(b.email||'').trim().toLowerCase()]))[0];
+    if(!u)return res.status(404).json({error:'no-user'});
+    await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(u.id)]);
+    return res.json({ok:1,transferred_to:u.name});}
+   if(a==='dm_inbox'){if(!isOwner)return res.status(403).json({error:'owner-only'});
+    const threads=await sql(`SELECT t.id,t.user_id,t.updated_at,u.name,u.avatar,u.bio,u.last_seen,
+     (SELECT body FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
+     (SELECT from_owner FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_from_owner,
+     (SELECT created_at FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
+     (SELECT count(*)::int FROM tq_dm_messages m WHERE m.thread_id=t.id AND NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=t.id AND who='owner'),0)) unread
+     FROM tq_dm_threads t JOIN tq_users u ON u.id=t.user_id
+     WHERE EXISTS(SELECT 1 FROM tq_dm_messages WHERE thread_id=t.id)
+     ORDER BY last_at DESC NULLS LAST`,[]);
+    return res.json({threads,handle:OWNER_HANDLE});}
+   // Resolve thread with privacy: non-owner can only ever touch own thread.
+   let thread=null;
+   if(isOwner&&b.thread_id)thread=(await sql(`SELECT * FROM tq_dm_threads WHERE id=$1`,[+b.thread_id]))[0]||null;
+   else if(!isOwner)thread=await dmThreadFor(me.id);
+   if(a==='dm_thread'){if(isOwner&&!thread)return res.status(400).json({error:'use-inbox'});
+    if(!thread)return res.status(404).json({error:'thread'});
+    const messages=await dmMessages(thread.id);
+    const other=isOwner?(await sql(`SELECT id,name,avatar,last_seen FROM tq_users WHERE id=$1`,[thread.user_id]))[0]
+      :(oid?(await sql(`SELECT id,name,avatar,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]:null);
+    const last=messages.at(-1)?.id||0;
+    await sql(`INSERT INTO tq_dm_seen(thread_id,who,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,who) DO UPDATE SET last_id=GREATEST(tq_dm_seen.last_id,$3)`,[thread.id,isOwner?'owner':'user',last]);
+    return res.json({thread_id:thread.id,messages,other,handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:!!isOwner});}
+   if(a==='dm_send'){if(!rate('dmsend'+me.id,60,60000))return res.status(429).json({error:'slow'});
+    if(!thread)return res.status(400).json({error:'thread'});
+    if(isOwner&&+thread.user_id===+me.id)return res.status(400).json({error:'self'});
+    if(!isOwner&&oid){const bl=await sql(`SELECT 1 FROM tq_blocks WHERE user_id=$1 AND blocked=$2`,[oid,me.id]);
+     if(bl.length)return res.status(403).json({error:'blocked'});}
+    const body=esc(b.body).trim();if(!body)return res.status(400).json({error:'empty'});
+    const m=(await sql(`INSERT INTO tq_dm_messages(thread_id,sender,from_owner,body,cid) VALUES($1,$2,$3,$4,$5)
+     ON CONFLICT(sender,cid) WHERE cid IS NOT NULL DO UPDATE SET body=tq_dm_messages.body RETURNING *`,
+     [thread.id,me.id,!!isOwner,body,String(b.cid||crypto.randomUUID())]))[0];
+    await sql(`UPDATE tq_dm_threads SET updated_at=now() WHERE id=$1`,[thread.id]);
+    await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);
+    m.sender_name=me.name;m.sender_avatar=me.avatar;
+    return res.json({message:m,thread_id:thread.id});}
+   if(a==='dm_seen'){if(!thread)return res.status(404).json({error:'thread'});
+    await sql(`INSERT INTO tq_dm_seen(thread_id,who,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,who) DO UPDATE SET last_id=GREATEST(tq_dm_seen.last_id,$3)`,[thread.id,isOwner?'owner':'user',+b.last_id||0]);
+    return res.json({ok:1});}
+   if(a==='dm_block'){if(!isOwner||!thread)return res.status(403).json({error:'owner-only'});
+    await sql(`INSERT INTO tq_blocks(user_id,blocked) VALUES($1,$2) ON CONFLICT DO NOTHING`,[me.id,thread.user_id]);
+    return res.json({ok:1});}
+   return res.status(400).json({error:'action'});}
   const gid=+b.group_id;if(!gid)return res.status(400).json({error:'group'});
   const role=await member(gid,me.id);if(!role)return res.status(403).json({error:'not-member'});
   if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);

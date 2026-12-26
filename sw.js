@@ -1,10 +1,10 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v18)
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v19)
 // Cache-first app shell + lesson data: today + previous days (archive),
 // aqeedah, exam and curriculum all read offline after one online open.
 // Online, every cached file revalidates in the background; if lesson data
 // changed, open pages are told so they refresh without a manual reload.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v18';
+const C = 'tq-v19';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',

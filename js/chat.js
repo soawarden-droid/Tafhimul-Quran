@@ -6,6 +6,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let token=localStorage.getItem('tq-token')||'',me=null,groups=[],cur=null,msgs=[],members=[],seenRows=[],lastId=0,since=null;
 let pollT=null,listT=null,heartT=null,replyTo=null,editId=null,role='member',callInfo=null,searchQ='';
 let rec=null,recChunks=[],recStart=0,recT=null,pendingFile=null;
+let ownerInfo=null,dmPollT=null,dmThreadId=null,dmMsgs=[],dmOther=null;
 const EMOJI={'Smileys':'😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😢 😭 😡 🥺 😇 🤲 🙏 👍 👎 👏 🙌 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 ✨ ⭐ 🌙 ☀️ 🔥 🎉',
 'Nature':'🌹 🌸 🌺 🌻 🌿 🍃 🌳 🌴 🍎 🍇 🍉 🍓 🍑 🍒 🥭 🍍 🥥 🍞 🍯 ☕ 🍵 🐱 🐶 🐴 🐦 🦋 🐝 🌊 ❄️ 🌧️ ⛈️ 🌈',
 'Things':'📚 📖 ✏️ 📝 💡 🔑 🏠 🚗 ✈️ 🚲 ⚽ 🏀 🎵 🎧 📷 📱 💻 ⌚ 🎁 👑 💎 🕌 🕋 📿 🤲 ☪️ ✅ ❌ ⚠️ ℹ️ ➕ ➖',
@@ -58,7 +59,7 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-msgs{flex:1;overflow:auto;padding:16px 12px 10px;display:flex;flex-direction:column;gap:3px;background:radial-gradient(600px 300px at 85% 0%,#14532d55,transparent),radial-gradient(500px 260px at 0% 100%,#c9a45c18,transparent),#071a14}
 .tq-day{align-self:center;background:#0d2d21d9;border:1px solid #ffffff1a;color:#cfe0d2;font-size:12px;font-weight:700;padding:5px 14px;border-radius:99px;margin:14px 0 8px}
 .tq-line{display:flex;gap:8px;align-items:flex-end;max-width:100%}.tq-line.mine{justify-content:flex-end}
-.tq-b{position:relative;max-width:min(78%,520px);background:#123528;border:1px solid #ffffff14;border-radius:20px 20px 20px 7px;padding:9px 13px 7px;box-shadow:0 5px 16px #0006;word-break:break-word;line-height:1.55}
+.tq-b{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;position:relative;max-width:min(78%,520px);background:#123528;border:1px solid #ffffff14;border-radius:20px 20px 20px 7px;padding:9px 13px 7px;box-shadow:0 5px 16px #0006;word-break:break-word;line-height:1.55}
 .tq-line.mine .tq-b{background:linear-gradient(150deg,#1d5c3a,#17492e);border-color:#c9a45c33;border-radius:20px 20px 7px 20px}
 .tq-b .who{font-size:12.5px;font-weight:800;margin-bottom:2px}.tq-b .txt{unicode-bidi:plaintext;white-space:pre-wrap;font-size:15.5px}
 .tq-meta{float:right;font-size:11px;color:#9db8a2;margin:8px 0 0 12px;white-space:nowrap}.tq-tick{color:#7dd3fc;font-weight:900;letter-spacing:-2px}
@@ -109,7 +110,7 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 @media(min-width:760px){.tqapp{left:50%;right:auto;width:min(760px,100%);transform:translateX(-50%);border-left:1px solid #c9a45c33;border-right:1px solid #c9a45c33}}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
-function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
+function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
 function offlineView(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);
  shell(`<div class="tq-auth"><div class="tq-card" style="text-align:center">
  <button class="tq-icon" onclick="tqClose()" aria-label="Back" style="float:left">←</button>
@@ -157,8 +158,8 @@ window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textCont
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
  catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
   toast({exists:'This email already has an account — sign in',wrong:'Email or password is wrong',bad:'Write a correct email and a password of at least 8 characters',name:'Write your name',slow:'Too many tries — wait a little',server:'Server problem — try again soon'}[e.message]||'No connection — try again');}};
-async function groupList(keep){clearInterval(pollT);cur=null;
- try{groups=(await api('list_groups')).groups;}catch(e){if(!keep)toast('Chats could not load');}
+async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=null;dmThreadId=null;
+ try{groups=(await api('list_groups')).groups;ownerInfo=await api('owner_info').catch(()=>ownerInfo);}catch(e){if(!keep)toast('Chats could not load');}
  const totalUnread=groups.reduce((a,g)=>a+(+g.unread||0),0);
  document.title=(totalUnread?'('+totalUnread+') ':'')+'Tafhimul Quran Chat';
  const q=searchQ.toLowerCase(),shown=groups.filter(g=>!q||g.name.toLowerCase().includes(q)||preview(g).toLowerCase().includes(q));
@@ -167,7 +168,12 @@ async function groupList(keep){clearInterval(pollT);cur=null;
  <button class="tq-icon" onclick="tqNotify()" aria-label="Notifications">${Notification&&Notification.permission==='granted'?'🔔':'🔕'}</button>
  <button class="tq-icon" onclick="tqProfile()" aria-label="Profile">${me.avatar?`<img class="tq-ava" style="--s:34px" src="${me.avatar}">`:'👤'}</button></div>
  <div class="tq-search">🔍<input id="tqSearch" placeholder="Search chats" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)"></div>
- <div class="tq-list">${shown.map(g=>`<button class="tq-row" onclick="tqOpen(${g.id})">
+ <div class="tq-list">${ownerInfo?`<button class="tq-row" onclick="tqAskOwner()" style="background:linear-gradient(135deg,#14532d66,#0d2d21);border:1px solid #c9a45c55">
+  <span class="tq-avw" style="--s:54px"><span class="tq-ava tq-ini" style="background:linear-gradient(135deg,#c9a45c,#8a6d2f)">🕌</span>${ownerInfo.owner&&isOnline(ownerInfo.owner)?'<i class="tq-dot"></i>':''}</span>
+  <span class="tq-grow"><span class="nm">${ownerInfo.is_owner?'📥 Owner Inbox':'Ask the Owner'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
+  <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it'}</span></span>
+  ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:''}</button>`:''}
+ ${shown.map(g=>`<button class="tq-row" onclick="tqOpen(${g.id})">
   ${avatar(g.name,g.photo,54,(+g.online_count)>1)}
   <span class="tq-grow"><span class="nm">${esc(g.name)} ${g.active_call_id?'📞':''}</span>
   <span class="pv" style="display:block">${esc(preview(g))}</span></span>
@@ -213,6 +219,14 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
  <div style="color:#a9bfa9;font-size:14px;margin:8px 2px">${esc(me.email)}</div>
  <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
+ ${ownerInfo&&ownerInfo.is_owner?`<h2 style="margin-top:22px">📥 Owner Inbox ${esc(ownerInfo.handle)}</h2>
+ <p style="color:#a9bfa9;font-size:14px">You are the owner. Private questions come only to you. To hand the inbox to another account, write its email:</p>
+ <input class="tq-field" id="ownTransfer" type="email" placeholder="New owner email">
+ <button class="tq-btn ghost" onclick="tqOwnerTransfer()">Transfer owner inbox</button>`
+ :ownerInfo&&!ownerInfo.claimed?`<h2 style="margin-top:22px">🕌 Owner setup</h2>
+ <p style="color:#a9bfa9;font-size:14px">Only for عزت الله متواضع, the madrasa owner. Write the one-time owner code Zain gave you. After this, private questions come only to this account.</p>
+ <input class="tq-field" id="ownCode" placeholder="Owner code" autocomplete="off">
+ <button class="tq-btn ghost" onclick="tqOwnerClaim()">Claim owner inbox</button>`:''}
  <button class="tq-btn danger" onclick="tqLogout()">Sign out</button>`);
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkImage(f,320,.82);
@@ -441,6 +455,76 @@ window.tqLeave=()=>sheet(`<h2>Leave ${esc(cur.name)}?</h2><p style="color:#a9bfa
  <button class="tq-btn danger" onclick="tqLeaveGo()">Leave group</button>
  <button class="tq-btn ghost" onclick="tqSheetClose()">Stay</button>`);
 window.tqLeaveGo=async()=>{try{await api('leave',{group_id:cur.id});closeSheet();toast('You left the group');groupList();}catch(e){toast('Could not leave');}};
+
+// ---- Owner private inbox: Ask the Owner (@tafhimulquran) ----
+window.tqOwnerClaim=async()=>{try{ownerInfo={...(ownerInfo||{}),...(await api('owner_claim',{code:$('ownCode').value})),claimed:true,is_owner:true};
+ closeSheet();toast('📥 Owner inbox is yours now');groupList();}
+ catch(e){toast(e.message==='already-claimed'?'Owner inbox is already claimed':e.message==='bad-code'?'Owner code is not correct':'Could not claim — try again');}};
+window.tqOwnerTransfer=async()=>{try{const j=await api('owner_transfer',{email:$('ownTransfer').value});
+ ownerInfo={...ownerInfo,is_owner:false};closeSheet();toast('Inbox transferred to '+j.transferred_to);groupList();}
+ catch(e){toast(e.message==='no-user'?'No account with that email — they must register first':'Transfer did not work');}};
+window.tqAskOwner=async function(){clearInterval(listT);clearInterval(pollT);cur=null;
+ try{ownerInfo=await api('owner_info');}catch(e){}
+ if(ownerInfo&&ownerInfo.is_owner)return dmInbox();
+ dmOpen(null);};
+async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
+ shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
+ <div class="tq-grow"><h1>📥 Owner Inbox</h1><div class="sub">${esc(ownerInfo.handle)} · only you see these</div></div></div>
+ <div class="tq-list" id="dmList"><div class="tq-empty">Loading…</div></div>`);
+ const load=async()=>{try{const j=await api('dm_inbox');const el=$('dmList');if(!el)return;
+  el.innerHTML=j.threads.map(t=>`<button class="tq-row" onclick="tqDmOpen(${t.id})">
+   ${avatar(t.name,t.avatar,54,isOnline(t))}
+   <span class="tq-grow"><span class="nm">${esc(t.name)}</span>
+   <span class="pv" style="display:block" dir="auto">${t.last_from_owner?'You: ':''}${esc(String(t.last_body||'').slice(0,80))}</span></span>
+   <span style="text-align:right"><span class="tm">${t.last_at?clock(t.last_at):''}</span>
+   ${+t.unread?`<span class="tq-unread">${t.unread}</span>`:''}</span></button>`).join('')
+   ||'<div class="tq-empty"><div class="big">🌙</div><b>No private questions yet</b><br>When a person writes to Ask the Owner, it appears here — only for you.</div>';
+ }catch(e){}};
+ load();dmPollT=setInterval(load,7000);}
+window.tqDmOpen=id=>dmOpen(id);
+async function dmOpen(threadId){clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);
+ dmThreadId=threadId;dmMsgs=[];dmOther=null;
+ const isOwner=ownerInfo&&ownerInfo.is_owner;
+ shell(`<div class="tq-top"><button class="tq-icon" onclick="${isOwner?'tqAskOwner()':'tqBack()'}" aria-label="Back">←</button>
+ <span id="dmAv">${avatar(isOwner?'?':ownerInfo.owner_name,isOwner?null:(ownerInfo.owner&&ownerInfo.owner.avatar),44)}</span>
+ <div class="tq-grow"><div style="font-weight:800;font-size:17px" id="dmName">${isOwner?'Private chat':'Ask the Owner'}</div>
+ <div class="sub" id="dmSub">${isOwner?'Only you and this person':'🔒 Private — only '+esc(ownerInfo.owner_name)+' sees this'} · ${esc(ownerInfo.handle)}</div></div>
+ ${isOwner?'<button class="tq-icon" onclick="tqDmBlock()" aria-label="Block">⛔</button>':''}</div>
+ <div class="tq-msgs" id="dmMsgs"><div class="tq-empty">Loading…</div></div>
+ <div class="tq-compose"><div class="tq-bar">
+ <textarea class="tq-input" id="dmText" rows="1" placeholder="${isOwner?'Reply privately…':'Write your question privately…'}" dir="auto"></textarea>
+ <button class="tq-send" onclick="tqDmSend()" aria-label="Send">➤</button></div>
+ <div style="color:#8fa58f;font-size:12px;padding:6px 4px 0">🔒 This is not a group. ${isOwner?'Only you and this person can read this chat.':'Nobody else can read your messages here.'}</div></div>`);
+ const ta=$('dmText');
+ ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(130,ta.scrollHeight)+'px';});
+ ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();tqDmSend();}});
+ const load=async(first)=>{try{const j=await api('dm_thread',dmThreadId?{thread_id:dmThreadId}:{});
+   dmThreadId=j.thread_id;dmOther=j.other;ownerInfo={...ownerInfo,claimed:j.claimed,is_owner:j.is_owner};
+   const nm=$('dmName');if(nm&&j.other)nm.textContent=isOwner?j.other.name:'Ask the Owner · '+ownerInfo.owner_name;
+   const av=$('dmAv');if(av&&j.other)av.innerHTML=avatar(j.other.name,j.other.avatar,44,isOnline(j.other));
+   const sub=$('dmSub');if(sub&&j.other&&!isOwner)sub.textContent='🔒 Private · '+lastSeen(j.other)+' · '+ownerInfo.handle;
+   if(first||j.messages.length!==dmMsgs.length||(j.messages.at(-1)?.id!==dmMsgs.at(-1)?.id)){dmMsgs=j.messages;renderDm();}
+  }catch(e){if(first)toast('Private chat could not load');}};
+ load(true);dmPollT=setInterval(()=>load(false),2500);}
+function renderDm(){const box=$('dmMsgs');if(!box)return;const isOwner=ownerInfo&&ownerInfo.is_owner;
+ const near=box.scrollHeight-box.scrollTop-box.clientHeight<180;let lastDay='';
+ box.innerHTML=dmMsgs.map(m=>{const mine=+m.sender===+me.id;const day=dayLabel(m.created_at);
+  const head=day!==lastDay?`<div class="tq-day">${day}</div>`:'';lastDay=day;
+  return head+`<div class="tq-line ${mine?'mine':''}">
+   ${!mine?`<span style="width:32px;flex:0 0 32px">${avatar(m.sender_name,m.sender_avatar,32)}</span>`:''}
+   <div class="tq-b">${!mine?`<div class="who" style="color:hsl(${hue(m.sender_name)},70%,72%)">${esc(m.from_owner?ownerInfo.owner_name+' 🕌':m.sender_name)}</div>`:''}
+   <span class="txt" dir="auto">${esc(m.body)}</span><span class="tq-meta">${clock(m.created_at)}${mine?' ✓':''}</span></div></div>`;}).join('')
+  ||`<div class="tq-empty"><div class="big">🕌</div><b>${isOwner?'No messages in this chat yet':'Ask your question privately'}</b><br>${isOwner?'':'Write below. Only '+esc(ownerInfo.owner_name)+' will read it and reply here.'}</div>`;
+ if(near||box.scrollTop===0)box.scrollTop=box.scrollHeight;}
+window.tqDmSend=async function(){const ta=$('dmText'),t=ta.value.trim();if(!t)return;ta.value='';ta.style.height='auto';
+ try{const j=await api('dm_send',{...(dmThreadId?{thread_id:dmThreadId}:{}),body:t,cid:(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random())});
+  dmThreadId=j.thread_id;if(!dmMsgs.some(x=>x.id===j.message.id))dmMsgs.push(j.message);renderDm();
+  const box=$('dmMsgs');if(box)box.scrollTop=box.scrollHeight;}
+ catch(e){ta.value=t;toast(e.message==='blocked'?'You cannot write here':navigator.onLine?'Message did not send — tap send again':'No internet — message not sent');}};
+window.tqDmBlock=()=>sheet(`<h2>Block this person?</h2><p style="color:#a9bfa9">They will not be able to write to your owner inbox again.</p>
+ <button class="tq-btn danger" onclick="tqDmBlockGo()">Block</button>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Cancel</button>`);
+window.tqDmBlockGo=async()=>{closeSheet();try{await api('dm_block',{thread_id:dmThreadId});toast('Blocked');dmInbox();}catch(e){toast('Could not block');}};
 // ---- Voice call: WebRTC mesh, signaling through the group API. Rings only while app is open. ----
 let inCall=false,callId=null,localStream=null,peers={},callPollT=null,callStart=0,callTimerT=null,muted=false,signalAfter=0,callParts=[];
 window.tqStartCall=async function(){if(inCall)return;

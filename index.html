@@ -50,6 +50,15 @@ nav button.on{background:#c9a45c;color:#07201a;font-weight:700}
 .exam-opt.wrong{background:#6e2430;color:#ffe9ec;border-color:#e88}
 .exam-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#e8cf96;font-weight:700}
 footer{text-align:center;color:#7d927f;font-size:13px;padding:20px}
+/* Copy any part: all lesson text is selectable, long-press works on phones */
+body,.card,.reader,.qa,.point,.arabic,main,footer{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+nav,nav button,.btn,.exam-opt{-webkit-user-select:none;user-select:none}
+::selection{background:#c9a45c;color:#07201a}
+.sharebar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.sharebar .btn{flex:1;min-width:100px;padding:12px 8px}
+.cardacts{display:flex;gap:8px;margin-top:12px}
+.cardacts button{flex:1;background:#051612b3;color:#f6e7bd;border:1px solid #c9a45c55;border-radius:12px;padding:9px;font:inherit;font-weight:700;cursor:pointer}
+.tq-toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#c9a45c;color:#07201a;padding:10px 18px;border-radius:99px;font-weight:700;z-index:99;box-shadow:0 12px 34px #000a}
 </style></head><body><div class="wrap">
 <header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
@@ -67,10 +76,12 @@ function counter(){const r=read().filter(id=>ALL.some(x=>x.id===id)).length,t=AL
 document.getElementById('count').textContent=r+' از '+t+' درس خوانده شد';
 document.getElementById('left').textContent=(t-r)+' درس مانده · '+Math.round(t?r/t*100:0)+'٪';
 document.getElementById('bar').style.width=(t?r/t*100:0)+'%';}
-function card(x){return `<article class="card bg-${x.section}" onclick="openItem('${x.id}')">
+function card(x){return `<article class="card bg-${x.section}" onclick="cardTap(event,'${x.id}')">
 <div class="sec">${x.icon} ${x.sectionName} ${read().includes(x.id)?'· ✓ خوانده شد':''}</div><h2>${x.title}</h2>
 <div class="muted">${x.subtitle}${x._label?' · '+x._label:''}</div><div class="point">🎯 ${x.point}</div>
-<div class="point">🌱 ${x.moral}</div></article>`;}
+<div class="point">🌱 ${x.moral}</div>
+<div class="cardacts"><button onclick="event.stopPropagation();copyLesson('${x.id}')">📋 کاپی درس</button><button onclick="event.stopPropagation();shareLesson('${x.id}')">📤 اشتراک</button></div></article>`;}
+function cardTap(e,id){const sel=window.getSelection&&window.getSelection().toString().trim();if(sel)return;openItem(id);}
 function render(){const q=document.getElementById('q').value.trim();
 const match=x=>!q||(x.title+x.subtitle+x.point+x.moral).includes(q);
 let html='';
@@ -91,6 +102,8 @@ ${x.body.map(p=>`<p>${p}</p>`).join('')}
 ${x.qa?x.qa.map(q=>`<div class="qa"><p><b class="q">❓ سؤال:</b> ${q[0]}</p><p><b class="q">✅ جواب:</b> ${q[1]}</p></div>`).join(''):''}
 ${x.terms?'<div>'+x.terms.map(t=>`<span class="term"><b>${t[0]}</b> = ${t[1]}</span>`).join('')+'</div>':''}
 <p class="src">منبع: ${x.source}</p>
+<div class="sharebar"><button class="btn" onclick="copyLesson('${x.id}')">📋 کاپی درس</button><button class="btn ghost" onclick="shareLesson('${x.id}')">📤 اشتراک</button><button class="btn ghost" onclick="whatsLesson('${x.id}')">💬 واتساپ</button></div>
+<p class="muted">✂️ هر بخش متن را هم می‌توانی انتخاب کنی: انگشتت را روی متن نگه دار، بخش دلخواه را انتخاب کن و Copy را بزن.</p>
 <button class="btn" onclick="toggleRead('${x.id}')">${done?'✓ خواندم — برداشتن نشان':'✓ خواندم، تمام شد'}</button>
 </div></div>`;window.scrollTo(0,0);}
 function closeR(){document.getElementById('reader').innerHTML='';render();}
@@ -138,11 +151,46 @@ const grade=score>=90?'آفرین! ممتاز 🌟':score>=75?'خیلی خوب �
 document.getElementById('examQs').insertAdjacentHTML('beforebegin',
 `<div class="card" style="cursor:default"><div class="sec">🏆 نتیجهٔ امتحان</div>
 <h2>نمره: ${fa(score)} از ۱۰۰ — ${fa(right)} جواب درست از ${fa(EXAM.questions.length)}</h2>
-<div class="point">${grade}</div><p class="muted">جواب‌های درست با رنگ سبز و شرح هر سؤال در پایین آمده است.</p></div>`);
+<div class="point">${grade}</div><p class="muted">جواب‌های درست با رنگ سبز و شرح هر سؤال در پایین آمده است.</p>
+<div class="sharebar"><button class="btn" onclick="copyExamResult()">📋 کاپی نتیجه</button><button class="btn ghost" onclick="shareExamResult()">📤 اشتراک نتیجه</button></div></div>`);
 EXAM.questions.forEach((q,i)=>{document.getElementById('eo-'+i+'-0').closest('.qa')
 .insertAdjacentHTML('beforeend',`<p class="muted">💡 ${q.why}</p>`);});
 window.scrollTo(0,0);}
 function closeExam(){clearInterval(examTimer);document.getElementById('reader').innerHTML='';render();}
+
+function lessonText(x){const L=[];
+L.push('🕌 دارالحفاظ تفهیم القرآن');
+L.push(x.icon+' '+x.sectionName+(x._label?' · '+x._label:''));
+L.push('');L.push(x.title);if(x.subtitle)L.push(x.subtitle);L.push('');
+if(x.arabic){L.push(x.arabic);L.push('');}
+L.push('🎯 نکتهٔ اصلی: '+x.point);L.push('🌱 درس اخلاقی: '+x.moral);L.push('');
+(x.body||[]).forEach(p=>{L.push(p);L.push('');});
+(x.qa||[]).forEach(q=>{L.push('❓ سؤال: '+q[0]);L.push('✅ جواب: '+q[1]);L.push('');});
+if(x.terms&&x.terms.length){L.push('واژه‌ها: '+x.terms.map(t=>t[0]+' = '+t[1]).join(' · '));L.push('');}
+if(x.source)L.push('منبع: '+x.source);
+L.push('');L.push('دارالحفاظ تفهیم القرآن — عزت الله متواضع');
+L.push(location.origin+location.pathname);
+return L.join('\n');}
+function tqToast(t){document.querySelectorAll('.tq-toast').forEach(e=>e.remove());
+const d=document.createElement('div');d.className='tq-toast';d.textContent=t;document.body.appendChild(d);
+setTimeout(()=>d.remove(),2800);}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true;}
+catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';
+document.body.appendChild(ta);ta.focus();ta.select();
+let ok=false;try{ok=document.execCommand('copy');}catch(_){}ta.remove();return ok;}}
+async function copyLesson(id){const x=ALL.find(y=>y.id===id);if(!x)return;
+tqToast(await copyText(lessonText(x))?'📋 درس کاپی شد ✓':'کاپی نشد — متن را انتخاب و Copy کن');}
+async function shareLesson(id){const x=ALL.find(y=>y.id===id);if(!x)return;const text=lessonText(x);
+if(navigator.share){try{await navigator.share({title:x.title,text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+tqToast(await copyText(text)?'📋 کاپی شد — هرجا خواستی Paste کن ✓':'اشتراک نشد');}
+function whatsLesson(id){const x=ALL.find(y=>y.id===id);if(!x)return;
+window.open('https://wa.me/?text='+encodeURIComponent(lessonText(x)),'_blank');}
+function examResultText(){const h=examHist(),last=h[h.length-1];if(!last||!EXAM)return '';
+return '📝 '+EXAM.title+'\nدارالحفاظ تفهیم القرآن\nنمرهٔ من: '+fa(last.score)+' از ۱۰۰ — '+(last.pass?'قبول ✅':'نیاز به کوشش بیشتر 🌱')+'\n'+location.origin+location.pathname;}
+async function copyExamResult(){tqToast(await copyText(examResultText())?'📋 نتیجه کاپی شد ✓':'کاپی نشد');}
+async function shareExamResult(){const text=examResultText();
+if(navigator.share){try{await navigator.share({title:EXAM.title,text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+tqToast(await copyText(text)?'📋 کاپی شد ✓':'اشتراک نشد');}
 const SNAP='tq-offline-data-v1';let dataLoaded=false,lastLoad=0;
 const getJson=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
 function snapSave(o){try{localStorage.setItem(SNAP,JSON.stringify(o))}catch(e){}}
