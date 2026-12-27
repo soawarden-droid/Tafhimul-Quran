@@ -1,14 +1,16 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v28)
-// Cache-first app shell + lesson data: today + previous days (archive),
-// aqeedah, exam and curriculum all read offline after one online open.
-// Online, every cached file revalidates in the background; if lesson data
-// changed, open pages are told so they refresh without a manual reload.
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v29)
+// NETWORK-FIRST lesson data + shell (tq-v29 fix): cache-first data showed
+// Saturday's lessons on Sunday. Online, fresh data always wins; offline or
+// slow (>4s), the cached copy serves: today + previous days (archive),
+// aqeedah, exam, curriculum and all 32 Siraj pages read offline after one
+// online open. Images stay cache-first with background revalidation.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v28';
+const C = 'tq-v29';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
-  'data/exam.json', 'data/curriculum.json', 'data/siraj.json', 'assets/siraj/p-01.jpg',
+  'data/exam.json', 'data/curriculum.json', 'data/siraj.json',
+  ...Array.from({length:32},(_,i)=>'assets/siraj/p-'+String(i+1).padStart(2,'0')+'.jpg'),
   'assets/logo.png', 'assets/favicon-32.png', 'assets/apple-touch-icon.png',
   'assets/icon-192.png', 'assets/icon-512.png',
   'assets/icon-maskable-192.png', 'assets/icon-maskable-512.png',
@@ -82,7 +84,7 @@ self.addEventListener('fetch', e => {
   const isShell = isNav || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/js/chat.js');
   e.respondWith((async () => {
     const cache = await caches.open(C);
-    // SHELL IS NETWORK-FIRST (tq-v28 fix): cache-first shell trapped phones
+    // SHELL IS NETWORK-FIRST: cache-first shell trapped phones
     // on the old page — new buttons never arrived and ?v= links were ignored.
     // Online: fresh index/chat.js always. Offline/slow (>3.5s): cached shell.
     if (isShell) {
@@ -99,6 +101,23 @@ self.addEventListener('fetch', e => {
           || await cache.match('index.html', { ignoreSearch: true });
         if (c) return c;
         return new Response('', { status: 504, statusText: 'Offline' });
+      }
+    }
+    // DATA IS NETWORK-FIRST (tq-v29): daily/archive/aqeedah/exam/curriculum/
+    // siraj JSON must never serve yesterday when online. Slow/offline -> cache.
+    if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) {
+      try {
+        const r = await Promise.race([
+          fetch(key, { cache: 'no-store' }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))
+        ]);
+        if (r && r.ok) { e.waitUntil(cache.put(key, r.clone())); return r; }
+        throw new Error('bad');
+      } catch (err) {
+        const c = await cache.match(key, { ignoreSearch: true });
+        if (c) return c;
+        return new Response(JSON.stringify({ error: 'offline' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } });
       }
     }
     let cached = await cache.match(key, { ignoreSearch: true });
