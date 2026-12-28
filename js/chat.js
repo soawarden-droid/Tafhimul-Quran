@@ -31,6 +31,7 @@ function dayLabel(t){const d=new Date(t),n=new Date();if(d.toDateString()===n.to
  return d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});}
 function preview(g){if(!g.last_body&&!g.last_kind)return 'No messages yet';
  const who=g.last_sender?g.last_sender.split(' ')[0]+': ':'';
+ if(g.last_kind==='system')return String(g.last_body||'').slice(0,80);
  if(g.last_kind==='photo')return who+'📷 Photo';if(g.last_kind==='voice')return who+'🎤 Voice message';
  if(g.last_kind==='video')return who+'🎬 Video';if(g.last_kind==='file')return who+'📎 File';
  return who+String(g.last_body||'').slice(0,80);}
@@ -73,6 +74,10 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-voice{display:flex;gap:10px;align-items:center;min-width:210px}.tq-voice audio{width:190px;height:38px}
 .tq-reacts{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.tq-reacts span{background:#071a14;border:1px solid #c9a45c55;border-radius:99px;padding:1px 8px;font-size:13px}
 .tq-menu-btn{position:absolute;top:2px;right:4px;border:0;background:none;color:#cfe0d2;opacity:.55;font-size:15px;cursor:pointer;padding:4px}
+.tq-sys{align-self:center;background:#0d2d21b8;border:1px solid #c9a45c33;color:#d8e6d8;font-size:12.5px;font-weight:600;padding:6px 16px;border-radius:99px;margin:10px 0 6px;text-align:center;max-width:88%}
+.tq-line{position:relative}.tq-b{touch-action:pan-y;will-change:transform}
+.tq-swipe-ico{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:#c9a45c;color:#122a1e;display:grid;place-items:center;font-size:17px;opacity:0;pointer-events:none;z-index:2}
+.tq-unread-pv{color:#f3efe4!important;font-weight:700}.tq-unread-tm{color:#e3c47c!important;font-weight:800}
 .tq-flash{animation:tqflash 1.4s}@keyframes tqflash{0%,60%{box-shadow:0 0 0 3px #c9a45c}100%{box-shadow:none}}
 .tq-pinbar{display:flex;gap:10px;align-items:center;background:#0d2d21;border-bottom:1px solid #c9a45c33;padding:8px 16px;font-size:13.5px;cursor:pointer}
 .tq-callbar{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,#14532d,#0d2d21);padding:10px 16px;font-size:14px}
@@ -247,10 +252,10 @@ function renderList(){
   <span class="tq-grow"><span class="nm">${ownerInfo.is_owner?'📥 Owner Inbox':'Ask the Owner'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
   <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':ownerInfo.claimed?'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it':'General questions for '+esc(ownerInfo.owner_name)+' — private, only he will see them'}</span></span>
   ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:''}</button>`:''}
- ${directs.length?`<div class="tq-sect">Private chats</div>`+directs.map(t=>`<button class="tq-row" onclick="tqP2pOpen(${t.id})">
+ ${directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).length?`<div class="tq-sect">Private chats</div>`+directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).map(t=>`<button class="tq-row" onclick="tqP2pOpen(${t.id})">
   ${avatar(t.other?t.other.name:'?',t.other&&t.other.avatar,54,t.other&&isOnline(t.other))}
   <span class="tq-grow"><span class="nm">${esc(t.other?t.other.name:'Person')} ${t.other&&t.other.username?'<span class="tq-user">@'+esc(t.other.username)+'</span>':''}</span>
-  <span class="pv" style="display:block" dir="auto">${+t.last_sender===+me.id?'You: ':''}${esc(t.last_kind&&t.last_kind!=='text'?({photo:'📷 Photo',voice:'🎤 Voice message',video:'🎬 Video',file:'📎 File'}[t.last_kind]||t.last_kind):String(t.last_body||'').slice(0,80))}</span></span>
+  <span class="pv ${+t.unread?'tq-unread-pv':''}" style="display:block" dir="auto">${+t.last_sender===+me.id?'You: ':''}${esc(t.last_kind&&t.last_kind!=='text'?({photo:'📷 Photo',voice:'🎤 Voice message',video:'🎬 Video',file:'📎 File'}[t.last_kind]||t.last_kind):String(t.last_body||'').slice(0,80))}</span></span>
   <span style="text-align:right"><span class="tm">${t.last_at?clock(t.last_at):''}</span>
   ${+t.unread?`<span class="tq-unread">${t.unread}</span>`:''}</span></button>`).join(''):''}
  ${shown.length?'<div class="tq-sect">Groups</div>':''}
@@ -303,15 +308,26 @@ window.tqNewSheet=()=>sheet(`<h2>New group</h2>
  <button class="tq-btn" onclick="tqCreate()">Create group</button>
  <h2 style="margin-top:26px">Join a group</h2>
  <input class="tq-field" id="gInvite" placeholder="Invite code">
- <button class="tq-btn ghost" onclick="tqJoin()">Join with code</button>`);
-function joinSheet(code){sheet(`<h2>Join group</h2><p style="color:#a9bfa9">You opened an invite link.</p>
- <input class="tq-field" id="gInvite" value="${esc(code)}"><button class="tq-btn" onclick="tqJoin()">Join group</button>`);}
+ <button class="tq-btn ghost" onclick="tqJoinPreview()">Check invite code</button>`);
+async function joinSheet(code){sheet(`<h2>Join group</h2><p style="color:#a9bfa9">Checking invite…</p>`);
+ try{const j=await api('join_preview',{invite:code});const g=j.group;
+  sheet(`<div style="text-align:center">${avatar(g.name,g.photo,92)}<h2>${esc(g.name)}</h2>
+  <p style="color:#a9bfa9;margin:0">${esc(g.description||'Group chat')}</p>
+  <p style="color:#a9bfa9">👥 ${g.members} member${g.members===1?'':'s'}</p></div>
+  <input type="hidden" id="gInvite" value="${esc(code)}">
+  ${g.already?`<button class="tq-btn" onclick="tqSheetClose();tqOpen(${g.id})">Open group — you are already a member ✓</button>`
+  :`<button class="tq-btn" onclick="tqJoin()">Join group 🌙</button>`}
+  <button class="tq-btn ghost" onclick="tqSheetClose()">Not now</button>`);}
+ catch(e){sheet(`<h2>Join group</h2><p style="color:#ff9c9c">This invite link is not correct, or the code was changed.</p>
+  <input class="tq-field" id="gInvite" value="${esc(code)}" placeholder="Invite code">
+  <button class="tq-btn" onclick="tqJoinPreview()">Check code</button>`);}}
+window.tqJoinPreview=()=>joinSheet($('gInvite').value.trim());
 window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName').value})).group;
  if($('gDesc').value)await api('group_update',{group_id:g.id,name:g.name,description:$('gDesc').value}).catch(()=>{});
  closeSheet();groups=(await api('list_groups')).groups;toast('Group created 🎉');tqOpen(g.id);}
  catch(e){toast(e.message==='name'?'Write a group name':'Group could not be created');}};
-window.tqJoin=async()=>{try{const g=(await api('join',{invite:$('gInvite').value})).group;closeSheet();
- groups=(await api('list_groups')).groups;toast('You joined '+g.name);tqOpen(g.id);}
+window.tqJoin=async()=>{try{const j=await api('join',{invite:$('gInvite').value});const g=j.group;closeSheet();
+ groups=(await api('list_groups')).groups;toast(j.joined===false?'You are already in '+g.name:'Welcome to '+g.name+' 🌙');tqOpen(g.id);}
  catch(e){toast(e.message==='invite'?'Invite code is not correct':'Could not join — try again');}};
 window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${avatar(me.name,me.avatar,92,true)}</div>
  <input class="tq-field" id="pName" value="${esc(me.name)}" placeholder="Your name">
@@ -322,7 +338,7 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
  <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
  <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
- <button class="tq-btn danger" onclick="tqLogout()">Sign out</button>
+ <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">Sign out</button>
  <button class="tq-ownerlink" onclick="tqOwnerSheet()">Owner</button>`);
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkImage(f,320,.82);
@@ -429,7 +445,8 @@ function renderMsgs(keep){const box=$('tqMsgs');if(!box)return;
   const grouped=lastSender==m.sender&&(new Date(m.created_at)-lastTime)<300000;lastSender=m.sender;lastTime=new Date(m.created_at);
   const rep=m.reply_to?msgs.find(x=>x.id==m.reply_to):null;
   const reacts={};(m.reactions||[]).forEach(r=>reacts[r.emoji]=(reacts[r.emoji]||0)+1);
-  return head+`<div class="tq-line ${mine?'mine':''}" id="tqm-${m.id}">
+  if(m.kind==='system')return head+`<div class="tq-sys" id="tqm-${m.id}">${esc(m.body)} · ${clock(m.created_at)}</div>`;
+  return head+`<div class="tq-line ${mine?'mine':''}" id="tqm-${m.id}"><span class="tq-swipe-ico">↩</span>
   ${!mine?`<span style="width:32px;flex:0 0 32px">${grouped?'':avatar(m.sender_name,m.sender_avatar,32,isOnline(members.find(u=>u.id==m.sender)))}</span>`:''}
   <div class="tq-b" oncontextmenu="event.preventDefault();tqMenu(${m.id})">
   <button class="tq-menu-btn" onclick="tqMenu(${m.id})" aria-label="Message options">⌄</button>
@@ -439,7 +456,26 @@ function renderMsgs(keep){const box=$('tqMsgs');if(!box)return;
   ${bodyHtml(m)}<span class="tq-meta">${m.pinned?'📌 ':''}${m.edited?'edited · ':''}${clock(m.created_at)}${ticks(m)}</span>
   ${Object.keys(reacts).length?`<div class="tq-reacts">${Object.entries(reacts).map(([e,n])=>`<span>${e}${n>1?' '+n:''}</span>`).join('')}</div>`:''}
   </div></div>`;}).join('')||'<div class="tq-empty"><div class="big">🌙</div><b>No messages yet</b><br>Write the first kind word.</div>';
- if(!keep||near)box.scrollTop=box.scrollHeight;renderHead();}
+ if(!keep||near)box.scrollTop=box.scrollHeight;renderHead();bindSwipe(box,'group');}
+function bindSwipe(box,mode){box.querySelectorAll('.tq-line').forEach(line=>{
+ const b=line.querySelector('.tq-b');if(!b||b._swipe)return;b._swipe=true;
+ const id=+line.id.replace(/\D/g,'');const ico=line.querySelector('.tq-swipe-ico');
+ let x0=0,y0=0,dx=0,drag=false,locked=false,fired=false;
+ const start=(x,y)=>{x0=x;y0=y;dx=0;drag=true;locked=false;fired=false;b.style.transition='none';};
+ const move=(x,y)=>{if(!drag)return;const mx=x-x0,my=y-y0;
+  if(!locked){if(Math.abs(my)>Math.abs(mx)&&Math.abs(my)>10){drag=false;return;}if(Math.abs(mx)>8)locked=true;else return;}
+  dx=Math.max(-90,Math.min(90,mx));b.style.transform='translateX('+dx+'px)';
+  if(ico){ico.style.opacity=Math.min(1,Math.abs(dx)/55);ico.style.left=dx>0?'2px':'auto';ico.style.right=dx<0?'2px':'auto';}
+  if(Math.abs(dx)>=55&&!fired){fired=true;try{navigator.vibrate&&navigator.vibrate(18);}catch(e){}}};
+ const end=()=>{if(!drag)return;drag=false;b.style.transition='transform .22s';b.style.transform='';
+  if(ico)ico.style.opacity=0;
+  if(Math.abs(dx)>=55){if(mode==='group')tqReply(id);else tqDmReply(id);}dx=0;};
+ b.addEventListener('touchstart',e=>start(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+ b.addEventListener('touchmove',e=>move(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+ b.addEventListener('touchend',end);b.addEventListener('touchcancel',end);
+ b.addEventListener('mousedown',e=>{if(e.button===0)start(e.clientX,e.clientY);});
+ b.addEventListener('mousemove',e=>move(e.clientX,e.clientY));
+ b.addEventListener('mouseup',end);b.addEventListener('mouseleave',end);});}
 window.tqJump=id=>{const el=$('tqm-'+id);if(!el)return toast('Message is not loaded');
  el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('.tq-b')?.classList.add('tq-flash');};
 window.tqEmojiToggle=()=>{const p=$('tqEmoji');p.classList.toggle('open');if(p.classList.contains('open'))emojiInit();};
@@ -564,9 +600,12 @@ window.tqGroupInfo=async()=>{try{const m=await api('members',{group_id:cur.id});
  ${members.map(u=>`<div class="tq-member">${avatar(u.name,u.avatar,46,isOnline(u))}
  <span class="tq-grow"><span class="nm">${esc(u.name)}${u.id==me.id?' (you)':''}</span>
  <span class="sub" style="display:block">${u.username?'<span class="tq-user">@'+esc(u.username)+'</span> · ':''}${u.bio?esc(u.bio)+' · ':''}${lastSeen(u)}</span></span>
- ${u.role==='admin'?'<span class="tq-badge">admin</span>':''}
+ ${+u.id===+(cur.owner||0)?'<span class="tq-badge">👑 owner</span>':u.role==='admin'?'<span class="tq-badge">admin</span>':''}
+ ${+(cur.owner||0)===+me.id&&u.id!=me.id?`<button class="tq-icon" title="${u.role==='admin'?'Make member':'Make admin'}" onclick="tqSetRole(${u.id},'${u.role==='admin'?'member':'admin'}')">${u.role==='admin'?'⬇':'⬆'}</button>`:''}
  ${role==='admin'&&u.id!=me.id?`<button class="tq-icon" onclick="tqRemove(${u.id},'${esc(u.name).replace(/'/g,'')}')" aria-label="Remove">✕</button>`:''}</div>`).join('')}
  <button class="tq-btn danger" onclick="tqLeave()">Leave group</button>`);};
+window.tqSetRole=async(uid,role)=>{try{await api('set_role',{group_id:cur.id,user_id:uid,role});
+ toast(role==='admin'?'Now admin ⭐':'Now member');tqGroupInfo();}catch(e){toast('Only the group owner can change roles');}};
 window.tqCopyInvite=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+'?join='+cur.invite);toast('Invite link copied ✓');}catch(e){toast('Copy is not allowed here');}};
 window.tqShareInvite=async()=>{const url=location.origin+location.pathname+'?join='+cur.invite;
  if(navigator.share){try{await navigator.share({title:cur.name,text:'Join our Tafhimul Quran group',url});}catch(e){}}
@@ -699,7 +738,7 @@ function renderDm(){const box=$('dmMsgs');if(!box)return;
   const rep=m.reply_to?dmMsgs.find(x=>x.id==m.reply_to):null;
   const reacts={};(m.reactions||[]).forEach(r=>reacts[r.emoji]=(reacts[r.emoji]||0)+1);
   const whoName=dmMode==='owner'&&m.from_owner?ownerInfo.owner_name+' 🕌':m.sender_name;
-  return head+`<div class="tq-line ${mine?'mine':''}" id="tqdm-${m.id}">
+  return head+`<div class="tq-line ${mine?'mine':''}" id="tqdm-${m.id}"><span class="tq-swipe-ico">↩</span>
    ${!mine?`<span style="width:32px;flex:0 0 32px">${grouped?'':avatar(m.sender_name,m.sender_avatar,32)}</span>`:''}
    <div class="tq-b" oncontextmenu="event.preventDefault();tqDmMsgMenu(${m.id})">
    <button class="tq-menu-btn" onclick="tqDmMsgMenu(${m.id})" aria-label="Message options">⌄</button>
@@ -709,7 +748,7 @@ function renderDm(){const box=$('dmMsgs');if(!box)return;
    ${Object.keys(reacts).length?`<div class="tq-reacts">${Object.entries(reacts).map(([e,n])=>`<span>${e}${n>1?' '+n:''}</span>`).join('')}</div>`:''}
    </div></div>`;}).join('')
   ||`<div class="tq-empty"><div class="big">🕌</div><b>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'Ask your question privately':'No messages yet'}</b><br>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'Write below. Only '+esc(ownerInfo.owner_name)+' will read it and reply here.':'Write the first kind word below.'}</div>`;
- if(near||box.scrollTop===0)box.scrollTop=box.scrollHeight;}
+ if(near||box.scrollTop===0)box.scrollTop=box.scrollHeight;bindSwipe(box,'dm');}
 window.tqDmJump=id=>{const el=$('tqdm-'+id);if(!el)return toast('Message is not loaded');
  el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('.tq-b')?.classList.add('tq-flash');};
 window.tqDmSendOrMic=()=>{if($('dmText').value.trim())tqDmSend();else tqRecord('dm');};

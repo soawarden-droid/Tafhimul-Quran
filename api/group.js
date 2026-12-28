@@ -111,7 +111,7 @@ async function verifyOwnerCode(code){code=String(code||'').trim().toUpperCase();
 // queries in parallel, instead of 4 sequential phone round-trips.
 async function groupsFor(me){return sql(`SELECT g.id,g.name,g.owner,g.invite,g.description,g.photo,m.role,(SELECT count(*)::int FROM tq_members WHERE group_id=g.id) members,
    (SELECT count(*)::int FROM tq_members mm JOIN tq_users uu ON uu.id=mm.user_id WHERE mm.group_id=g.id AND uu.last_seen>now()-interval '45 seconds') online_count,
-   (SELECT body FROM tq_messages WHERE group_id=g.id AND NOT deleted AND kind='text' ORDER BY id DESC LIMIT 1) last_body,
+   (SELECT body FROM tq_messages WHERE group_id=g.id AND NOT deleted AND kind IN ('text','system') ORDER BY id DESC LIMIT 1) last_body,
    (SELECT kind FROM tq_messages WHERE group_id=g.id AND NOT deleted ORDER BY id DESC LIMIT 1) last_kind,
    (SELECT u2.name FROM tq_messages mm2 JOIN tq_users u2 ON u2.id=mm2.sender WHERE mm2.group_id=g.id AND NOT mm2.deleted ORDER BY mm2.id DESC LIMIT 1) last_sender,
    (SELECT created_at FROM tq_messages WHERE group_id=g.id ORDER BY id DESC LIMIT 1) last_at,
@@ -227,10 +227,20 @@ module.exports=async(req,res)=>{
   if(a==='create_group'){const name=esc(b.name).trim().slice(0,80);if(!name)return res.status(400).json({error:'name'});
    const invite=crypto.randomBytes(6).toString('base64url');
    const g=(await sql(`INSERT INTO tq_groups(name,owner,invite) VALUES($1,$2,$3) RETURNING *`,[name,me.id,invite]))[0];
-   await sql(`INSERT INTO tq_members(group_id,user_id,role) VALUES($1,$2,'admin')`,[g.id,me.id]);return res.json({group:g});}
+   await sql(`INSERT INTO tq_members(group_id,user_id,role) VALUES($1,$2,'admin')`,[g.id,me.id]);
+   await sql(`INSERT INTO tq_messages(group_id,sender,body,kind,cid) VALUES($1,$2,$3,'system',$4)`,[g.id,me.id,me.name+' created the group 🌙','sys-'+g.id+'-'+me.id]).catch(()=>{});
+   return res.json({group:g});}
+  if(a==='join_preview'){const g=(await sql(`SELECT id,name,description,photo,owner FROM tq_groups WHERE invite=$1`,[String(b.invite||'').trim()]))[0];
+   if(!g)return res.status(404).json({error:'invite'});
+   const c=(await sql(`SELECT count(*)::int c FROM tq_members WHERE group_id=$1`,[g.id]))[0].c;
+   const already=!!(await member(g.id,me.id));
+   return res.json({group:{id:g.id,name:g.name,description:g.description,photo:g.photo,members:c,already}});}
   if(a==='join'){const g=(await sql(`SELECT * FROM tq_groups WHERE invite=$1`,[String(b.invite||'').trim()]))[0];
    if(!g)return res.status(404).json({error:'invite'});
-   await sql(`INSERT INTO tq_members(group_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,[g.id,me.id]);return res.json({group:g});}
+   const ins=await sql(`INSERT INTO tq_members(group_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING user_id`,[g.id,me.id]);
+   const joined=ins.length>0;
+   if(joined)await sql(`INSERT INTO tq_messages(group_id,sender,body,kind,cid) VALUES($1,$2,$3,'system',$4)`,[g.id,me.id,me.name+' joined the group 🌙','sys-join-'+g.id+'-'+me.id+'-'+Date.now()]).catch(()=>{});
+   return res.json({group:g,joined});}
   if(a==='list_groups'){const groups=await groupsFor(me);return res.json({groups});}
 
   // ---- Owner private inbox (Ask the owner) ----
@@ -430,13 +440,22 @@ module.exports=async(req,res)=>{
    return res.status(400).json({error:'action'});}
   const gid=+b.group_id;if(!gid)return res.status(400).json({error:'group'});
   const role=await member(gid,me.id);if(!role)return res.status(403).json({error:'not-member'});
-  if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);
+  if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.bio,u.last_seen,m.role,m.joined FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);
    const seen=await sql(`SELECT user_id,last_id,typing_until FROM tq_seen WHERE group_id=$1`,[gid]);
    const group=(await sql(`SELECT * FROM tq_groups WHERE id=$1`,[gid]))[0];
    const call=(await sql(`SELECT c.*,(SELECT json_agg(json_build_object('id',u.id,'name',u.name,'avatar',u.avatar)) FROM tq_call_members cm JOIN tq_users u ON u.id=cm.user_id WHERE cm.call_id=c.id AND cm.left_at IS NULL) participants FROM tq_calls c WHERE c.group_id=$1 AND c.active AND c.created_at>now()-interval '2 hours' ORDER BY c.id DESC LIMIT 1`,[gid]))[0]||null;
    return res.json({members,seen,role,group,call});}
-  if(a==='leave'){await sql(`DELETE FROM tq_members WHERE group_id=$1 AND user_id=$2`,[gid,me.id]);return res.json({ok:1});}
+  if(a==='leave'){await sql(`INSERT INTO tq_messages(group_id,sender,body,kind,cid) VALUES($1,$2,$3,'system',$4)`,[gid,me.id,me.name+' left the group','sys-leave-'+gid+'-'+me.id+'-'+Date.now()]).catch(()=>{});
+   await sql(`DELETE FROM tq_members WHERE group_id=$1 AND user_id=$2`,[gid,me.id]);return res.json({ok:1});}
+  if(a==='set_role'){const g=(await sql(`SELECT owner FROM tq_groups WHERE id=$1`,[gid]))[0];
+   if(!g||+g.owner!==+me.id)return res.status(403).json({error:'group-owner-only'});
+   const target=+b.user_id,newRole=b.role==='admin'?'admin':'member';
+   if(!target||target===+me.id)return res.status(400).json({error:'target'});
+   await sql(`UPDATE tq_members SET role=$1 WHERE group_id=$2 AND user_id=$3`,[newRole,gid,target]);
+   return res.json({ok:1,role:newRole});}
   if(a==='remove_member'){if(role!=='admin')return res.status(403).json({error:'admin'});
+   const g=(await sql(`SELECT owner FROM tq_groups WHERE id=$1`,[gid]))[0];
+   if(g&&+b.user_id===+g.owner)return res.status(403).json({error:'cannot-remove-owner'});
    await sql(`DELETE FROM tq_members WHERE group_id=$1 AND user_id=$2 AND user_id<>$3`,[gid,+b.user_id,me.id]);return res.json({ok:1});}
   if(a==='rotate_invite'){if(role!=='admin')return res.status(403).json({error:'admin'});
    const invite=crypto.randomBytes(6).toString('base64url');
