@@ -107,14 +107,14 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 
 
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۳۲ · تاریخ همیشه تازه 🌙</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۳۳ · آمار دستگاه‌ها و شهرها 📊</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
 <section class="sections" aria-label="بخش‌ها"><h2>🌙 بخش‌ها</h2><div class="secgrid" id="secgrid"></div></section>
 <section class="libcard" onclick="openLibrary()" aria-label="کتابخانهٔ دارالحفاظ"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۳۲ (tq-v32)<br><button id="statsBtn" onclick="openStats()" hidden style="margin-top:10px;background:none;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:5px 16px;font:inherit;font-size:13px;cursor:pointer">📊 آمار خصوصی</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۳۳ (tq-v33)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر/کشور تقریبی، بدون نام و بدون موقعیت دقیق.</div><button id="statsBtn" onclick="openStats()" hidden style="margin-top:10px;background:none;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:5px 16px;font:inherit;font-size:13px;cursor:pointer">📊 آمار خصوصی</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null;
@@ -400,7 +400,7 @@ showInstall();
 // Random id stays on this phone; server stores only its hash.
 function tqDeviceId(){try{let d=localStorage.getItem('tq-device-id');if(!d){d=(crypto.randomUUID?crypto.randomUUID():'d'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('tq-device-id',d);}return d;}catch(e){return '';}}
 function tqPlatform(){const ua=navigator.userAgent;if(/iphone|ipad|ipod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1))return 'ios';if(/android/i.test(ua))return 'android';return 'desktop';}
-function tqPing(section){try{const key='tq-ping-'+section+'-'+new Date().toISOString().slice(0,10);if(localStorage.getItem(key))return;localStorage.setItem(key,'1');
+function tqPing(section){try{const key='tq-ping33-'+section+'-'+new Date().toISOString().slice(0,10);if(localStorage.getItem(key))return;localStorage.setItem(key,'1');
 fetch('api/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:tqDeviceId(),platform:tqPlatform(),section}),keepalive:true}).catch(()=>{});}catch(e){}}
 tqPing('app');
 async function tqStatsFetch(){const t=localStorage.getItem('tq-token');if(!t)return null;
@@ -410,16 +410,34 @@ tqStatsFetch().then(d=>{if(d&&d.ok){window._tqStats=d;const b=document.getElemen
 async function openStats(){const p=document.getElementById('statsPanel');if(!p)return;p.hidden=false;p.innerHTML='در حال گرفتن آمار…';
 const d=await tqStatsFetch();if(!d||!d.ok){p.innerHTML='آمار در دسترس نیست.';return;}
 const st=d.stats||{},fa=n=>String(n??0).replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c]);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names={app:'باز کردن برنامه',today:'امروز',quran:'قرآن',hadith:'حدیث',aqeedah:'عقیده',book:'کتاب روز',science:'علم و قرآن',seerah:'سیرت',dua:'دعا و ذکر',exam:'امتحان هفته',library:'روزهای گذشته',siraj:'سراج التجوید',chat:'Chat'};
+const countries={AF:'افغانستان',IR:'ایران',PK:'پاکستان',TJ:'تاجیکستان',UZ:'ازبکستان',TM:'ترکمنستان',AE:'امارات',SA:'عربستان',TR:'ترکیه',DE:'آلمان',GB:'بریتانیا',US:'امریکا',CA:'کانادا',AU:'آسترالیا',SE:'سویدن',NL:'هالند',FR:'فرانسه',IT:'ایتالیا',ES:'اسپانیا',RU:'روسیه',IN:'هند',QA:'قطر',KW:'کویت',CH:'سویس',AT:'اتریش',BE:'بلجیم',NO:'ناروی',DK:'دنمارک',FI:'فنلند'};
+const ctry=c=>countries[c]||c||'نامعلوم';
+const plat={ios:'آیفون',android:'اندروید',desktop:'کمپیوتر',other:'دیگر'};
+const rows=(d.devices||[]).map((x,i)=>'<div style="border-top:1px solid #c9a45c33;padding:9px 0">'
++'<b>'+fa(i+1)+'. '+esc(x.device_label||plat[x.platform]||x.platform||'دستگاه')+'</b> · '+esc(x.browser||'')+'<br>'
++'📍 '+esc(x.city||'شهر نامعلوم')+(x.region&&x.region!==x.city?'، '+esc(x.region):'')+'، '+esc(ctry(x.country))+' <span style="opacity:.6">(تقریبی)</span><br>'
++'<span style="opacity:.8;font-size:13px">اولین بار: '+esc(x.first_seen||'—')+' · آخرین بار: '+esc(x.last_seen||'—')
++' · '+fa(x.days_active)+' روز فعال · '+fa(x.opens)+' بار باز شده<br>بخش‌ها: '+esc((x.sections||[]).map(z=>names[z]||z).join('، '))+'</span></div>').join('');
 p.innerHTML='<b style="color:#e8cf96">📊 آمار خصوصی — فقط برای تو</b><br>'
-+'همهٔ تلفون‌ها: <b>'+fa(st.total_devices)+'</b><br>امروز: <b>'+fa(st.today_devices)+'</b> · ۷ روز گذشته: <b>'+fa(st.week_devices)+'</b><br>'
++'همهٔ دستگاه‌ها: <b>'+fa(st.total_devices)+'</b><br>امروز: <b>'+fa(st.today_devices)+'</b> · ۷ روز گذشته: <b>'+fa(st.week_devices)+'</b><br>'
 +'آیفون: <b>'+fa(st.ios_devices)+'</b> · اندروید: <b>'+fa(st.android_devices)+'</b> · کمپیوتر: <b>'+fa(st.desktop_devices)+'</b><br>'
-+((d.sections||[]).map(x=>(names[x.section]||x.section)+': '+fa(x.devices)+' تلفون').join('<br>'))
-+'<br><span style="opacity:.65;font-size:13px">شمارش از '+(st.counting_since||'امروز')+' شروع شده. نام و جای هیچ‌کس ثبت نمی‌شود.</span>';
++((d.by_country||[]).length?'<br><b>کشورها:</b> '+(d.by_country||[]).map(x=>esc(ctry(x.country))+' '+fa(x.devices)).join(' · ')+'<br>':'')
++((d.by_city||[]).length?'<b>شهرها (تقریبی):</b> '+(d.by_city||[]).map(x=>esc(x.city)+(x.country?' ('+esc(ctry(x.country))+')':'')+' '+fa(x.devices)).join(' · ')+'<br>':'')
++((d.by_platform||[]).length?'<b>دستگاه‌ها:</b> '+(d.by_platform||[]).map(x=>esc(plat[x.platform]||x.platform)+' '+fa(x.devices)).join(' · ')+'<br>':'')
++'<br><b>بخش‌ها:</b><br>'+((d.sections||[]).map(x=>(names[x.section]||x.section)+': '+fa(x.devices)+' دستگاه').join('<br>'))
++'<br><br><b>هر دستگاه:</b>'+(rows||'<br>هنوز دستگاهی ثبت نشده.')
++'<br><span style="opacity:.65;font-size:13px">شمارش از '+(st.counting_since||'امروز')+' شروع شده. آمار ناشناس برای بهبود برنامه — شهر/کشور تقریبی، بدون نام و بدون موقعیت دقیق. VPN می‌تواند شهر را غلط نشان بدهد. یک نفر با دو تلفون = دو دستگاه.</span>';
 p.scrollIntoView({behavior:'smooth',block:'center'});}
 if('serviceWorker' in navigator){let swReg=null;
-navigator.serviceWorker.register('sw.js?v=32').then(r=>{swReg=r;r.update().catch(()=>{});}).catch(()=>{});
-setInterval(()=>{if(swReg&&navigator.onLine)swReg.update().catch(()=>{});},3600000);
+function tqSwCheck(){if(swReg&&navigator.onLine)swReg.update().catch(()=>{});}
+navigator.serviceWorker.register('sw.js?v=33').then(r=>{swReg=r;tqSwCheck();
+r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{
+if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'tq-skip-waiting'});});});}).catch(()=>{});
+setInterval(tqSwCheck,180000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tqSwCheck();});
+addEventListener('focus',tqSwCheck);addEventListener('online',tqSwCheck);
 let updT=null;
 navigator.serviceWorker.addEventListener('message',e=>{const t=e.data&&e.data.type;
 if(t==='tq-data-updated'){clearTimeout(updT);updT=setTimeout(()=>{
@@ -432,7 +450,8 @@ else if(t==='tq-shell-updated'){autoFresh();}});
 // an open lesson/exam/chat — show the tap pill instead there.
 let hadController=!!navigator.serviceWorker.controller;
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)autoFresh();hadController=true;});
-function autoFresh(){try{if(sessionStorage.getItem('tq-fresh24'))throw 0;sessionStorage.setItem('tq-fresh24','1');}catch(e){
+function autoFresh(){try{const last=+localStorage.getItem('tq-auto-reload-at')||0;
+if(Date.now()-last<60000)throw 0;localStorage.setItem('tq-auto-reload-at',String(Date.now()));}catch(e){
 const el=document.getElementById('offlineBar');el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
 if(document.getElementById('reader').innerHTML.trim()||document.querySelector('.tqapp')){const el=document.getElementById('offlineBar');
 el.innerHTML='✨ نسخهٔ تازهٔ برنامه آمد <button onclick="location.reload()">تازه کن</button>';el.style.display='block';return;}
@@ -445,11 +464,11 @@ window.__tqChatPending=false;window.__tqChatLoading=false;
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">Opening Chat…</h2><p class="muted">One moment — connecting 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">Back to lessons</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=32&retry='+Date.now();
+ const sc=document.createElement('script');sc.src='js/chat.js?v=33&retry='+Date.now();
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='Chat could not load — check internet, then tap Chat again.';};
  document.body.appendChild(sc);
  setTimeout(()=>{const w=document.getElementById('tqChatWait');
   if(w&&window.__tqChatPending)w.textContent='Still loading… weak internet. Please wait a little.';},6000);};
-</script><script src="js/chat.js?v=32"></script></body></html>
+</script><script src="js/chat.js?v=33"></script></body></html>

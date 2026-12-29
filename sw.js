@@ -1,11 +1,11 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v32)
-// NETWORK-FIRST lesson data + shell (tq-v32 fix): cache-first data showed
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v33)
+// NETWORK-FIRST lesson data + shell (tq-v33 fix): cache-first data showed
 // Saturday's lessons on Sunday. Online, fresh data always wins; offline or
 // slow (>4s), the cached copy serves: today + previous days (archive),
 // aqeedah, exam, curriculum and all 32 Siraj pages read offline after one
 // online open. Images stay cache-first with background revalidation.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v32';
+const C = 'tq-v33';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
@@ -96,14 +96,15 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(C);
     // SHELL IS NETWORK-FIRST: cache-first shell trapped phones
     // on the old page — new buttons never arrived and ?v= links were ignored.
-    // Online: fresh index/chat.js always. Offline/slow (>3.5s): cached shell.
+    // Online: fresh index/chat.js always. Offline/slow (>6s): cached shell,
+    // and the page auto-reloads once fresh shell lands (v33 self-heal).
     if (isShell) {
       const shellKey = isNav ? new URL('index.html', self.location.href).href : key;
       const netP = fetch(shellKey, { cache: 'no-store' });
       try {
         const r = await Promise.race([
           netP,
-          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 3500))
+          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 6000))
         ]);
         if (r && r.ok) { e.waitUntil(cache.put(shellKey, r.clone())); return r; }
         throw new Error('bad');
@@ -118,7 +119,7 @@ self.addEventListener('fetch', e => {
         return new Response('', { status: 504, statusText: 'Offline' });
       }
     }
-    // DATA (tq-v32): ?tqfresh= = network-only, no short timeout — the page
+    // DATA (tq-v33): ?tqfresh= = network-only, no short timeout — the page
     // waits for the real fresh day however slow the phone network is, and
     // the result replaces the cache. Plain data request = cached copy at
     // once (offline opens instantly) + background revalidate that notifies

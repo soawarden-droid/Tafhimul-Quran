@@ -1,10 +1,11 @@
-// دارالحفاظ تفهیم القرآن — private device statistics (tq-v31).
+// دارالحفاظ تفهیم القرآن — private device statistics (tq-v33).
 // ONLY Zain may read them: a valid chat session whose account is Zain's
 // (@zain / his email / pinned user id). The madrasa owner account and
 // students get 403 — owner transfer to his brother does not move stats.
 // Counting is anonymous: random device id from the phone, only its
-// SHA-256 hash stored, with platform + section + day. No names, no GPS,
-// no chat content, no IP address stored.
+// SHA-256 hash stored, with platform/browser labels + section + day and
+// APPROXIMATE country/region/city from Vercel geo headers. No names, no
+// GPS, no chat content, and the IP address is never read or stored.
 const crypto = require('crypto');
 const DB = () => (process.env.TAFHIM_DB_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL || process.env.NEON_DATABASE_URL || '').replace(/^psql\s+/, '').replace(/^['"]|['"]$/g, '');
 let _sql = null; // test injection
@@ -20,6 +21,29 @@ async function sql(q, p = []) {
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const PLATFORMS = ['ios', 'android', 'desktop', 'other'];
 const SECTIONS = ['app', 'today', 'quran', 'hadith', 'aqeedah', 'book', 'science', 'seerah', 'dua', 'exam', 'library', 'siraj', 'chat'];
+const clean = (v, n = 60) => { try { v = decodeURIComponent(String(v || '')); } catch (e) { v = String(v || ''); }
+  return v.replace(/[<>"'\\]/g, '').trim().slice(0, n) || null; };
+// Parse ONLY labels from the user-agent; the full UA string is not stored.
+function uaLabels(ua) {
+  ua = String(ua || '');
+  let platform = 'other', device = 'دستگاه دیگر';
+  if (/iphone/i.test(ua)) { platform = 'ios'; device = 'iPhone'; }
+  else if (/ipad/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile/i.test(ua))) { platform = 'ios'; device = 'iPad'; }
+  else if (/android/i.test(ua)) { platform = 'android'; device = /mobile/i.test(ua) ? 'Android phone' : 'Android tablet'; }
+  else if (/windows/i.test(ua)) { platform = 'desktop'; device = 'Windows computer'; }
+  else if (/macintosh|mac os/i.test(ua)) { platform = 'desktop'; device = 'Mac'; }
+  else if (/linux/i.test(ua)) { platform = 'desktop'; device = 'Linux computer'; }
+  let browser = 'Browser دیگر';
+  if (/telegram/i.test(ua)) browser = 'Telegram';
+  else if (/instagram/i.test(ua)) browser = 'Instagram';
+  else if (/FBAN|FBAV/i.test(ua)) browser = 'Facebook';
+  else if (/Edg/i.test(ua)) browser = 'Edge';
+  else if (/SamsungBrowser/i.test(ua)) browser = 'Samsung Browser';
+  else if (/CriOS|Chrome/i.test(ua)) browser = 'Chrome';
+  else if (/FxiOS|Firefox/i.test(ua)) browser = 'Firefox';
+  else if (/Safari/i.test(ua)) browser = 'Safari';
+  return { platform, device, browser };
+}
 let ready = false;
 async function ensure() {
   if (ready && !_sql) return;
@@ -28,6 +52,12 @@ async function ensure() {
     section TEXT NOT NULL, opens INT NOT NULL DEFAULT 1,
     PRIMARY KEY(device_hash, day, section))`);
   await sql(`CREATE TABLE IF NOT EXISTS tq_settings(k TEXT PRIMARY KEY,v TEXT)`);
+  // v33 additive columns: approximate place + parsed labels. Nothing deleted.
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS browser TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS device_label TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS country TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS region TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS city TEXT`);
   ready = true;
 }
 async function authUser(req) {
@@ -56,15 +86,26 @@ module.exports = async (req, res) => {
       if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
       b = b || {};
       const device = String(b.device || '');
-      const platform = PLATFORMS.includes(b.platform) ? b.platform : 'other';
       const section = SECTIONS.includes(b.section) ? b.section : 'app';
       if (!/^[A-Za-z0-9-]{16,80}$/.test(device)) return res.status(400).json({ error: 'bad-device' });
+      const h = req.headers || {};
+      const lab = uaLabels(h['user-agent']);
+      const platform = lab.platform !== 'other' ? lab.platform
+        : (PLATFORMS.includes(b.platform) ? b.platform : 'other');
+      // Approximate place ONLY (city/country level). IP is never read/stored.
+      const country = clean(h['x-vercel-ip-country'], 4);
+      const region = clean(h['x-vercel-ip-country-region']);
+      const city = clean(h['x-vercel-ip-city']);
       await ensure();
-      await sql(`INSERT INTO tq_device_stats(device_hash,day,platform,section,opens)
-        VALUES($1,CURRENT_DATE,$2,$3,1)
+      await sql(`INSERT INTO tq_device_stats(device_hash,day,platform,section,opens,browser,device_label,country,region,city)
+        VALUES($1,CURRENT_DATE,$2,$3,1,$4,$5,$6,$7,$8)
         ON CONFLICT(device_hash,day,section)
-        DO UPDATE SET opens=tq_device_stats.opens+1, platform=EXCLUDED.platform`,
-        [hash('tq-stats-v1:' + device), platform, section]);
+        DO UPDATE SET opens=tq_device_stats.opens+1, platform=EXCLUDED.platform,
+          browser=EXCLUDED.browser, device_label=EXCLUDED.device_label,
+          country=COALESCE(EXCLUDED.country,tq_device_stats.country),
+          region=COALESCE(EXCLUDED.region,tq_device_stats.region),
+          city=COALESCE(EXCLUDED.city,tq_device_stats.city)`,
+        [hash('tq-stats-v1:' + device), platform, section, lab.browser, lab.device, country, region, city]);
       return res.status(200).json({ ok: true });
     }
     if (req.method === 'GET') {
@@ -83,11 +124,40 @@ module.exports = async (req, res) => {
         (SELECT MIN(day)::text FROM tq_device_stats) AS counting_since`);
       const secs = await sql(`SELECT section, COUNT(DISTINCT device_hash)::int AS devices, COALESCE(SUM(opens),0)::int AS opens
         FROM tq_device_stats GROUP BY section ORDER BY devices DESC`);
-      return res.status(200).json({ ok: true, stats: r[0] || {}, sections: secs });
+      // One row per anonymous device: latest labels/place + history summary.
+      const devices = await sql(`WITH latest AS (
+          SELECT DISTINCT ON (device_hash) device_hash, platform, browser, device_label, country, region, city
+          FROM tq_device_stats ORDER BY device_hash, day DESC, (city IS NOT NULL) DESC),
+        hist AS (
+          SELECT device_hash, MIN(day)::text AS first_seen, MAX(day)::text AS last_seen,
+            COUNT(DISTINCT day)::int AS days_active, COALESCE(SUM(opens),0)::int AS opens,
+            ARRAY_AGG(DISTINCT section) AS sections
+          FROM tq_device_stats GROUP BY device_hash)
+        SELECT l.platform, l.browser, l.device_label, l.country, l.region, l.city,
+          h.first_seen, h.last_seen, h.days_active, h.opens, h.sections
+        FROM latest l JOIN hist h ON h.device_hash=l.device_hash
+        ORDER BY h.last_seen DESC, h.opens DESC LIMIT 200`);
+      const byCountry = await sql(`WITH latest AS (
+          SELECT DISTINCT ON (device_hash) device_hash, country, city, platform
+          FROM tq_device_stats ORDER BY device_hash, day DESC, (city IS NOT NULL) DESC)
+        SELECT COALESCE(country,'نامعلوم') AS country, COUNT(*)::int AS devices
+        FROM latest GROUP BY country ORDER BY devices DESC`);
+      const byCity = await sql(`WITH latest AS (
+          SELECT DISTINCT ON (device_hash) device_hash, country, city, platform
+          FROM tq_device_stats ORDER BY device_hash, day DESC, (city IS NOT NULL) DESC)
+        SELECT COALESCE(city,'نامعلوم') AS city, COALESCE(country,'') AS country, COUNT(*)::int AS devices
+        FROM latest GROUP BY city, country ORDER BY devices DESC LIMIT 30`);
+      const byPlatform = await sql(`WITH latest AS (
+          SELECT DISTINCT ON (device_hash) device_hash, country, city, platform
+          FROM tq_device_stats ORDER BY device_hash, day DESC, (city IS NOT NULL) DESC)
+        SELECT platform, COUNT(*)::int AS devices
+        FROM latest GROUP BY platform ORDER BY devices DESC`);
+      return res.status(200).json({ ok: true, stats: r[0] || {}, sections: secs,
+        devices, by_country: byCountry, by_city: byCity, by_platform: byPlatform });
     }
     return res.status(405).json({ error: 'method' });
   } catch (e) {
     return res.status(500).json({ error: 'stats-unavailable' });
   }
 };
-module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash };
+module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash, uaLabels, clean };
