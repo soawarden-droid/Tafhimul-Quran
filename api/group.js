@@ -247,6 +247,31 @@ module.exports=async(req,res)=>{
    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
    return res.json({user:me,groups,owner,directs,channel});}
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
+  if(a==='delete_account'){const oidD=await ownerId(me);
+   if(oidD&&+oidD===+me.id)return res.status(403).json({error:'owner-cannot-delete'});
+   if(!(await verifyPassword(me.id,b.current_password)))return res.status(403).json({error:'wrong-password'});
+   const uid=me.id;
+   await sql(`DELETE FROM tq_p2p_reactions WHERE user_id=$1 OR msg_id IN (SELECT id FROM tq_p2p_messages WHERE thread_id IN (SELECT id FROM tq_p2p_threads WHERE user_a=$1 OR user_b=$1))`,[uid]);
+   await sql(`DELETE FROM tq_p2p_seen WHERE user_id=$1 OR thread_id IN (SELECT id FROM tq_p2p_threads WHERE user_a=$1 OR user_b=$1)`,[uid]);
+   await sql(`DELETE FROM tq_p2p_messages WHERE thread_id IN (SELECT id FROM tq_p2p_threads WHERE user_a=$1 OR user_b=$1)`,[uid]);
+   await sql(`DELETE FROM tq_p2p_threads WHERE user_a=$1 OR user_b=$1`,[uid]);
+   await sql(`DELETE FROM tq_dm_reactions WHERE user_id=$1 OR msg_id IN (SELECT id FROM tq_dm_messages WHERE thread_id IN (SELECT id FROM tq_dm_threads WHERE user_id=$1))`,[uid]);
+   await sql(`DELETE FROM tq_dm_seen WHERE thread_id IN (SELECT id FROM tq_dm_threads WHERE user_id=$1)`,[uid]);
+   await sql(`DELETE FROM tq_dm_messages WHERE sender=$1 OR thread_id IN (SELECT id FROM tq_dm_threads WHERE user_id=$1)`,[uid]);
+   await sql(`DELETE FROM tq_dm_threads WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_channel_reactions WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_channel_views WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_channel_subs WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_channel_admins WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_reactions WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_seen WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_hidden WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_blocks WHERE user_id=$1 OR blocked=$1`,[uid]);
+   await sql(`DELETE FROM tq_members WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_messages WHERE sender=$1`,[uid]);
+   await sql(`DELETE FROM tq_sessions WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_users WHERE id=$1`,[uid]);
+   return res.json({ok:1,deleted:true});}
   if(a==='heartbeat'){await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);return res.json({ok:1,now:new Date().toISOString()});}
   if(a==='profile'){if(b.avatar!==undefined&&!validAvatar(b.avatar))return res.status(413).json({error:'avatar-big'});
    const avatar=b.avatar===undefined?me.avatar:(b.avatar||null);let usernameChanged=false;
@@ -266,11 +291,12 @@ module.exports=async(req,res)=>{
     if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return res.status(400).json({error:'bad-email'});
     if(email&&(await sql(`SELECT 1 FROM tq_users WHERE email=$1 AND id<>$2`,[email,me.id])).length)return res.status(409).json({error:'email-exists'});}
    const u=(await sql(`UPDATE tq_users SET name=$1,avatar=$2,bio=$3,username=$4,email=$5,last_seen=now(),username_changed_at=CASE WHEN $7 THEN now() ELSE username_changed_at END WHERE id=$6 RETURNING id,email,username,name,avatar,bio`,[esc(b.name).slice(0,60)||me.name,avatar,esc(b.bio??me.bio).slice(0,160),username,email,me.id,usernameChanged]))[0];return res.json({ok:1,user:u});}
-  if(a==='search_users'){const q=cleanUsername(b.q).replace(/[%_]/g,'');
+  if(a==='search_users'){const q=String(b.q||'').trim().replace(/^@/,'').toLowerCase().slice(0,40);
    if(q.length<2)return res.json({users:[]});
    const oidS=await ownerId(me);
+   const like=q.replace(/[\\%_]/g,'\\$&');
    const users=await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users
-    WHERE username IS NOT NULL AND (lower(username) LIKE $1 OR lower(name) LIKE $1) ORDER BY (lower(username)=$2) DESC,username LIMIT 20`,[q+'%',q]);
+    WHERE username IS NOT NULL AND id<>$3 AND (lower(username) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $2 ESCAPE '\\') ORDER BY (lower(username)=$4) DESC,username LIMIT 20`,[like+'%','%'+like+'%',me.id,q]);
    return res.json({users:users.map(u=>({...pubUser(u),is_owner:!!oidS&&+u.id===+oidS}))});}
   if(a==='get_profile'){const ident=cleanUsername(b.username||'');
    const u=(b.user_id?await sql(`SELECT id,name,username,avatar,bio,last_seen,created_at FROM tq_users WHERE id=$1`,[+b.user_id])

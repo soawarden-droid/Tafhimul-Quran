@@ -224,11 +224,9 @@ function authView(){clearInterval(pollT);clearInterval(listT);
  ${authMode==='register'?`<input class="tq-field" id="cName" placeholder="Your name (shown to people)" autocomplete="name">
  <input class="tq-field" id="cUser" placeholder="@username — your public name" autocomplete="username" autocapitalize="none" spellcheck="false" oninput="tqCheckUser(this.value)">
  <div class="tq-sugg" id="cUserSugg"></div><div class="tq-hint" id="cUserHint">People find you by @username, like @tafhimulquran. English letters, numbers and _ only.</div>
- <input class="tq-field" id="cEmail" type="email" placeholder="Email (optional, private — never shown)" autocomplete="email">
- <textarea class="tq-field" id="cBio" maxlength="160" rows="2" placeholder="Bio (optional) — a few words about you"></textarea>`
+ <div class="tq-hint">Only 3 things. Photo and bio later, in your profile 👤</div>`
  :'<input class="tq-field" id="cIdent" placeholder="@username or email" autocomplete="username" autocapitalize="none" spellcheck="false">'}
  <input class="tq-field" id="cPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="${authMode==='register'?'new-password':'current-password'}">
- ${authMode==='register'?'<label style="color:#a9bfa9;font-size:14px">Profile photo (optional)<input class="tq-field" id="cAvatar" type="file" accept="image/*"></label>':''}
  <button class="tq-btn" id="cGo" onclick="tqAuth()">${authMode==='register'?'Create my account':'Sign in'}</button>
  <p style="font-size:13px">🔒 Your email and phone are never shown to anyone. People only see your name and @username. Keep your password safe — it is your only key.</p>
  </div></div>`);}
@@ -255,7 +253,7 @@ function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(
  const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
 window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textContent='Please wait…';
  try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkAvatar(f).catch(()=> '');
-  const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,email:$('cEmail').value,password:$('cPass').value,avatar,bio:$('cBio')?$('cBio').value:''}:{identifier:$('cIdent').value,password:$('cPass').value});
+  const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,password:$('cPass').value}:{identifier:$('cIdent').value,password:$('cPass').value});
   token=j.token;me=j.user;localStorage.setItem('tq-token',token);dispatchEvent(new Event('tq-auth'));startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
  catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
