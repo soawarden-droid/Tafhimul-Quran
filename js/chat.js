@@ -186,7 +186,11 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-mgrcta{flex:0 0 auto;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-weight:900;font-size:13px;border-radius:99px;padding:9px 15px}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
-function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
+let chatOpenFlag=false;
+function closeChatDom(){chatOpenFlag=false;clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;document.title='دارالحفاظ تفهیم القرآن';
+ if(window.tqNavTop&&tqNavTop()&&tqNavTop().name==='reader')tqNavClose('reader');
+ document.getElementById('reader').innerHTML='';if(window.render)render();}
+function closeChat(){if(!(window.tqNavBack&&tqNavBack('chat')))closeChatDom();}
 function offlineView(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);
  shell(`<div class="tq-auth"><div class="tq-card" style="text-align:center">
  <button class="tq-icon" onclick="tqClose()" aria-label="Back" style="float:left">←</button>
@@ -196,6 +200,7 @@ function offlineView(){clearInterval(pollT);clearInterval(listT);clearInterval(h
  <button class="tq-btn ghost" onclick="tqClose()">Back to lessons 📚</button></div></div>`);}
 let chatOpening=false;
 window.openChat=async function(){if(chatOpening)return;chatOpening=true;injectCss();
+ if(!chatOpenFlag){chatOpenFlag=true;if(window.tqNavPush)tqNavPush('chat',closeChatDom);}
  try{
  if(!navigator.onLine)return offlineView();
  // Instant: cached list paints now, one 'home' trip refreshes behind it.
@@ -277,7 +282,8 @@ function cacheHome(){try{const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k===
 function readCacheHome(){try{const c=JSON.parse(localStorage.getItem('tq-home')||'null');
  if(c&&c.me){me=c.me;groups=c.groups||[];ownerInfo=c.ownerInfo||null;directs=c.directs||[];channel=c.channel||null;return true;}}catch(e){}return false;}
 async function loadHome(){const j=await api('home');homeError=false;me=j.user;groups=j.groups||[];ownerInfo=j.owner;directs=j.directs||[];channel=j.channel||null;cacheHome();return j;}
-async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;dmThreadId=null;
+async function groupList(keep){if(window.tqNavClose)tqNavClose('thread');
+ clearInterval(pollT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;dmThreadId=null;
  try{await loadHome();}catch(e){homeError=true;if(!keep)toast('Chats could not load');}
  renderList();startListPoll();}
 
@@ -372,10 +378,11 @@ window.tqNotify=async()=>{if(!('Notification' in window))return toast('Notificat
 function notify(title,body){if(document.visibilityState==='visible'&&cur)return;
  if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body,icon:'assets/icon-192.png'});}catch(e){}}
  toast(title);}
-function sheet(html){closeSheet();const d=document.createElement('div');d.className='tq-sheetwrap';d.id='tqSheet';
+function sheet(html){closeSheet();if(window.tqNavPush)tqNavPush('sheet',closeSheetDom);const d=document.createElement('div');d.className='tq-sheetwrap';d.id='tqSheet';
  d.innerHTML=`<div class="tq-sheet"><div class="tq-grab"></div>${html}</div>`;
  d.onclick=e=>{if(e.target===d)closeSheet();};document.body.appendChild(d);}
-function closeSheet(){$('tqSheet')?.remove();}
+function closeSheetDom(){$('tqSheet')?.remove();}
+function closeSheet(){if(window.tqNavClose&&tqNavClose('sheet')){closeSheetDom();return;}closeSheetDom();}
 window.tqSheetClose=closeSheet;
 window.tqNewSheet=()=>sheet(`<h2>New group</h2>
  <input class="tq-field" id="gName" placeholder="Group name">
@@ -456,7 +463,7 @@ window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
  <input class="tq-field" id="ownCode" placeholder="کد مدیر مدرسه" autocomplete="off" autocapitalize="characters" spellcheck="false">
  <button class="tq-btn" onclick="tqOwnerClaim()">Continue</button>`);};
 window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');dispatchEvent(new Event('tq-auth'));closeSheet();authView();};
-window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};groupUnreadAtOpen=+cur.unread||0;msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
+window.tqOpen=async function(id){if(window.tqNavPush)tqNavPush('thread',()=>groupList());clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};groupUnreadAtOpen=+cur.unread||0;msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
  <button style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;flex:1;min-width:0;cursor:pointer" onclick="tqGroupInfo()">
  <span id="tqHeadAv">${avatar(cur.name,cur.photo,44)}</span>
@@ -483,7 +490,7 @@ window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==i
   renderHead();renderMsgs();api('seen',{group_id:id,last_id:lastId}).catch(()=>{});}
  catch(e){toast('Messages could not load');}
  clearInterval(pollT);pollT=setInterval(poll,2000);};
-window.tqBack=()=>groupList();
+window.tqBack=()=>{if(!(window.tqNavBack&&tqNavBack('thread')))groupList();};
 function renderHead(){const sub=$('tqSub');if(!sub)return;
  const typing=seenRows.filter(s=>s.user_id!=me.id&&s.typing_until&&new Date(s.typing_until)>new Date())
   .map(s=>members.find(m=>m.id==s.user_id)?.name?.split(' ')[0]).filter(Boolean);
@@ -758,7 +765,7 @@ window.tqMgrStart=()=>{try{localStorage.setItem('tq-mgr-explained','1');}catch(e
 window.tqMessageManager=async()=>{await openChat();
  if(me&&token){try{await loadHome();}catch(e){}tqAskOwner();}
  else toast('اول وارد حساب شوید، بعد به مدیر مدرسه پیام بدهید 🔒');};
-async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
+async function dmInbox(){if(window.tqNavPush)tqNavPush('thread',()=>groupList());clearInterval(dmPollT);dmThreadId=null;
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
  <div class="tq-grow"><h1>📥 صندوق مدیر مدرسه</h1><div class="sub" dir="auto">مدیر مدرسه · عزت الله متواضع · ${esc(ownerInfo.handle)} · فقط شما می‌بینید</div></div></div>
  <div class="tq-list" id="dmList"><div class="tq-empty">Loading…</div></div>`);
@@ -775,11 +782,11 @@ async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
 window.tqDmOpen=id=>{dmMode='owner';dmOpen(id);};
 window.tqP2pStart=id=>{closeSheet();dmMode='p2p';dmOpen(null,id);};
 window.tqP2pOpen=id=>{dmMode='p2p';const t=directs.find(x=>x.id==id);dmUnreadAtOpen=t?+t.unread||0:0;dmOpen(id,null);};
-async function dmOpen(threadId,userId){clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);
+async function dmOpen(threadId,userId){if(window.tqNavPush)tqNavPush('thread',()=>groupList());clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);
  dmThreadId=threadId;dmMsgs=[];dmOther=null;dmSeen=[];dmReply=null;dmEdit=null;activeText='dmText';
  const isOwner=dmMode==='owner'&&ownerInfo&&ownerInfo.is_owner;
  const title=dmMode==='p2p'?'Private chat':(isOwner?'Private chat':'پیام به مدیر مدرسه');
- shell(`<div class="tq-top"><button class="tq-icon" onclick="${isOwner?'tqAskOwner()':'tqBack()'}" aria-label="Back">←</button>
+ shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
  <span id="dmAv" class="tq-tap" onclick="if(dmOther)tqPersonById(dmOther.id)">${avatar(dmMode==='owner'&&!isOwner?MGR_NAME:'?',dmMode==='owner'&&!isOwner&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}</span>
  <div class="tq-grow"><div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="dmName">${title}</div>
  <div class="sub" id="dmSub">${dmMode==='owner'?(isOwner?'Only you and this person':'🔒 خصوصی — فقط مدیر مدرسه · عزت الله متواضع می‌بیند')+' · '+esc(ownerInfo.handle):'🔒 Private chat'}</div></div>
@@ -1021,6 +1028,7 @@ const CH_EMOJI=['🤲','❤️','👍'];
 function chReactCounts(p){const c={};(p.reactions||[]).forEach(r=>c[r.emoji]=(c[r.emoji]||0)+1);return c;}
 function chMyReact(p){const r=(p.reactions||[]).find(x=>+x.user_id===+me.id);return r?r.emoji:null;}
 window.tqChannelOpen=async function(highlightId){
+ if(window.tqNavPush)tqNavPush('thread',()=>groupList());
  clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);clearInterval(chPollT);
  cur=null;chOpenFlag=true;chEdit=null;chPhoto=null;activeText='chText';
  if(!channel){try{channel=(await api('channel_info')).channel;}catch(e){}}
