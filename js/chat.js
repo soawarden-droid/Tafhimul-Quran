@@ -9,6 +9,7 @@ let rec=null,recChunks=[],recStart=0,recT=null,pendingFile=null;
 let ownerInfo=null,dmPollT=null,dmThreadId=null,dmMsgs=[],dmOther=null,people=[],peopleT=null;
 let dmMode='owner',dmSeen=[],dmReply=null,dmEdit=null,directs=[],activeText='tqText',recTarget='group',attachTarget='group';
 let groupUnreadAtOpen=0,dmUnreadAtOpen=0;
+let channel=null,chPosts=[],chAdmins=[],chPollT=null,chEdit=null,chPhoto=null,chOpenFlag=false;
 const EMOJI_DATA=[["😀","grinning face","Smileys"],["😁","grinning face with smiling eyes","Smileys"],["😂","face with tears of joy","Smileys"],["😃","smiling face with open mouth","Smileys"],["😄","smiling face with open mouth and smiling eyes","Smileys"],["😅","smiling face with open mouth and cold sweat","Smileys"],["😆","smiling face with open mouth and tightly-closed eyes","Smileys"],["😇","smiling face with halo","Smileys"],["😈","smiling face with horns","Smileys"],["😉","winking face","Smileys"],["😊","smiling face with smiling eyes","Smileys"],["😋","face savouring delicious food","Smileys"],["😌","relieved face","Smileys"],["😍","smiling face with heart-shaped eyes","Smileys"],["😎","smiling face with sunglasses","Smileys"],["😏","smirking face","Smileys"],["😐","neutral face","Smileys"],["😑","expressionless face","Smileys"],["😒","unamused face","Smileys"],["😓","face with cold sweat","Smileys"],["😔","pensive face","Smileys"],["😕","confused face","Smileys"],["😖","confounded face","Smileys"],["😗","kissing face","Smileys"],["😘","face throwing a kiss","Smileys"],["😙","kissing face with smiling eyes","Smileys"],["😚","kissing face with closed eyes","Smileys"],["😛","face with stuck-out tongue","Smileys"],["😜","face with stuck-out tongue and winking eye","Smileys"],["😝","face with stuck-out tongue and tightly-closed eyes","Smileys"],["😞","disappointed face","Smileys"],["😟","worried face","Smileys"],["😠","angry face","Smileys"],["😡","pouting face","Smileys"],["😢","crying face","Smileys"],["😣","persevering face","Smileys"],["😤","face with look of triumph","Smileys"],["😥","disappointed but relieved face","Smileys"],["😦","frowning face with open mouth","Smileys"],["😧","anguished face","Smileys"],["😨","fearful face","Smileys"],["😩","weary face","Smileys"],["😪","sleepy face","Smileys"],["😫","tired face","Smileys"],["😬","grimacing face","Smileys"],["😭","loudly crying face","Smileys"],["😮","face with open mouth","Smileys"],["😯","hushed face","Smileys"],["😰","face with open mouth and cold sweat","Smileys"],["😱","face screaming in fear","Smileys"],["😲","astonished face","Smileys"],["😳","flushed face","Smileys"],["😴","sleeping face","Smileys"],["😵","dizzy face","Smileys"],["😶","face without mouth","Smileys"],["😷","face with medical mask","Smileys"],["😸","grinning cat face with smiling eyes","Smileys"],["😹","cat face with tears of joy","Smileys"],["😺","smiling cat face with open mouth","Smileys"],["😻","smiling cat face with heart-shaped eyes","Smileys"],["😼","cat face with wry smile","Smileys"],["😽","kissing cat face with closed eyes","Smileys"],["😾","pouting cat face","Smileys"],["😿","crying cat face","Smileys"],["🙀","weary cat face","Smileys"],["🙁","slightly frowning face","Smileys"],["🙂","slightly smiling face","Smileys"],["🙃","upside-down face","Smileys"],["🙄","face with rolling eyes","Smileys"],["🙅","face with no good gesture","Smileys"],["🙆","face with ok gesture","Smileys"],["🙇","person bowing deeply","Smileys"],["🙈","see-no-evil monkey","Smileys"],["🙉","hear-no-evil monkey","Smileys"],["🙊","speak-no-evil monkey","Smileys"],["🙋","happy person raising one hand","Smileys"],["🙌","person raising both hands in celebration","Smileys"],["🙍","person frowning","Smileys"],["🙎","person with pouting face","Smileys"],["🙏","person with folded hands","Smileys"],["🤐","zipper-mouth face","Smileys"],["🤑","money-mouth face","Smileys"],["🤒","face with thermometer","Smileys"],["🤓","nerd face","Smileys"],["🤔","thinking face","Smileys"],["🤕","face with head-bandage","Smileys"],["🤖","robot face","Smileys"],["🤗","hugging face","Smileys"],["🤘","sign of the horns","Smileys"],["🤙","call me hand","Smileys"],["🤚","raised back of hand","Smileys"],["🤛","left-facing fist","Smileys"],["🤜","right-facing fist","Smileys"],["🤝","handshake","Smileys"],["🤞","hand with index and middle fingers crossed","Smileys"],["🤟","i love you hand sign","Smileys"],["🤠","face with cowboy hat","Smileys"],["🤡","clown face","Smileys"],["🤢","nauseated face","Smileys"],["🤣","rolling on the floor laughing","Smileys"],["🤤","drooling face","Smileys"],["🤥","lying face","Smileys"],["🤦","face palm","Smileys"],["🤧","sneezing face","Smileys"],["🤨","face with one eyebrow raised","Smileys"],["🤩","grinning face with star eyes","Smileys"],["🤪","grinning face with one large and one small eye","Smileys"],["🤫","face with finger covering closed lips","Smileys"],["🤬","serious face with symbols covering mouth","Smileys"],["🤭","smiling face with smiling eyes and hand covering mouth","Smileys"],["🤮","face with open mouth vomiting","Smileys"],["🤯","shocked face with exploding head","Smileys"],["🥰","smiling face with smiling eyes and three hearts","Smileys"],["🥱","yawning face","Smileys"],["🥲","smiling face with tear","Smileys"],["🥳","face with party horn and party hat","Smileys"],["🥴","face with uneven eyes and wavy mouth","Smileys"],["🥵","overheated face","Smileys"],["🥶","freezing face","Smileys"],["🥸","disguised face","Smileys"],["🥹","face holding back tears","Smileys"],["🥺","face with pleading eyes","Smileys"],["🧐","face with monocle","Smileys"],["👋","waving hand sign","People"],["👌","ok hand sign","People"],["👍","thumbs up sign","People"],["👎","thumbs down sign","People"],["👏","clapping hands sign","People"],["👐","open hands sign","People"],["👦","boy","People"],["👧","girl","People"],["👨","man","People"],["👩","woman","People"],["👪","family","People"],["👫","man and woman holding hands","People"],["👬","two men holding hands","People"],["👭","two women holding hands","People"],["👮","police officer","People"],["👯","woman with bunny ears","People"],["👰","bride with veil","People"],["👱","person with blond hair","People"],["👲","man with gua pi mao","People"],["👳","man with turban","People"],["👴","older man","People"],["👵","older woman","People"],["👶","baby","People"],["👷","construction worker","People"],["👸","princess","People"],["👹","japanese ogre","People"],["👺","japanese goblin","People"],["👻","ghost","People"],["👼","baby angel","People"],["👽","extraterrestrial alien","People"],["👾","alien monster","People"],["👿","imp","People"],["💀","skull","People"],["💁","information desk person","People"],["💂","guardsman","People"],["💃","dancer","People"],["💄","lipstick","People"],["💅","nail polish","People"],["💆","face massage","People"],["💇","haircut","People"],["🧑","adult","People"],["🧒","child","People"],["🧓","older adult","People"],["🧔","bearded person","People"],["🧕","person with headscarf","People"],["🧖","person in steamy room","People"],["🧗","person climbing","People"],["🧘","person in lotus position","People"],["🧙","mage","People"],["🧚","fairy","People"],["🧛","vampire","People"],["🧜","merperson","People"],["🧝","elf","People"],["🕺","man dancing","People"],["❤","heavy black heart","Hearts"],["💛","yellow heart","Hearts"],["💜","purple heart","Hearts"],["💝","heart with ribbon","Hearts"],["💞","revolving hearts","Hearts"],["💟","heart decoration","Hearts"],["🖤","black heart","Hearts"],["🤍","white heart","Hearts"],["🤎","brown heart","Hearts"],["🧡","orange heart","Hearts"],["✨","sparkles","Hearts"],["⭐","white medium star","Hearts"],["🌟","glowing star","Hearts"],["🌠","shooting star","Hearts"],["🐀","rat","Animals"],["🐁","mouse","Animals"],["🐂","ox","Animals"],["🐃","water buffalo","Animals"],["🐄","cow","Animals"],["🐅","tiger","Animals"],["🐆","leopard","Animals"],["🐇","rabbit","Animals"],["🐈","cat","Animals"],["🐉","dragon","Animals"],["🐊","crocodile","Animals"],["🐋","whale","Animals"],["🐌","snail","Animals"],["🐍","snake","Animals"],["🐎","horse","Animals"],["🐏","ram","Animals"],["🐐","goat","Animals"],["🐑","sheep","Animals"],["🐒","monkey","Animals"],["🐓","rooster","Animals"],["🐔","chicken","Animals"],["🐕","dog","Animals"],["🐖","pig","Animals"],["🐗","boar","Animals"],["🐘","elephant","Animals"],["🐙","octopus","Animals"],["🐚","spiral shell","Animals"],["🐛","bug","Animals"],["🐜","ant","Animals"],["🐝","honeybee","Animals"],["🐞","lady beetle","Animals"],["🐟","fish","Animals"],["🐠","tropical fish","Animals"],["🐡","blowfish","Animals"],["🐢","turtle","Animals"],["🐣","hatching chick","Animals"],["🐤","baby chick","Animals"],["🐥","front-facing baby chick","Animals"],["🐦","bird","Animals"],["🐧","penguin","Animals"],["🐨","koala","Animals"],["🐩","poodle","Animals"],["🐪","dromedary camel","Animals"],["🐫","bactrian camel","Animals"],["🐬","dolphin","Animals"],["🐭","mouse face","Animals"],["🐮","cow face","Animals"],["🐯","tiger face","Animals"],["🐰","rabbit face","Animals"],["🐱","cat face","Animals"],["🐲","dragon face","Animals"],["🐳","spouting whale","Animals"],["🐴","horse face","Animals"],["🐵","monkey face","Animals"],["🐶","dog face","Animals"],["🐷","pig face","Animals"],["🐸","frog face","Animals"],["🐹","hamster face","Animals"],["🐺","wolf face","Animals"],["🐻","bear face","Animals"],["🐼","panda face","Animals"],["🐽","pig nose","Animals"],["🐾","paw prints","Animals"],["🦀","crab","Animals"],["🦁","lion face","Animals"],["🦂","scorpion","Animals"],["🦃","turkey","Animals"],["🦄","unicorn face","Animals"],["🦅","eagle","Animals"],["🦆","duck","Animals"],["🦇","bat","Animals"],["🦈","shark","Animals"],["🦉","owl","Animals"],["🦊","fox face","Animals"],["🦋","butterfly","Animals"],["🦌","deer","Animals"],["🦍","gorilla","Animals"],["🦎","lizard","Animals"],["🦏","rhinoceros","Animals"],["🦐","shrimp","Animals"],["🦑","squid","Animals"],["🦒","giraffe face","Animals"],["🦓","zebra face","Animals"],["🦔","hedgehog","Animals"],["🦕","sauropod","Animals"],["🦖","t-rex","Animals"],["🦗","cricket","Animals"],["🦘","kangaroo","Animals"],["🦙","llama","Animals"],["🦚","peacock","Animals"],["🦛","hippopotamus","Animals"],["🦜","parrot","Animals"],["🦝","raccoon","Animals"],["🦞","lobster","Animals"],["🦟","mosquito","Animals"],["🦠","microbe","Animals"],["🦡","badger","Animals"],["🦢","swan","Animals"],["🦣","mammoth","Animals"],["🦤","dodo","Animals"],["🦥","sloth","Animals"],["🦦","otter","Animals"],["🦧","orangutan","Animals"],["🦨","skunk","Animals"],["🦩","flamingo","Animals"],["🦪","oyster","Animals"],["🦫","beaver","Animals"],["🦬","bison","Animals"],["🦭","seal","Animals"],["🦮","guide dog","Animals"],["🌱","seedling","Animals"],["🌲","evergreen tree","Animals"],["🌳","deciduous tree","Animals"],["🌴","palm tree","Animals"],["🌵","cactus","Animals"],["🌶","hot pepper","Animals"],["🌷","tulip","Animals"],["🌸","cherry blossom","Animals"],["🌹","rose","Animals"],["🌺","hibiscus","Animals"],["🌻","sunflower","Animals"],["🌼","blossom","Animals"],["🌽","ear of maize","Animals"],["🌾","ear of rice","Animals"],["🌿","herb","Animals"],["🍀","four leaf clover","Animals"],["🍁","maple leaf","Animals"],["🍂","fallen leaf","Animals"],["🍃","leaf fluttering in wind","Animals"],["🍎","red apple","Food"],["🍏","green apple","Food"],["🍐","pear","Food"],["🍑","peach","Food"],["🍒","cherries","Food"],["🍓","strawberry","Food"],["🍔","hamburger","Food"],["🍕","slice of pizza","Food"],["🍖","meat on bone","Food"],["🍗","poultry leg","Food"],["🍘","rice cracker","Food"],["🍙","rice ball","Food"],["🍚","cooked rice","Food"],["🍛","curry and rice","Food"],["🍜","steaming bowl","Food"],["🍝","spaghetti","Food"],["🍞","bread","Food"],["🍟","french fries","Food"],["🍠","roasted sweet potato","Food"],["🍡","dango","Food"],["🍢","oden","Food"],["🍣","sushi","Food"],["🍤","fried shrimp","Food"],["🍥","fish cake with swirl design","Food"],["🍦","soft ice cream","Food"],["🍧","shaved ice","Food"],["🍨","ice cream","Food"],["🍩","doughnut","Food"],["🍪","cookie","Food"],["🍫","chocolate bar","Food"],["🍬","candy","Food"],["🍭","lollipop","Food"],["🍮","custard","Food"],["🍯","honey pot","Food"],["🍰","shortcake","Food"],["🍱","bento box","Food"],["🍲","pot of food","Food"],["🍳","cooking","Food"],["🍴","fork and knife","Food"],["🍵","teacup without handle","Food"],["🍶","sake bottle and cup","Food"],["🍷","wine glass","Food"],["🍸","cocktail glass","Food"],["🍹","tropical drink","Food"],["🍺","beer mug","Food"],["🍻","clinking beer mugs","Food"],["🍼","baby bottle","Food"],["🍽","fork and knife with plate","Food"],["🍾","bottle with popping cork","Food"],["🍿","popcorn","Food"],["🥐","croissant","Food"],["🥑","avocado","Food"],["🥒","cucumber","Food"],["🥓","bacon","Food"],["🥔","potato","Food"],["🥕","carrot","Food"],["🥖","baguette bread","Food"],["🥗","green salad","Food"],["🥘","shallow pan of food","Food"],["🥙","stuffed flatbread","Food"],["🥚","egg","Food"],["🥛","glass of milk","Food"],["🥜","peanuts","Food"],["🥝","kiwifruit","Food"],["🥞","pancakes","Food"],["🥟","dumpling","Food"],["🥠","fortune cookie","Food"],["🥡","takeout box","Food"],["🥢","chopsticks","Food"],["🥣","bowl with spoon","Food"],["🥤","cup with straw","Food"],["🥥","coconut","Food"],["🥦","broccoli","Food"],["🥧","pie","Food"],["🥨","pretzel","Food"],["🥩","cut of meat","Food"],["🥪","sandwich","Food"],["🥫","canned food","Food"],["🥬","leafy green","Food"],["🥭","mango","Food"],["🥮","moon cake","Food"],["🥯","bagel","Food"],["☕","hot beverage","Food"],["🚀","rocket","Travel"],["🚁","helicopter","Travel"],["🚂","steam locomotive","Travel"],["🚃","railway car","Travel"],["🚄","high-speed train","Travel"],["🚅","high-speed train with bullet nose","Travel"],["🚆","train","Travel"],["🚇","metro","Travel"],["🚈","light rail","Travel"],["🚉","station","Travel"],["🚊","tram","Travel"],["🚋","tram car","Travel"],["🚌","bus","Travel"],["🚍","oncoming bus","Travel"],["🚎","trolleybus","Travel"],["🚏","bus stop","Travel"],["🚐","minibus","Travel"],["🚑","ambulance","Travel"],["🚒","fire engine","Travel"],["🚓","police car","Travel"],["🚔","oncoming police car","Travel"],["🚕","taxi","Travel"],["🚖","oncoming taxi","Travel"],["🚗","automobile","Travel"],["🚘","oncoming automobile","Travel"],["🚙","recreational vehicle","Travel"],["🚚","delivery truck","Travel"],["🚛","articulated lorry","Travel"],["🚜","tractor","Travel"],["🚝","monorail","Travel"],["🚞","mountain railway","Travel"],["🚟","suspension railway","Travel"],["🚠","mountain cableway","Travel"],["🚡","aerial tramway","Travel"],["🚢","ship","Travel"],["🚣","rowboat","Travel"],["🚤","speedboat","Travel"],["🚥","horizontal traffic light","Travel"],["🚦","vertical traffic light","Travel"],["🚧","construction sign","Travel"],["🚨","police cars revolving light","Travel"],["🚩","triangular flag on post","Travel"],["🚪","door","Travel"],["🚫","no entry sign","Travel"],["🚬","smoking symbol","Travel"],["🚭","no smoking symbol","Travel"],["🚮","put litter in its place symbol","Travel"],["🚯","do not litter symbol","Travel"],["🚰","potable water symbol","Travel"],["🚱","non-potable water symbol","Travel"],["🚲","bicycle","Travel"],["🚳","no bicycles","Travel"],["🚴","bicyclist","Travel"],["🚵","mountain bicyclist","Travel"],["🚶","pedestrian","Travel"],["🚷","no pedestrians","Travel"],["🚸","children crossing","Travel"],["🚹","mens symbol","Travel"],["🚺","womens symbol","Travel"],["🚻","restroom","Travel"],["🚼","baby symbol","Travel"],["🚽","toilet","Travel"],["🚾","water closet","Travel"],["🚿","shower","Travel"],["🛀","bath","Travel"],["🛁","bathtub","Travel"],["🛂","passport control","Travel"],["🛃","customs","Travel"],["🛄","baggage claim","Travel"],["🛅","left luggage","Travel"],["🌍","earth globe europe-africa","Travel"],["🌎","earth globe americas","Travel"],["🌏","earth globe asia-australia","Travel"],["🌐","globe with meridians","Travel"],["🌙","crescent moon","Travel"],["🌚","new moon with face","Travel"],["🌛","first quarter moon with face","Travel"],["🌜","last quarter moon with face","Travel"],["☀","black sun with rays","Travel"],["☁","cloud","Travel"],["☂","umbrella","Travel"],["☃","snowman","Travel"],["☄","comet","Travel"],["⛅","sun behind cloud","Travel"],["🌈","rainbow","Travel"],["❄","snowflake","Travel"],["🔥","fire","Travel"],["💧","droplet","Travel"],["💡","electric light bulb","Things"],["💢","anger symbol","Things"],["💣","bomb","Things"],["💤","sleeping symbol","Things"],["💥","collision symbol","Things"],["💦","splashing sweat symbol","Things"],["💨","dash symbol","Things"],["💩","pile of poo","Things"],["💪","flexed biceps","Things"],["💫","dizzy symbol","Things"],["💬","speech balloon","Things"],["💭","thought balloon","Things"],["💮","white flower","Things"],["💯","hundred points symbol","Things"],["💰","money bag","Things"],["💱","currency exchange","Things"],["💲","heavy dollar sign","Things"],["💳","credit card","Things"],["💴","banknote with yen sign","Things"],["💵","banknote with dollar sign","Things"],["💶","banknote with euro sign","Things"],["💷","banknote with pound sign","Things"],["💸","money with wings","Things"],["💹","chart with upwards trend and yen sign","Things"],["💺","seat","Things"],["💻","personal computer","Things"],["💼","briefcase","Things"],["💽","minidisc","Things"],["💾","floppy disk","Things"],["💿","optical disc","Things"],["📀","dvd","Things"],["📁","file folder","Things"],["📂","open file folder","Things"],["📃","page with curl","Things"],["📄","page facing up","Things"],["📅","calendar","Things"],["📆","tear-off calendar","Things"],["📇","card index","Things"],["📈","chart with upwards trend","Things"],["📉","chart with downwards trend","Things"],["📊","bar chart","Things"],["📋","clipboard","Things"],["📌","pushpin","Things"],["📍","round pushpin","Things"],["📎","paperclip","Things"],["📏","straight ruler","Things"],["📐","triangular ruler","Things"],["📑","bookmark tabs","Things"],["📒","ledger","Things"],["📓","notebook","Things"],["📔","notebook with decorative cover","Things"],["📕","closed book","Things"],["📖","open book","Things"],["📗","green book","Things"],["📘","blue book","Things"],["📙","orange book","Things"],["📚","books","Things"],["📛","name badge","Things"],["📜","scroll","Things"],["📝","memo","Things"],["📞","telephone receiver","Things"],["📟","pager","Things"],["📠","fax machine","Things"],["📡","satellite antenna","Things"],["📢","public address loudspeaker","Things"],["📣","cheering megaphone","Things"],["📤","outbox tray","Things"],["📥","inbox tray","Things"],["📦","package","Things"],["📧","e-mail symbol","Things"],["📨","incoming envelope","Things"],["📩","envelope with downwards arrow above","Things"],["📪","closed mailbox with lowered flag","Things"],["📫","closed mailbox with raised flag","Things"],["📬","open mailbox with raised flag","Things"],["📭","open mailbox with lowered flag","Things"],["📮","postbox","Things"],["📯","postal horn","Things"],["📰","newspaper","Things"],["📱","mobile phone","Things"],["📲","mobile phone with rightwards arrow at left","Things"],["📳","vibration mode","Things"],["📴","mobile phone off","Things"],["📵","no mobile phones","Things"],["📶","antenna with bars","Things"],["📷","camera","Things"],["📸","camera with flash","Things"],["📹","video camera","Things"],["📺","television","Things"],["📻","radio","Things"],["📼","videocassette","Things"],["📽","film projector","Things"],["📾","portable stereo","Things"],["📿","prayer beads","Things"],["🔑","key","Things"],["🏠","house building","Things"],["🏡","house with garden","Things"],["🕌","mosque","Things"],["🕍","synagogue","Things"],["☪","star and crescent","Things"],["🛐","place of worship","Things"],["✅","white heavy check mark","Symbols"],["❌","cross mark","Symbols"],["⚠","warning sign","Symbols"],["ℹ","information source","Symbols"],["➕","heavy plus sign","Symbols"],["➖","heavy minus sign","Symbols"],["➗","heavy division sign","Symbols"],["❓","black question mark ornament","Symbols"],["❔","white question mark ornament","Symbols"],["❕","white exclamation mark ornament","Symbols"],["‼","double exclamation mark","Symbols"],["🎉","party popper","Symbols"],["🎊","confetti ball","Symbols"],["🏆","trophy","Symbols"],["👑","crown","Symbols"],["💎","gem stone","Symbols"],["🤲","palms up together dua prayer","People"],["🕋","kaaba mecca","Things"],["☪️","islam crescent","Symbols"]];
 const EMOJI_CATS=['Recent','Smileys','People','Hearts','Animals','Food','Travel','Things','Symbols'];
 async function api(action,data={}){const ctl=('AbortController' in window)?new AbortController():null;
@@ -148,10 +149,20 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-pending{opacity:.65}.tq-failed{color:#ff9c9c;font-weight:800;cursor:pointer}
 .tq-sugg{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}.tq-sugg button{border:1px solid #c9a45c77;background:#c9a45c1c;color:#f6e7bd;border-radius:99px;padding:7px 13px;font:inherit;font-size:13.5px;cursor:pointer}
 .tq-tap{cursor:pointer}.tq-prof-bio{color:#d8e6d8;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.tq-chpost{align-self:stretch;max-width:640px;width:100%;margin:0 auto;background:linear-gradient(160deg,#163d2bd9,#0f2f21d9);border:1px solid #ffffff1f;border-radius:22px;padding:13px 15px 10px;box-shadow:0 10px 26px #0007}
+.tq-chpost .chname{font-weight:800;color:#f6e7bd;font-size:14px}
+.tq-chpost img{width:100%;border-radius:16px;margin:8px 0;display:block}
+.tq-chfoot{display:flex;align-items:center;gap:7px;margin-top:9px;flex-wrap:wrap}
+.tq-chreact{border:1px solid #c9a45c55;background:#071a14;color:#f3efe4;border-radius:99px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
+.tq-chreact.mine{background:#c9a45c;color:#122a1e;font-weight:800}
+.tq-chviews{margin-left:auto;color:#8fa58f;font-size:12.5px}
+.tq-joinbar{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#09231a;border-top:1px solid #ffffff14}
+.tq-joinbar button{flex:1;border:0;border-radius:16px;padding:15px;font:inherit;font-weight:800;cursor:pointer;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e}
+.tq-joinbar button.ghost{background:#ffffff12;color:#f3efe4}
 .tq-voiceplayer{display:flex;gap:10px;align-items:center;min-width:220px}.tq-voiceplayer audio{width:180px;height:38px}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
-function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
+function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
 function offlineView(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);
  shell(`<div class="tq-auth"><div class="tq-card" style="text-align:center">
  <button class="tq-icon" onclick="tqClose()" aria-label="Back" style="float:left">←</button>
@@ -165,15 +176,17 @@ window.openChat=async function(){if(chatOpening)return;chatOpening=true;injectCs
  if(!navigator.onLine)return offlineView();
  // Instant: cached list paints now, one 'home' trip refreshes behind it.
  if(token&&readCacheHome()){renderList();startHeart();
-  try{await loadHome();renderList();startListPoll();return;}
+  try{await loadHome();renderList();startListPoll();tqMaybeChannelLink();return;}
   catch(e){if(e.status===401){token='';me=null;localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');authView();}return;}}
  shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
- if(token){try{await loadHome();startHeart();renderList();startListPoll();return;}
+ if(token){try{await loadHome();startHeart();renderList();startListPoll();tqMaybeChannelLink();return;}
   catch(e){if(e.status===401){token='';localStorage.removeItem('tq-token');}
    else return offlineView();}}
  authView();
  }catch(e){offlineView();}finally{chatOpening=false;}};
 if(window.__tqChatPending){window.__tqChatPending=false;setTimeout(()=>window.openChat(),0);}
+window.tqMaybeChannelLink=()=>{const u=new URLSearchParams(location.search);
+ if(u.get('channel')!==null||u.get('post'))setTimeout(()=>{if(me)tqChannelOpen(+u.get('post')||null);},450);};
 function startHeart(){clearInterval(heartT);const beat=()=>api('heartbeat').catch(()=>{});beat();heartT=setInterval(beat,20000);}
 let authMode='register';
 function authView(){clearInterval(pollT);clearInterval(listT);
@@ -238,15 +251,15 @@ window.tqEmojiSearch=q=>{q=String(q||'').trim().toLowerCase();const body=$('tqEm
  body.innerHTML=emojiGrid(EMOJI_DATA.filter(e=>e[1].includes(q)).slice(0,120));};
 function emojiInit(){const b=$('tqEmojiBody');if(b&&!b.innerHTML)b.innerHTML=emojiGrid(EMOJI_DATA.filter(e=>e[2]==='Smileys'));}
 function cacheHome(){try{const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='avatar'||k==='photo')&&typeof v==='string'&&v.length>300?null:v));
- localStorage.setItem('tq-home',JSON.stringify(strip({me,groups,ownerInfo,directs})));}catch(e){}}
+ localStorage.setItem('tq-home',JSON.stringify(strip({me,groups,ownerInfo,directs,channel})));}catch(e){}}
 function readCacheHome(){try{const c=JSON.parse(localStorage.getItem('tq-home')||'null');
- if(c&&c.me){me=c.me;groups=c.groups||[];ownerInfo=c.ownerInfo||null;directs=c.directs||[];return true;}}catch(e){}return false;}
-async function loadHome(){const j=await api('home');me=j.user;groups=j.groups||[];ownerInfo=j.owner;directs=j.directs||[];cacheHome();return j;}
-async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);cur=null;dmThreadId=null;
+ if(c&&c.me){me=c.me;groups=c.groups||[];ownerInfo=c.ownerInfo||null;directs=c.directs||[];channel=c.channel||null;return true;}}catch(e){}return false;}
+async function loadHome(){const j=await api('home');me=j.user;groups=j.groups||[];ownerInfo=j.owner;directs=j.directs||[];channel=j.channel||null;cacheHome();return j;}
+async function groupList(keep){clearInterval(pollT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;dmThreadId=null;
  try{await loadHome();}catch(e){if(!keep)toast('Chats could not load');}
  renderList();startListPoll();}
 function renderList(){
- const totalUnread=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0);
+ const totalUnread=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0)+((channel&&!channel.muted)?+channel.unread||0:0);
  document.title=(totalUnread?'('+totalUnread+') ':'')+'Tafhimul Quran Chat';
  const q=searchQ.toLowerCase(),shown=groups.filter(g=>!q||g.name.toLowerCase().includes(q)||preview(g).toLowerCase().includes(q));
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
@@ -283,10 +296,10 @@ function renderList(){
 }
 function startListPoll(){clearInterval(listT);listT=setInterval(async()=>{if(cur||document.hidden)return;
   const before=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0);
-  const sig0=JSON.stringify([groups.map(g=>[g.id,g.last_at,g.unread]),directs.map(t=>[t.id,t.last_at,t.unread]),ownerInfo&&ownerInfo.unread,ownerInfo&&ownerInfo.is_owner,ownerInfo&&ownerInfo.claimed]);
+  const sig0=JSON.stringify([groups.map(g=>[g.id,g.last_at,g.unread]),directs.map(t=>[t.id,t.last_at,t.unread]),ownerInfo&&ownerInfo.unread,ownerInfo&&ownerInfo.is_owner,ownerInfo&&ownerInfo.claimed,channel&&channel.last_post_id,channel&&channel.unread,channel&&channel.subscribers]);
   try{await loadHome();
    const after=groups.reduce((a,g)=>a+(+g.unread||0),0)+directs.reduce((a,t)=>a+(+t.unread||0),0)+(+((ownerInfo||{}).unread)||0);
-   const sig1=JSON.stringify([groups.map(g=>[g.id,g.last_at,g.unread]),directs.map(t=>[t.id,t.last_at,t.unread]),ownerInfo&&ownerInfo.unread,ownerInfo&&ownerInfo.is_owner,ownerInfo&&ownerInfo.claimed]);
+   const sig1=JSON.stringify([groups.map(g=>[g.id,g.last_at,g.unread]),directs.map(t=>[t.id,t.last_at,t.unread]),ownerInfo&&ownerInfo.unread,ownerInfo&&ownerInfo.is_owner,ownerInfo&&ownerInfo.claimed,channel&&channel.last_post_id,channel&&channel.unread,channel&&channel.subscribers]);
    if(after>before)notify('New message in Tafhimul Quran Chat','Open Chat to read it privately');
    if(sig1!==sig0&&!document.querySelector('.tq-sheetwrap')&&document.activeElement?.id!=='tqSearch')renderList();
   }catch(e){}},9000);}
@@ -969,4 +982,176 @@ window.tqEndCall=async function(remote){if(!inCall)return;inCall=false;
  $('tqCall')?.remove();
  if(callId&&cur)api('call_leave',{group_id:cur.id,call_id:callId}).catch(()=>{});
  callId=null;callParts=[];toast(remote?'Call ended':'You left the call');poll();};
+// ---- Stage B channel UI (Telegram-style broadcast) ----
+const CH_EMOJI=['🤲','❤️','👍'];
+function chReactCounts(p){const c={};(p.reactions||[]).forEach(r=>c[r.emoji]=(c[r.emoji]||0)+1);return c;}
+function chMyReact(p){const r=(p.reactions||[]).find(x=>+x.user_id===+me.id);return r?r.emoji:null;}
+window.tqChannelOpen=async function(highlightId){
+ clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);clearInterval(chPollT);
+ cur=null;chOpenFlag=true;chEdit=null;chPhoto=null;activeText='chText';
+ if(!channel){try{channel=(await api('channel_info')).channel;}catch(e){}}
+ const ch=channel||{name:'دارالحفاظ تفهیم القرآن',handle:'tafhimul_quran',subscribers:0};
+ shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
+ <span class="tq-tap" onclick="tqChannelInfo()"><span class="tq-avw" style="--s:44px"><img class="tq-ava" src="${ch.photo||'assets/logo.png'}" alt=""></span></span>
+ <div class="tq-grow tq-tap" onclick="tqChannelInfo()"><div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📣 ${esc(ch.name)}</div>
+ <div class="sub" id="chSub">${ch.subscribers} subscribers · @${esc(ch.handle)}</div></div>
+ <button class="tq-icon" onclick="tqChannelSearchSheet()" aria-label="Search posts">🔍</button>
+ <button class="tq-icon" onclick="tqChannelInfo()" aria-label="Channel info">⋯</button></div>
+ <div id="chPin"></div>
+ <div class="tq-msgs" id="chMsgs" onscroll="tqScrollBtn(this,'chDown')"><div class="tq-empty">Loading channel…</div></div>
+ <button class="tq-scrolldown" id="chDown" onclick="tqGoDown('chMsgs','chDown')" aria-label="Go to newest">↓</button>
+ <div id="chBottom"></div>`);
+ const load=async(first)=>{try{
+   const j=await api(first?'channel_open':'channel_poll');
+   channel=j.channel;chAdmins=j.admins||[];
+   const sig=JSON.stringify(j.posts.map(p=>[p.id,p.edited,p.pinned,p.views,(p.reactions||[]).length,channel.can_post,channel.joined,channel.muted,channel.subscribers]));
+   if(first||sig!==tqChannelOpen._sig){tqChannelOpen._sig=sig;chPosts=j.posts;renderChannel(first,highlightId);}
+  }catch(e){if(first)toast('Channel could not load');}};
+ await load(true);chPollT=setInterval(()=>{if(chOpenFlag&&!document.hidden)load(false);},9000);};
+function renderChannel(first,highlightId){
+ const sub=$('chSub');if(sub)sub.textContent=channel.subscribers+' subscribers · @'+channel.handle+(channel.muted?' · muted 🔕':'');
+ const pinned=chPosts.find(p=>p.pinned);
+ const pin=$('chPin');if(pin)pin.innerHTML=pinned?`<div class="tq-pinbar" onclick="tqChJump(${pinned.id})">📌 <span class="tq-grow" dir="auto" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(String(pinned.body||'📷 Photo').slice(0,90))}</span></div>`:'';
+ const box=$('chMsgs');if(!box)return;
+ const far=box.scrollHeight-box.scrollTop-box.clientHeight>240;
+ let lastDay='';
+ box.innerHTML=chPosts.length?chPosts.map(p=>{
+  const day=dayLabel(p.created_at);const dayHtml=day!==lastDay?`<div class="tq-day">${day}</div>`:'';lastDay=day;
+  const c=chReactCounts(p),mine=chMyReact(p);
+  return dayHtml+`<article class="tq-chpost" id="chp-${p.id}">
+   <div style="display:flex;align-items:center;gap:8px"><span class="chname">📣 ${esc(channel.name)}</span>
+   ${p.pinned?'<span class="tq-badge">📌 pinned</span>':''}
+   <button class="tq-menu-btn" style="position:static;margin-left:auto" onclick="tqChMenu(${p.id})" aria-label="Post options">⋯</button></div>
+   ${p.photo?`<img src="${p.photo}" alt="Channel photo" onclick="tqPhoto(this.src)">`:''}
+   ${p.body?`<div class="txt" dir="auto" style="white-space:pre-wrap;line-height:1.65;font-size:15.5px">${esc(p.body)}</div>`:''}
+   <div class="tq-chfoot">${CH_EMOJI.map(e=>`<button class="tq-chreact ${mine===e?'mine':''}" onclick="tqChReact(${p.id},'${e}')">${e}${c[e]?' '+c[e]:''}</button>`).join('')}
+   <span class="tq-chviews">👁 ${p.views||0} · ${clock(p.created_at)}${p.edited?' · edited':''}</span></div></article>`;}).join('')
+  :`<div class="tq-empty"><div class="big">📣</div><b>No posts yet</b><br>${channel.owner_claimed?'The first post is coming soon, in shaa Allah.':'The first post will come when the Owner account is ready.'}</div>`;
+ renderChBottom();
+ if(highlightId){const el=$('chp-'+highlightId);if(el){el.scrollIntoView({block:'center'});el.classList.add('tq-flash');}}
+ else if(first||!far)box.scrollTop=box.scrollHeight;
+ else markNewBelow('chDown',1);}
+function renderChBottom(){const b=$('chBottom');if(!b||!channel)return;
+ if(channel.can_post){b.innerHTML=`<div class="tq-compose"><div id="chEditBar"></div><div id="chPhotoBar"></div>
+  <div class="tq-bar"><button class="tq-icon" onclick="document.getElementById('chFile').click()" aria-label="Attach photo">📎</button>
+  <input id="chFile" type="file" accept="image/*" hidden onchange="tqChPickPhoto(this)">
+  <textarea class="tq-input" id="chText" rows="1" placeholder="Post to channel…" dir="auto"></textarea>
+  <button class="tq-send" id="chSendBtn" onclick="tqChPost()" aria-label="Post">➤</button></div>
+  <div style="color:#8fa58f;font-size:12px;padding:6px 4px 0">📣 Only Owner and admins can post · photo max 200 KB · comments are off</div></div>`;
+  const ta=$('chText');ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(130,ta.scrollHeight)+'px';});
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();tqChPost();}});}
+ else if(!channel.joined){b.innerHTML=`<div class="tq-joinbar"><button onclick="tqChJoin()">JOIN CHANNEL</button></div>`;}
+ else{b.innerHTML=`<div class="tq-joinbar"><button class="ghost" onclick="tqChMute()">${channel.muted?'UNMUTE 🔔':'MUTE 🔕'}</button>
+  <button class="ghost" onclick="tqChannelInfo()">Channel info</button></div>`;}}
+window.tqChJump=id=>{const el=$('chp-'+id);if(!el)return toast('Post is not loaded');
+ el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('tq-flash');setTimeout(()=>el.classList.remove('tq-flash'),1500);};
+window.tqChJoin=async()=>{try{channel=(await api('channel_join')).channel;toast('Joined channel 📣');tqChannelOpen();}catch(e){toast('Could not join');}};
+window.tqChLeave=()=>sheet(`<h2>Leave channel?</h2><p style="color:#a9bfa9">You can join again any time.</p>
+ <button class="tq-btn danger" onclick="tqChLeaveGo()">Leave channel</button>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Stay</button>`);
+window.tqChLeaveGo=async()=>{closeSheet();try{channel=(await api('channel_leave')).channel;toast('Left channel');tqChannelOpen();}catch(e){toast('Could not leave');}};
+window.tqChMute=async()=>{try{channel=(await api('channel_mute',{muted:!channel.muted})).channel;
+ toast(channel.muted?'Channel muted 🔕':'Channel unmuted 🔔');renderChannel(false);}catch(e){toast('Could not change mute');}};
+async function shrinkChannelPhoto(file){for(const [px,q] of [[1280,.82],[1024,.72],[800,.6],[640,.5]]){
+ const d=await shrinkImage(file,px,q);if(d.length*3/4<=200000)return d;}return shrinkImage(file,512,.42);}
+window.tqChPickPhoto=async inp=>{const f=inp.files[0];if(!f)return;
+ try{chPhoto=await shrinkChannelPhoto(f);
+  const bar=$('chPhotoBar');if(bar)bar.innerHTML=`<div class="tq-replybar"><img src="${chPhoto}" style="width:52px;height:52px;object-fit:cover;border-radius:10px">
+  <span class="tq-grow">Photo ready (small, under 200 KB) — write a caption and post</span>
+  <button class="tq-icon" onclick="chPhoto=null;document.getElementById('chPhotoBar').innerHTML=''" aria-label="Remove photo">✕</button></div>`;
+  $('chText')?.focus();}catch(e){toast('Photo could not be prepared');}};
+window.tqChPost=async()=>{const ta=$('chText');if(!ta)return;const body=ta.value.trim();
+ if(chEdit){if(!body)return;try{await api('channel_edit',{id:chEdit,body});chEdit=null;toast('Post edited ✓');tqChannelOpen();}
+  catch(e){toast('Edit failed');}return;}
+ if(!body&&!chPhoto)return toast('Write something or attach a photo');
+ const btn=$('chSendBtn');btn.disabled=true;
+ try{await api('channel_post',{body,photo:chPhoto,cid:Date.now()+'-'+Math.random()});
+  chPhoto=null;toast('Posted to channel 📣');tqChannelOpen();}
+ catch(e){btn.disabled=false;toast(e.message==='photo-big'?'Photo too big — maximum 200 KB':e.message==='channel-posters-only'?'Only Owner and admins can post':'Post failed — try again');}};
+window.tqChReact=async(id,e)=>{if(!channel.joined)return toast('Join the channel first 📣');
+ try{await api('channel_react',{id,emoji:e});
+  const p=chPosts.find(x=>x.id===id);if(p){const was=chMyReact(p);
+   p.reactions=(p.reactions||[]).filter(r=>+r.user_id!==+me.id);
+   if(was!==e)p.reactions.push({emoji:e,user_id:me.id});}
+  renderChannel(false);}catch(err){toast('Reaction failed');}};
+window.tqChMenu=id=>{const p=chPosts.find(x=>x.id===id);if(!p)return;
+ const mine=+p.author===+me.id;
+ sheet(`<h2>Channel post</h2>
+ <button class="tq-act" onclick="tqChShare(${id})">🔗 Share / copy post link</button>
+ ${p.body?`<button class="tq-act" onclick="tqChCopy(${id})">📋 Copy text</button>`:''}
+ ${channel.can_post?`<button class="tq-act" onclick="tqChPin(${id},${p.pinned?'false':'true'})">📌 ${p.pinned?'Unpin':'Pin'} post</button>`:''}
+ ${mine?`<button class="tq-act" onclick="tqChEdit(${id})">✏️ Edit post</button>`:''}
+ ${(mine||channel.is_owner)?`<button class="tq-act danger" onclick="tqChDelete(${id})">🗑️ Delete post</button>`:''}
+ <button class="tq-act" onclick="tqSheetClose()">Close</button>`);};
+window.tqChCopy=async id=>{closeSheet();try{await navigator.clipboard.writeText(chPosts.find(x=>x.id===id).body);toast('Copied ✓');}catch(e){toast('Copy is not allowed here');}};
+window.tqChShare=async id=>{closeSheet();const url=location.origin+location.pathname+'?channel=1&post='+id;
+ try{if(navigator.share){await navigator.share({title:channel.name,text:'📣 '+channel.name,url});return;}}catch(e){}
+ try{await navigator.clipboard.writeText(url);toast('Post link copied 🔗');}catch(e){toast(url);}};
+window.tqChPin=async(id,pinned)=>{closeSheet();try{await api('channel_pin',{id,pinned});toast(pinned?'Pinned 📌':'Unpinned');tqChannelOpen();}
+ catch(e){toast('Pin failed');}};
+window.tqChEdit=id=>{closeSheet();chEdit=id;const p=chPosts.find(x=>x.id===id);
+ renderChBottom();const ta=$('chText');if(ta){ta.value=p.body||'';ta.focus();}
+ const bar=$('chEditBar');if(bar)bar.innerHTML=`<div class="tq-replybar"><span class="tq-grow">✏️ Editing post</span>
+ <button class="tq-icon" onclick="chEdit=null;tqChannelOpen()" aria-label="Cancel edit">✕</button></div>`;};
+window.tqChDelete=id=>sheet(`<h2>Delete this post?</h2><p style="color:#a9bfa9">Subscribers will no longer see it.</p>
+ <button class="tq-btn danger" onclick="tqChDeleteGo(${id})">Delete post</button>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Keep it</button>`);
+window.tqChDeleteGo=async id=>{closeSheet();try{await api('channel_delete',{id});toast('Post deleted');tqChannelOpen();}
+ catch(e){toast('Delete failed');}};
+window.tqChannelSearchSheet=()=>sheet(`<h2>Search channel posts</h2>
+ <input class="tq-field" id="chQ" placeholder="Search words…" dir="auto" oninput="tqChSearch(this.value)">
+ <div id="chResults"><p style="color:#a9bfa9">Type to search posts.</p></div>
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);
+let chSearchT=null;
+window.tqChSearch=q=>{clearTimeout(chSearchT);q=String(q||'').trim();
+ chSearchT=setTimeout(async()=>{const el=$('chResults');if(!el)return;
+  if(q.length<2){el.innerHTML='<p style="color:#a9bfa9">Type at least 2 letters.</p>';return;}
+  try{const posts=(await api('channel_search',{q})).posts||[];
+   el.innerHTML=posts.length?posts.map(p=>`<button class="tq-act" onclick="tqSheetClose();tqChJump(${p.id})">
+    <span class="tq-grow"><span dir="auto">${esc(String(p.body||'📷 Photo').slice(0,90))}</span>
+    <br><small style="color:#8fa58f">${dayLabel(p.created_at)} · 👁 ${p.views||0}</small></span></button>`).join('')
+    :'<p style="color:#a9bfa9">No posts found.</p>';}
+  catch(e){el.innerHTML='<p style="color:#a9bfa9">Search failed.</p>';}},350);};
+window.tqChannelInfo=async()=>{try{const j=await api('channel_open');channel=j.channel;chAdmins=j.admins||[];}catch(e){}
+ const ch=channel;
+ sheet(`<div style="text-align:center"><span class="tq-avw" style="--s:104px"><img class="tq-ava" src="${ch.photo||'assets/logo.png'}" alt=""></span>
+ <h2 style="margin:12px 0 0">📣 ${esc(ch.name)}</h2>
+ <div class="tq-user" style="font-size:16px">@${esc(ch.handle)}</div>
+ <div style="color:#a9bfa9;margin-top:4px">${ch.subscribers} subscribers</div>
+ ${ch.bio?`<p class="tq-prof-bio" dir="auto">${esc(ch.bio)}</p>`:''}
+ <p class="tq-hint">Owner and admins post · students read and react 🤲❤️👍 · comments are off for now</p></div>
+ ${ch.joined?`<button class="tq-btn ghost" onclick="tqSheetClose();tqChMute()">${ch.muted?'🔔 Unmute channel':'🔕 Mute channel'}</button>`
+  :'<button class="tq-btn" onclick="tqSheetClose();tqChJoin()">JOIN CHANNEL</button>'}
+ <button class="tq-btn ghost" onclick="tqChShareChannel()">🔗 Share channel link</button>
+ <button class="tq-btn ghost" onclick="tqChannelSearchSheet()">🔍 Search posts</button>
+ <div class="tq-sect">Admins</div>
+ <div class="tq-member">${avatar(ownerInfo?ownerInfo.owner_name:'Owner',ownerInfo&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}
+  <span class="tq-grow"><span class="nm">${esc(ownerInfo?ownerInfo.owner_name:'Owner')}</span>
+  <div class="sub">@tafhimulquran · Owner 🕌</div></span></div>
+ ${chAdmins.map(u=>`<div class="tq-member"><span class="tq-tap" onclick="tqPersonById(${u.id})">${avatar(u.name,u.avatar,44)}</span>
+  <span class="tq-grow"><span class="nm">${esc(u.name)}</span><div class="sub">@${esc(u.username||'')} · admin ⭐</div></span>
+  ${ch.is_owner?`<button class="tq-icon" onclick="tqChAdminRemove(${u.id})" aria-label="Remove admin">✕</button>`:''}</div>`).join('')}
+ ${ch.is_owner?`<div class="tq-sect">Add admin (can post)</div>
+  <input class="tq-field" id="chAdminUser" placeholder="@username of admin" autocapitalize="none" spellcheck="false">
+  <button class="tq-btn" onclick="tqChAdminAdd()">Make admin ⭐</button>`:''}
+ ${ch.can_post?`<div class="tq-sect">Edit channel</div>
+  <input class="tq-field" id="chName" value="${esc(ch.name)}" dir="auto">
+  <textarea class="tq-field" id="chBio" rows="2" maxlength="300" dir="auto">${esc(ch.bio||'')}</textarea>
+  <label style="color:#a9bfa9;font-size:14px">Channel photo (optional)<input class="tq-field" id="chPhotoFile" type="file" accept="image/*"></label>
+  <button class="tq-btn" onclick="tqChSaveInfo()">Save channel</button>`:''}
+ ${ch.joined?'<button class="tq-btn danger" onclick="tqChLeave()">Leave channel</button>':''}
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);};
+window.tqChShareChannel=async()=>{closeSheet();const url=location.origin+location.pathname+'?channel=1';
+ try{if(navigator.share){await navigator.share({title:channel.name,text:'📣 '+channel.name+' @'+channel.handle,url});return;}}catch(e){}
+ try{await navigator.clipboard.writeText(url);toast('Channel link copied 🔗');}catch(e){toast(url);}};
+window.tqChAdminAdd=async()=>{try{const j=await api('channel_admin_add',{username:$('chAdminUser').value});
+ toast(j.admin.name+' is now channel admin ⭐');tqChannelInfo();}
+ catch(e){toast(e.message==='no-user'?'No person with that @username':'Could not add admin');}};
+window.tqChAdminRemove=async uid=>{try{await api('channel_admin_remove',{user_id:uid});toast('Admin removed');tqChannelInfo();}
+ catch(e){toast('Could not remove');}};
+window.tqChSaveInfo=async()=>{try{let photo=channel.photo;const f=$('chPhotoFile').files[0];
+  if(f)photo=await shrinkAvatar(f);
+  channel=(await api('channel_update',{name:$('chName').value,bio:$('chBio').value,photo})).channel;
+  toast('Channel saved ✓');closeSheet();tqChannelOpen();}
+ catch(e){toast('Save failed');}};
 })();

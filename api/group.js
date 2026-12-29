@@ -10,7 +10,7 @@ async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='26'){ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='27'){ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -56,7 +56,16 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_p2p_reactions(msg_id BIGINT NOT NULL,user_id BIGINT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(msg_id,user_id))`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_p2p_seen(thread_id BIGINT NOT NULL,user_id BIGINT NOT NULL,last_id BIGINT DEFAULT 0,typing_until TIMESTAMPTZ,PRIMARY KEY(thread_id,user_id))`);
  await sql(`ALTER TABLE tq_users ADD COLUMN IF NOT EXISTS username_changed_at TIMESTAMPTZ`);
- await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','26') ON CONFLICT(k) DO UPDATE SET v='26'`);
+ // Stage B channel (tq-v42): one madrasa broadcast channel.
+ await sql(`CREATE TABLE IF NOT EXISTS tq_channel(id INT PRIMARY KEY,handle TEXT UNIQUE NOT NULL,name TEXT NOT NULL,bio TEXT DEFAULT '',photo TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_channel_subs(user_id BIGINT PRIMARY KEY,muted BOOLEAN DEFAULT false,last_read BIGINT DEFAULT 0,joined TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_channel_admins(user_id BIGINT PRIMARY KEY,added_by BIGINT,added_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_channel_posts(id BIGSERIAL PRIMARY KEY,author BIGINT NOT NULL,body TEXT DEFAULT '',photo TEXT,pinned BOOLEAN DEFAULT false,deleted BOOLEAN DEFAULT false,edited BOOLEAN DEFAULT false,cid TEXT,created_at TIMESTAMPTZ DEFAULT now(),updated_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE UNIQUE INDEX IF NOT EXISTS tq_chpost_cid ON tq_channel_posts(author,cid) WHERE cid IS NOT NULL`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_channel_reactions(post_id BIGINT NOT NULL,user_id BIGINT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(post_id,user_id))`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_channel_views(post_id BIGINT NOT NULL,user_id BIGINT NOT NULL,PRIMARY KEY(post_id,user_id))`);
+ await sql(`INSERT INTO tq_channel(id,handle,name,bio) VALUES(1,'tafhimul_quran','دارالحفاظ تفهیم القرآن','کانال رسمی دارالحفاظ تفهیم القرآن — اعلان‌ها و درس‌های کوتاه') ON CONFLICT(id) DO NOTHING`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','27') ON CONFLICT(k) DO UPDATE SET v='27'`);
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -144,6 +153,34 @@ async function ownerInfoFor(me){const oid=await ownerId(me),isOwner=!!(oid&&+oid
  else{const t=(await sql(`SELECT id FROM tq_dm_threads WHERE user_id=$1`,[me.id]))[0];
   if(t)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE m.thread_id=$1 AND m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=$1 AND who='user'),0)`,[t.id]))[0].c;}
  return{handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:isOwner,owner,unread};}
+
+// ---- Stage B channel helpers ----
+const CH_REACT=['🤲','❤️','👍'];
+async function channelRow(){return (await sql(`SELECT * FROM tq_channel WHERE id=1`))[0];}
+async function channelCanPost(me){const oid=await ownerId(me);
+ if(oid&&+oid===+me.id)return true;
+ return (await sql(`SELECT 1 FROM tq_channel_admins WHERE user_id=$1`,[me.id])).length>0;}
+async function channelInfoFor(me){
+ const ch=await channelRow();const oid=await ownerId(me);
+ // Seed welcome ONLY if owner account exists to author it; never fake posts.
+ if(oid){const n=(await sql(`SELECT count(*)::int c FROM tq_channel_posts`))[0].c;
+  if(!n)await sql(`INSERT INTO tq_channel_posts(author,body,cid,pinned) VALUES($1,$2,'welcome-1',true) ON CONFLICT(author,cid) WHERE cid IS NOT NULL DO NOTHING`,
+   [oid,'السلام علیکم و رحمت الله 🌙\nبه کانال رسمی دارالحفاظ تفهیم القرآن خوش آمدید.\nاعلان‌ها و درس‌های کوتاه این‌جا نشر می‌شود.']).catch(()=>{});}
+ const sub=(await sql(`SELECT * FROM tq_channel_subs WHERE user_id=$1`,[me.id]))[0]||null;
+ const subs=(await sql(`SELECT count(*)::int c FROM tq_channel_subs`))[0].c;
+ const last=(await sql(`SELECT id,body,photo,created_at FROM tq_channel_posts WHERE NOT deleted ORDER BY id DESC LIMIT 1`))[0]||null;
+ const unread=sub?(await sql(`SELECT count(*)::int c FROM tq_channel_posts WHERE NOT deleted AND id>$1`,[sub.last_read||0]))[0].c:0;
+ return{id:1,handle:ch.handle,name:ch.name,bio:ch.bio||'',photo:ch.photo||null,subscribers:subs,
+  joined:!!sub,muted:!!(sub&&sub.muted),unread,can_post:await channelCanPost(me),
+  is_owner:!!(oid&&+oid===+me.id),owner_claimed:!!oid,
+  last_body:last?(last.body||'📷 Photo'):'',last_at:last?last.created_at:null,last_post_id:last?last.id:null};}
+async function channelPosts(me,limit){
+ const posts=await sql(`SELECT p.id,p.author,p.body,p.photo,p.pinned,p.edited,p.created_at,p.updated_at,
+  u.name author_name,u.avatar author_avatar,
+  (SELECT count(*)::int FROM tq_channel_views WHERE post_id=p.id) views,
+  COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_channel_reactions WHERE post_id=p.id),'[]') reactions
+  FROM tq_channel_posts p JOIN tq_users u ON u.id=p.author WHERE NOT p.deleted ORDER BY p.id DESC LIMIT $1`,[limit||50]);
+ return posts.reverse();}
 module.exports=async(req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');
  if(req.method==='OPTIONS')return res.status(200).end();
@@ -206,9 +243,9 @@ module.exports=async(req,res)=>{
   const me=await auth(req);if(!me)return res.status(401).json({error:'login'});
   if(a==='me')return res.json({user:me});
   if(a==='home'){sql(`UPDATE tq_sessions SET expires=now()+interval '60 days' WHERE th=$1 AND expires<now()+interval '30 days'`,[hash((req.headers.authorization||'').slice(7))]).catch(()=>{});
-   const[groups,owner,directs]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me)]);
+   const[groups,owner,directs,channel]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me),channelInfoFor(me)]);
    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
-   return res.json({user:me,groups,owner,directs});}
+   return res.json({user:me,groups,owner,directs,channel});}
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
   if(a==='heartbeat'){await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);return res.json({ok:1,now:new Date().toISOString()});}
   if(a==='profile'){if(b.avatar!==undefined&&!validAvatar(b.avatar))return res.status(413).json({error:'avatar-big'});
@@ -410,6 +447,74 @@ module.exports=async(req,res)=>{
    if(a==='dm_block'){if(!isOwner||!thread)return res.status(403).json({error:'owner-only'});
     await sql(`INSERT INTO tq_blocks(user_id,blocked) VALUES($1,$2) ON CONFLICT DO NOTHING`,[me.id,thread.user_id]);
     return res.json({ok:1});}
+   return res.status(400).json({error:'action'});}
+
+  // ---- Stage B channel: owner/admins post, students join/read/react ----
+  if(a.startsWith('channel_')){
+   const info=await channelInfoFor(me);
+   if(a==='channel_info')return res.json({channel:info});
+   if(a==='channel_open'||a==='channel_poll'){
+    const posts=await channelPosts(me,50);
+    // Unique views: one per signed-in user per post.
+    for(const p of posts)await sql(`INSERT INTO tq_channel_views(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,[p.id,me.id]).catch(()=>{});
+    const fresh=await channelPosts(me,50);
+    const maxId=fresh.length?fresh[fresh.length-1].id:0;
+    if(info.joined)await sql(`UPDATE tq_channel_subs SET last_read=GREATEST(last_read,$1) WHERE user_id=$2`,[maxId,me.id]);
+    const admins=await sql(`SELECT u.id,u.name,u.username,u.avatar FROM tq_channel_admins ca JOIN tq_users u ON u.id=ca.user_id ORDER BY ca.added_at`);
+    return res.json({channel:{...info,unread:0},posts:fresh,admins});}
+   if(a==='channel_join'){await sql(`INSERT INTO tq_channel_subs(user_id,last_read) VALUES($1,COALESCE((SELECT max(id) FROM tq_channel_posts),0)) ON CONFLICT(user_id) DO NOTHING`,[me.id]);
+    return res.json({ok:1,channel:await channelInfoFor(me)});}
+   if(a==='channel_leave'){await sql(`DELETE FROM tq_channel_subs WHERE user_id=$1`,[me.id]);
+    return res.json({ok:1,channel:await channelInfoFor(me)});}
+   if(a==='channel_mute'){await sql(`INSERT INTO tq_channel_subs(user_id,muted) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET muted=$2`,[me.id,!!b.muted]);
+    return res.json({ok:1,channel:await channelInfoFor(me)});}
+   if(a==='channel_post'){if(!info.can_post)return res.status(403).json({error:'channel-posters-only'});
+    if(!rate('chpost'+me.id,30,60000))return res.status(429).json({error:'slow'});
+    const body=esc(b.body).trim();const photo=b.photo?String(b.photo):null;
+    if(photo&&(!/^data:image\/jpeg;base64,/.test(photo)||photo.length>273100))return res.status(413).json({error:'photo-big'});
+    if(!body&&!photo)return res.status(400).json({error:'empty'});
+    const post=(await sql(`INSERT INTO tq_channel_posts(author,body,photo,cid) VALUES($1,$2,$3,$4)
+     ON CONFLICT(author,cid) WHERE cid IS NOT NULL DO UPDATE SET body=tq_channel_posts.body RETURNING *`,
+     [me.id,body,photo,String(b.cid||crypto.randomUUID())]))[0];
+    post.author_name=me.name;post.author_avatar=me.avatar;post.views=0;post.reactions=[];
+    return res.json({post});}
+   if(a==='channel_edit'){const body=esc(b.body).trim();if(!body)return res.status(400).json({error:'empty'});
+    const r=await sql(`UPDATE tq_channel_posts SET body=$1,edited=true,updated_at=now() WHERE id=$2 AND author=$3 AND NOT deleted RETURNING id`,[body,+b.id,me.id]);
+    if(!r.length)return res.status(403).json({error:'own-post-only'});return res.json({ok:1});}
+   if(a==='channel_delete'){const r=await sql(`UPDATE tq_channel_posts SET deleted=true,body='',photo=NULL,pinned=false,updated_at=now() WHERE id=$1 AND NOT deleted AND (author=$2 OR $3) RETURNING id`,[+b.id,me.id,info.is_owner]);
+    if(!r.length)return res.status(403).json({error:'own-post-only'});return res.json({ok:1});}
+   if(a==='channel_pin'){if(!info.can_post)return res.status(403).json({error:'channel-posters-only'});
+    if(b.pinned)await sql(`UPDATE tq_channel_posts SET pinned=false,updated_at=now() WHERE pinned`);
+    await sql(`UPDATE tq_channel_posts SET pinned=$1,updated_at=now() WHERE id=$2 AND NOT deleted`,[!!b.pinned,+b.id]);
+    return res.json({ok:1});}
+   if(a==='channel_react'){if(!info.joined)return res.status(403).json({error:'join-first'});
+    const e=String(b.emoji||'');if(!CH_REACT.includes(e))return res.status(400).json({error:'emoji'});
+    const post=(await sql(`SELECT id FROM tq_channel_posts WHERE id=$1 AND NOT deleted`,[+b.id]))[0];
+    if(!post)return res.status(404).json({error:'post'});
+    const ex=await sql(`SELECT emoji FROM tq_channel_reactions WHERE post_id=$1 AND user_id=$2`,[post.id,me.id]);
+    if(ex[0]?.emoji===e)await sql(`DELETE FROM tq_channel_reactions WHERE post_id=$1 AND user_id=$2`,[post.id,me.id]);
+    else await sql(`INSERT INTO tq_channel_reactions(post_id,user_id,emoji) VALUES($1,$2,$3) ON CONFLICT(post_id,user_id) DO UPDATE SET emoji=$3`,[post.id,me.id,e]);
+    return res.json({ok:1});}
+   if(a==='channel_search'){const q='%'+esc(b.q).slice(0,80)+'%';
+    const posts=await sql(`SELECT p.id,p.author,p.body,p.photo,p.pinned,p.edited,p.created_at,u.name author_name,
+     (SELECT count(*)::int FROM tq_channel_views WHERE post_id=p.id) views,'[]'::json reactions
+     FROM tq_channel_posts p JOIN tq_users u ON u.id=p.author
+     WHERE NOT p.deleted AND p.body ILIKE $1 ORDER BY p.id DESC LIMIT 50`,[q]);
+    return res.json({posts:posts.reverse()});}
+   if(a==='channel_update'){if(!info.can_post)return res.status(403).json({error:'channel-posters-only'});
+    const photo=b.photo===undefined?info.photo:(b.photo||null);
+    if(photo&&String(photo).length>82000)return res.status(413).json({error:'photo-big'});
+    await sql(`UPDATE tq_channel SET name=$1,bio=$2,photo=$3 WHERE id=1`,
+     [esc(b.name).trim().slice(0,80)||info.name,esc(b.bio).slice(0,300),photo]);
+    return res.json({ok:1,channel:await channelInfoFor(me)});}
+   if(a==='channel_admin_add'){if(!info.is_owner)return res.status(403).json({error:'owner-only'});
+    const ident=cleanUsername(b.username);
+    const u=(await sql(`SELECT id,name,username FROM tq_users WHERE lower(username)=$1`,[ident]))[0];
+    if(!u)return res.status(404).json({error:'no-user'});
+    await sql(`INSERT INTO tq_channel_admins(user_id,added_by) VALUES($1,$2) ON CONFLICT DO NOTHING`,[u.id,me.id]);
+    return res.json({ok:1,admin:u});}
+   if(a==='channel_admin_remove'){if(!info.is_owner)return res.status(403).json({error:'owner-only'});
+    await sql(`DELETE FROM tq_channel_admins WHERE user_id=$1`,[+b.user_id]);return res.json({ok:1});}
    return res.status(400).json({error:'action'});}
   // ---- Private direct chat between any two people (@username) ----
   if(a==='list_direct'){const threads=await directsFor(me);return res.json({threads});}

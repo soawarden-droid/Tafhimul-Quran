@@ -21,12 +21,13 @@ compressed; nothing heavy is stored.
 Proof: Zain + brother set photo/bio, tap each other's profile, send/reply/
 edit in DM and group on real phones.
 
-## Stage B — Channel (broadcast) — next, needs Zain approval of shape
-- One madrasa channel: owner/admins post, members read + react (❤️🤲),
-  optional comments linked to a discussion group.
-- Join by link/@handle, member count, pinned post, view counts.
-- Proposal to approve: channel name/handle (e.g. @tafhimulquran_channel),
-  who may post (owner only, or owner + admins), comments on or off.
+## Stage B — Channel (broadcast) — DONE tq-v42 (Zain approved 2026-12-29)
+- One madrasa channel «دارالحفاظ تفهیم القرآن» @tafhimul_quran: owner +
+  admins post, students join/read/react 🤲❤️👍, comments OFF (Zain defaults,
+  changeable later). Join/leave/mute, subscriber count, views, pinned post,
+  photo ≤200KB + caption, share/copy post link, search posts, channel info.
+- Posting rights = owner/admin accounts only; stats manager code never posts.
+Proof owed: brother posts from owner account, student joins + reacts.
 
 ## Stage C — Push notifications (closed app)
 - Web Push + VAPID, per-device opt-in, generic lock-screen text (no message
