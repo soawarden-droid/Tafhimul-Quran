@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — private device statistics (tq-v37).
+// دارالحفاظ تفهیم القرآن — private device statistics (tq-v38).
 // Readable ONLY with the shared manager code (Zain + his brother, whoever
 // has the code) or Zain's own chat account (@zain / his email / pinned id).
 // Students without the code get 401/403 and no numbers.
@@ -53,8 +53,194 @@ function uaLabels(ua) {
   else if (/FxiOS|Firefox/i.test(ua)) { browser = 'Firefox'; bv = ver(/(?:FxiOS|Firefox)\/(\d+)/); }
   else if (/Safari/i.test(ua)) { browser = 'Safari'; bv = ver(/Version\/(\d+)/); }
   if (bv) browser += ' ' + bv;
-  return { platform, device, browser };
+  const idf = identifyDevice(ua);
+  return { platform: idf.platform !== 'other' ? idf.platform : platform, device: idf.name, browser, identify: idf };
 }
+
+// ---- Exact phone identification (tq-v38) ----
+// Client Hints model (Android Chrome high-entropy) wins; UA parse is the
+// fallback. Codes map to marketing names; unknown code = brand + code,
+// never a fake name. Apple exposes no iPhone model: iPhone + iOS version.
+const MODEL_NAMES = {
+  // Samsung Galaxy S / Note / Z
+  'SM-S901':'Galaxy S22','SM-S906':'Galaxy S22+','SM-S908':'Galaxy S22 Ultra',
+  'SM-S911':'Galaxy S23','SM-S916':'Galaxy S23+','SM-S918':'Galaxy S23 Ultra',
+  'SM-S921':'Galaxy S24','SM-S926':'Galaxy S24+','SM-S928':'Galaxy S24 Ultra',
+  'SM-S931':'Galaxy S25','SM-S936':'Galaxy S25+','SM-S938':'Galaxy S25 Ultra',
+  'SM-S941':'Galaxy S25 Edge','SM-G991':'Galaxy S21','SM-G996':'Galaxy S21+',
+  'SM-G998':'Galaxy S21 Ultra','SM-G990':'Galaxy S21 FE','SM-G981':'Galaxy S20',
+  'SM-G986':'Galaxy S20+','SM-G988':'Galaxy S20 Ultra','SM-G973':'Galaxy S10',
+  'SM-G975':'Galaxy S10+','SM-G970':'Galaxy S10e','SM-G960':'Galaxy S9',
+  'SM-G965':'Galaxy S9+','SM-G950':'Galaxy S8','SM-G955':'Galaxy S8+',
+  'SM-N986':'Galaxy Note20 Ultra','SM-N981':'Galaxy Note20',
+  'SM-N975':'Galaxy Note10+','SM-N970':'Galaxy Note10','SM-N960':'Galaxy Note9',
+  'SM-F936':'Galaxy Z Fold4','SM-F946':'Galaxy Z Fold5','SM-F956':'Galaxy Z Fold6',
+  'SM-F721':'Galaxy Z Flip4','SM-F731':'Galaxy Z Flip5','SM-F741':'Galaxy Z Flip6',
+  'SM-X710':'Galaxy Tab S9','SM-X810':'Galaxy Tab S9+','SM-X910':'Galaxy Tab S9 Ultra',
+  'SM-X610':'Galaxy Tab S9 FE','SM-T870':'Galaxy Tab S7','SM-T970':'Galaxy Tab S7+',
+  // Sony Xperia (SO- = Japanese carrier, XQ- = global)
+  'SO-05K':'Xperia XZ2 Compact','SO-03K':'Xperia XZ2','SO-04K':'Xperia XZ2 Premium',
+  'SO-01K':'Xperia XZ1','SO-02K':'Xperia XZ1 Compact','SO-01J':'Xperia XZ',
+  'SO-02J':'Xperia X Compact','SO-01L':'Xperia XZ3','SO-03L':'Xperia 1',
+  'SO-01M':'Xperia 5','SO-02M':'Xperia 10','SO-04H':'Xperia X Performance',
+  'SO-03G':'Xperia Z4','SO-01G':'Xperia Z3','SO-02G':'Xperia Z3 Compact',
+  'XQ-AT52':'Xperia 1 II','XQ-AS52':'Xperia 5 II','XQ-BC52':'Xperia 1 III',
+  'XQ-BQ52':'Xperia 5 III','XQ-CT54':'Xperia 1 IV','XQ-CQ54':'Xperia 5 IV',
+  'XQ-DQ54':'Xperia 1 V','XQ-DC54':'Xperia 5 V','XQ-EC54':'Xperia 1 VI',
+  'XQ-EX54':'Xperia 10 VI','XQ-ES54':'Xperia 10 VI',
+  // Nokia (TA- codes)
+  'TA-1012':'Nokia 8','TA-1000':'Nokia 8','TA-1021':'Nokia 6','TA-1053':'Nokia 5',
+  'TA-1062':'Nokia 7 Plus','TA-1043':'Nokia 6.1','TA-1055':'Nokia 7.1',
+  'TA-1083':'Nokia 8.1','TA-1109':'Nokia 9 PureView','TA-1179':'Nokia 7.2',
+  'TA-1198':'Nokia 6.2','TA-1234':'Nokia 5.3','TA-1258':'Nokia 8.3 5G',
+  'TA-1270':'Nokia 5.4','TA-1322':'Nokia G10','TA-1333':'Nokia G20',
+  'TA-1372':'Nokia G21','TA-1418':'Nokia G11','TA-1445':'Nokia G60',
+  'TA-1479':'Nokia X30','TA-1533':'Nokia G42','TA-1508':'Nokia G22',
+  'TA-1029':'Nokia 2','TA-1032':'Nokia 3','TA-1046':'Nokia 1',
+  'TA-1165':'Nokia 4.2','TA-1157':'Nokia 3.2','TA-1204':'Nokia 2.3',
+  // Xiaomi / Redmi / Poco (numeric codes)
+  '2201117':'Redmi Note 11','2201116':'Redmi Note 11 Pro','22101316':'Redmi Note 12 Pro',
+  '23021RAA2Y':'Redmi Note 12','23129RAA4G':'Redmi Note 13','2311DRK48G':'Redmi Note 13 Pro',
+  '23117RA68G':'Redmi 13C','23049PCD8G':'Poco X5 Pro','22101320':'Poco X5',
+  '22021211':'Poco F4','23013PC75G':'Poco F5','23113RKC6G':'Poco X6',
+  '2311FPC3DG':'Poco X6 Pro','2211133':'Xiaomi 13','2304FPN6DG':'Xiaomi 13 Ultra',
+  '23127PN0CG':'Xiaomi 14','22111317':'Redmi Note 12','22041216':'Poco X4 GT',
+  '2109119':'Xiaomi 11T','2107113':'Xiaomi 11T Pro','2112123':'Xiaomi 12',
+  '2201123':'Xiaomi 12 Pro','M2007J20':'Poco X3','M2010J19':'Poco M3',
+  'M2101K6':'Redmi Note 10 Pro','M2101K7':'Redmi Note 10','21061119':'Redmi 10',
+  // Huawei / Honor
+  'ELS':'Huawei P40 Pro','ANA':'Huawei P40','JNY':'Huawei P40 lite',
+  'VOG':'Huawei P30 Pro','ELE':'Huawei P30','MAR':'Huawei P30 lite',
+  'LYA':'Huawei Mate 20 Pro','HMA':'Huawei Mate 20','TAS':'Huawei Mate 30 Pro',
+  'NOH':'Huawei Mate 40 Pro','STK':'Huawei Y9s','JKM':'Huawei Y9 2019',
+  'DRA':'Huawei Y5','CDY':'Huawei Y7a','PPA':'Huawei Y7a','DNN':'Huawei Y6p',
+  'REA':'Honor 50','ANY':'Honor 90','ELI':'Honor 90 Lite','RKY':'Honor X9a',
+  // Oppo / OnePlus (CPH codes)
+  'CPH2173':'Oppo Reno5','CPH2211':'Oppo Reno6','CPH2371':'Oppo Reno7',
+  'CPH2385':'Oppo Reno8','CPH2447':'Oppo Reno9','CPH2581':'Oppo Reno11',
+  'CPH2207':'Oppo A54','CPH2239':'Oppo A16','CPH2269':'Oppo A76',
+  'CPH2375':'Oppo A57','CPH2477':'Oppo A78','CPH2579':'Oppo A58',
+  'CPH2467':'Oppo A17','CPH2333':'Oppo A77','CPH2483':'Oppo A38',
+  'LE2121':'OnePlus 9 Pro','LE2111':'OnePlus 9','NE2211':'OnePlus 10 Pro',
+  'CPH2449':'OnePlus 11','IN2023':'OnePlus 8 Pro','KB2001':'OnePlus 8T',
+  'AC2003':'OnePlus Nord','DN2103':'OnePlus Nord 2','IV2201':'OnePlus 10T',
+  // Vivo (V codes)
+  'V2027':'Vivo Y20','V2032':'Vivo Y12s','V2109':'Vivo Y33s','V2204':'Vivo Y16',
+  'V2230':'Vivo Y22','V2310':'Vivo Y27','V2324':'Vivo Y17s','V2111':'Vivo V23e',
+  'V2207':'Vivo V25','V2247':'Vivo V27','V2312':'Vivo V29','V2029':'Vivo V20',
+  'V2123':'Vivo V21','V2307':'Vivo Y36','V2332':'Vivo Y100',
+  // Realme (RMX codes)
+  'RMX3261':'Realme C25Y','RMX3471':'Realme 9i','RMX3511':'Realme C31',
+  'RMX3581':'Realme C33','RMX3630':'Realme C55','RMX3710':'Realme C53',
+  'RMX3760':'Realme 11','RMX3842':'Realme C67','RMX3241':'Realme C21Y',
+  'RMX3195':'Realme C20','RMX3430':'Realme 9','RMX3561':'Realme 9 Pro',
+  'RMX3612':'Realme 10','RMX3750':'Realme 11 Pro','RMX3941':'Realme C65',
+  // Tecno / Infinix common codes
+  'KI5':'Tecno Spark 10','KI7':'Tecno Spark 10 Pro','BF7':'Tecno Spark 8C',
+  'KG5':'Tecno Spark 9','CK6':'Tecno Camon 19','CI6':'Tecno Camon 20',
+  'X665':'Infinix Hot 30i','X683':'Infinix Hot 30','X671':'Infinix Note 30',
+  'X652':'Infinix Hot 20','X663':'Infinix Hot 20s','X681':'Infinix Hot 11',
+};
+const BRAND_WORDS = [
+  [/samsung|galaxy/i,'Samsung'],[/sony|xperia/i,'Sony'],[/nokia/i,'Nokia'],
+  [/redmi/i,'Redmi'],[/poco/i,'Poco'],[/xiaomi|\bmi\b/i,'Xiaomi'],
+  [/huawei/i,'Huawei'],[/honor/i,'Honor'],[/oppo/i,'Oppo'],
+  [/oneplus/i,'OnePlus'],[/vivo/i,'Vivo'],[/realme/i,'Realme'],
+  [/tecno/i,'Tecno'],[/infinix/i,'Infinix'],[/itel/i,'Itel'],
+  [/pixel/i,'Google'],[/motorola|moto/i,'Motorola'],[/\blg\b/i,'LG'],
+  [/iphone|ipad/i,'Apple'],[/nothing/i,'Nothing'],[/asus/i,'Asus'],
+];
+function brandOf(name) {
+  for (const [re, b] of BRAND_WORDS) if (re.test(name || '')) return b;
+  return null;
+}
+function lookupModel(code) {
+  if (!code) return null;
+  const c = String(code).trim().toUpperCase();
+  if (MODEL_NAMES[c]) return MODEL_NAMES[c];
+  // Samsung region suffix: SM-S901B -> SM-S901, SM-A145F -> SM-A145
+  const base = c.replace(/^((?:SM|GT)-[A-Z]\d{3})[A-Z0-9]*$/, '$1');
+  if (base !== c && MODEL_NAMES[base]) return MODEL_NAMES[base];
+  // Samsung A/M series pattern is regular: SM-A145 = Galaxy A14
+  let m = /^SM-([AM])(\d{2})\d/.exec(c);
+  if (m) return 'Galaxy ' + m[1] + m[2];
+  // Huawei/Honor 3-letter prefix codes: ELS-NX9 -> ELS
+  m = /^([A-Z]{3})-/.exec(c);
+  if (m && MODEL_NAMES[m[1]]) return MODEL_NAMES[m[1]];
+  // Xiaomi numeric prefix
+  for (const k of Object.keys(MODEL_NAMES))
+    if (/^\d{6}/.test(k) && c.startsWith(k)) return MODEL_NAMES[k];
+  return null;
+}
+function brandFromCode(code) {
+  const c = String(code || '').toUpperCase();
+  if (/^(SM|GT)-/.test(c)) return 'Samsung';
+  if (/^(SO|XQ)-/.test(c)) return 'Sony';
+  if (/^TA-/.test(c)) return 'Nokia';
+  if (/^CPH/.test(c)) return 'Oppo';
+  if (/^RMX/.test(c)) return 'Realme';
+  if (/^V\d{4}/.test(c)) return 'Vivo';
+  if (/^\d{6}/.test(c) || /^M\d{4}/.test(c)) return 'Xiaomi';
+  return null;
+}
+// hints: {model, platform, platformVersion} from userAgentData (client).
+function identifyDevice(ua, hints) {
+  ua = String(ua || ''); hints = hints || {};
+  const hintModel = clean(hints.model, 40);
+  let os = null;
+  const am = /Android\s+([\d.]+)/i.exec(ua);
+  if (am) os = 'Android ' + am[1];
+  if (hints.platformVersion && /android/i.test(hints.platform || ''))
+    os = 'Android ' + String(hints.platformVersion).split('.')[0];
+  const im = /(?:iPhone|CPU) OS\s+([\d_]+)/i.exec(ua);
+  if (/iphone/i.test(ua)) {
+    const v = im ? im[1].replace(/_/g, '.') : null;
+    return { platform:'ios', brand:'Apple', model_code:null,
+      model_name:'iPhone', os: v ? 'iOS ' + v : null,
+      name:'iPhone' + (v ? ' · iOS ' + v : '') };
+  }
+  if (/ipad/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile/i.test(ua))) {
+    const v = im ? im[1].replace(/_/g, '.') : null;
+    return { platform:'ios', brand:'Apple', model_code:null,
+      model_name:'iPad', os: v ? 'iPadOS ' + v : null,
+      name:'iPad' + (v ? ' · iPadOS ' + v : '') };
+  }
+  if (/android/i.test(ua) || /android/i.test(hints.platform || '') || hintModel) {
+    let code = hintModel || null;
+    if (!code) {
+      const m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/|\))/i.exec(ua);
+      let raw = m ? m[1].trim().replace(/\s*wv$/i, '').trim() : '';
+      if (!raw || /^(linux|android|mobile)$/i.test(raw) || raw.length > 40) raw = '';
+      code = raw || null;
+    }
+    if (!code) return { platform:'android', brand:null, model_code:null,
+      model_name:null, os, name:/mobile/i.test(ua) ? 'Android phone' : 'Android tablet' };
+    const named = lookupModel(code);
+    if (named) {
+      const brand = brandOf(named) || brandFromCode(code);
+      const full = brand && !named.toLowerCase().startsWith(brand.toLowerCase())
+        && !/^(galaxy|xperia)/i.test(named) ? brand + ' ' + named
+        : (/^galaxy/i.test(named) ? 'Samsung ' + named
+          : /^xperia/i.test(named) ? 'Sony ' + named : named);
+      return { platform:'android', brand, model_code:code, model_name:full, os, name:full };
+    }
+    // Readable name already (Pixel 8, Redmi Note 13, TECNO SPARK 10...):
+    if (/[a-z]/i.test(code) && /\s/.test(code) && !/^[A-Z]{2,}-/.test(code)) {
+      const pretty = code.replace(/\bTECNO\b/i, 'Tecno').replace(/\bPOCO\b/i, 'Poco')
+        .replace(/\bINFINIX\b/i, 'Infinix');
+      return { platform:'android', brand:brandOf(pretty), model_code:code,
+        model_name:pretty, os, name:pretty };
+    }
+    const brand = brandFromCode(code) || brandOf(code);
+    const name = brand ? brand + ' ' + code : code;
+    return { platform:'android', brand, model_code:code, model_name:name, os, name };
+  }
+  if (/windows/i.test(ua)) return { platform:'desktop', brand:null, model_code:null, model_name:'Windows computer', os:'Windows', name:'Windows computer' };
+  if (/macintosh|mac os/i.test(ua)) return { platform:'desktop', brand:'Apple', model_code:null, model_name:'Mac', os:'macOS', name:'Mac' };
+  if (/linux/i.test(ua)) return { platform:'desktop', brand:null, model_code:null, model_name:'Linux computer', os:'Linux', name:'Linux computer' };
+  return { platform:'other', brand:null, model_code:null, model_name:null, os:null, name:'دستگاه دیگر' };
+}
+
 // Bot / headless / test traffic never counts as a device.
 function isBot(ua) {
   return /bot|crawl|spider|headless|phantom|selenium|puppeteer|playwright|webdriver|lighthouse|pagespeed|python|curl|wget|httpclient|axios|node-fetch|go-http|java\/|scrapy|preview|monitor|uptime/i.test(String(ua || ''));
@@ -95,6 +281,11 @@ async function ensure() {
   await sql(`CREATE TABLE IF NOT EXISTS tq_ping_sessions(device_hash TEXT NOT NULL, session_hash TEXT NOT NULL,
     section TEXT NOT NULL, day DATE NOT NULL DEFAULT CURRENT_DATE,
     PRIMARY KEY(device_hash, session_hash, section))`);
+  // v38 exact phone: brand + model code + marketing name + OS label.
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS brand TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS model_code TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS model_name TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS os_label TEXT`);
   await purgeFakeOnce();
   ready = true;
 }
@@ -218,7 +409,8 @@ module.exports = async (req, res) => {
       if (b.notrack === true || isBot(h['user-agent']))
         return res.status(200).json({ ok: true, ignored: 'bot-or-notrack' });
       const lab = uaLabels(h['user-agent']);
-      const platform = lab.platform !== 'other' ? lab.platform
+      const idf = identifyDevice(h['user-agent'], b.hints || {});
+      const platform = idf.platform !== 'other' ? idf.platform
         : (PLATFORMS.includes(b.platform) ? b.platform : 'other');
       // Approximate place ONLY (city/country level) + masked IP.
       const country = clean(h['x-vercel-ip-country'], 4);
@@ -239,16 +431,21 @@ module.exports = async (req, res) => {
           [dh, hash('tq-session:' + session), section]);
         if (!ins || !ins.length) countOpen = 0;
       }
-      await sql(`INSERT INTO tq_device_stats(device_hash,day,platform,section,opens,browser,device_label,country,region,city,masked_ip)
-        VALUES($1,CURRENT_DATE,$2,$3,$9,$4,$5,$6,$7,$8,$10)
+      await sql(`INSERT INTO tq_device_stats(device_hash,day,platform,section,opens,browser,device_label,country,region,city,masked_ip,brand,model_code,model_name,os_label)
+        VALUES($1,CURRENT_DATE,$2,$3,$9,$4,$5,$6,$7,$8,$10,$11,$12,$13,$14)
         ON CONFLICT(device_hash,day,section)
         DO UPDATE SET opens=tq_device_stats.opens+$9, platform=EXCLUDED.platform,
           browser=EXCLUDED.browser, device_label=EXCLUDED.device_label,
           country=COALESCE(EXCLUDED.country,tq_device_stats.country),
           region=COALESCE(EXCLUDED.region,tq_device_stats.region),
           city=COALESCE(EXCLUDED.city,tq_device_stats.city),
-          masked_ip=COALESCE(EXCLUDED.masked_ip,tq_device_stats.masked_ip)`,
-        [dh, platform, section, lab.browser, lab.device, country, region, city, countOpen, mip]);
+          masked_ip=COALESCE(EXCLUDED.masked_ip,tq_device_stats.masked_ip),
+          brand=COALESCE(EXCLUDED.brand,tq_device_stats.brand),
+          model_code=COALESCE(EXCLUDED.model_code,tq_device_stats.model_code),
+          model_name=COALESCE(EXCLUDED.model_name,tq_device_stats.model_name),
+          os_label=COALESCE(EXCLUDED.os_label,tq_device_stats.os_label)`,
+        [dh, platform, section, lab.browser, idf.name, country, region, city, countOpen, mip,
+         idf.brand, idf.model_code, idf.model_name, idf.os]);
       return res.status(200).json({ ok: true });
     }
     if (req.method === 'GET') {
@@ -274,15 +471,15 @@ module.exports = async (req, res) => {
         FROM tq_device_stats GROUP BY section ORDER BY devices DESC`);
       // One row per anonymous device: latest labels/place + history summary.
       const devicesRaw = await sql(`WITH latest AS (
-          SELECT DISTINCT ON (device_hash) device_hash, platform, browser, device_label, country, region, city, masked_ip
-          FROM tq_device_stats ORDER BY device_hash, day DESC, (city IS NOT NULL) DESC),
+          SELECT DISTINCT ON (device_hash) device_hash, platform, browser, device_label, country, region, city, masked_ip, brand, model_code, model_name, os_label
+          FROM tq_device_stats ORDER BY device_hash, day DESC, (model_name IS NOT NULL) DESC, (city IS NOT NULL) DESC),
         hist AS (
           SELECT device_hash, MIN(day)::text AS first_seen, MAX(day)::text AS last_seen,
             COUNT(DISTINCT day)::int AS days_active,
             COALESCE(SUM(CASE WHEN section='app' THEN opens ELSE 0 END),0)::int AS opens,
             ARRAY_AGG(DISTINCT section) AS sections
           FROM tq_device_stats GROUP BY device_hash)
-        SELECT l.device_hash, l.platform, l.browser, l.device_label, l.country, l.region, l.city, l.masked_ip,
+        SELECT l.device_hash, l.platform, l.browser, l.device_label, l.country, l.region, l.city, l.masked_ip, l.brand, l.model_code, l.model_name, l.os_label,
           h.first_seen, h.last_seen, h.days_active, h.opens, h.sections,
           (m.device_hash IS NOT NULL) AS manager
         FROM latest l JOIN hist h ON h.device_hash=l.device_hash
@@ -291,6 +488,14 @@ module.exports = async (req, res) => {
       const thisHash = /^[A-Za-z0-9-]{16,80}$/.test(String((req.headers || {})['x-tq-device'] || ''))
         ? hash('tq-stats-v1:' + String(req.headers['x-tq-device'])) : null;
       const devices = (devicesRaw || []).map(d => { const { device_hash, ...rest } = d;
+        if (!rest.model_name && rest.device_label) {
+          const old = identifyDevice('Mozilla/5.0 (Linux; Android 14; ' + rest.device_label + ') Mobile');
+          if (old.model_name && old.name !== 'Android phone') {
+            rest.brand = rest.brand || old.brand; rest.model_code = rest.model_code || old.model_code;
+            rest.model_name = old.model_name; rest.device_label = old.name;
+          }
+        }
+        rest.name = rest.model_name || rest.device_label;
         return { ...rest, code: deviceCode(device_hash),
           sections: (d.sections || []).filter(x => x !== 'app' && x !== 'today'),
           is_this: !!thisHash && device_hash === thisHash }; });
@@ -319,5 +524,5 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'stats-unavailable' });
   }
 };
-module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash, uaLabels, clean, isBot, maskedIp, deviceCode,
+module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash, uaLabels, clean, isBot, maskedIp, deviceCode, identifyDevice, lookupModel,
   makeUnlockToken, validUnlockToken, resetRate() { _fails.clear(); } };
