@@ -197,7 +197,7 @@ module.exports=async(req,res)=>{
   if(a==='register'||a==='login'){
    if(!rate('auth'+ip,60,600000))return res.status(429).json({error:'slow'});
    const pw=String(b.password||'');
-   if(pw.length<8)return res.status(400).json({error:'bad-pass'});
+   if(a==='register'&&pw.length<8)return res.status(400).json({error:'bad-pass'}); if(!pw)return res.status(400).json({error:'bad-pass'});
    let u;
    if(a==='register'){
     const name=esc(b.name).trim().slice(0,60);if(!name)return res.status(400).json({error:'name'});

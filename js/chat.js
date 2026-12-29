@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v52).
+// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v53).
 // One small file: auth, private chat, مدیر مدرسه inbox, channel, groups.
 // Backend: api/group.js (unchanged). Token key 'tq-token' (existing
 // accounts like @snow keep working). No inline onclick, no alert().
@@ -153,6 +153,7 @@ function injectCss() {
 .tc-hint.ok{color:#7fe0a8}.tc-hint.bad{color:#ff9d9d}
 .tc-btn{width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:900;font-size:15.5px;cursor:pointer;margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e}
 .tc-btn:disabled{opacity:.55}.tc-btn.ghost{background:#ffffff12;color:#f3efe4}.tc-btn.danger{background:#5c1a1a;color:#ffd9d9}
+.tc-autherr{display:none;background:#5c1a1a;border:1px solid #ff9d9d88;color:#ffd9d9;border-radius:12px;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:19px;cursor:pointer;padding:6px}
 .tc-switch{margin-top:14px;font-size:13.5px;color:#a9bfa9}.tc-switch button{background:none;border:0;color:#e3c47c;font:inherit;font-weight:800;cursor:pointer}
 .tc-chip{display:inline-block;background:#14532d;border:1px solid #c9a45c66;color:#f6e7bd;border-radius:99px;padding:5px 12px;margin:6px 3px 0;font:inherit;font-size:13px;cursor:pointer}
 .tc-msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(600px 300px at 50% -10%,#14532d55,transparent)}
@@ -285,8 +286,8 @@ function renderAuth() {
     <input class="tc-field" id="tcUser" placeholder="@flower123" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr">
     ${reg ? '<div class="tc-hint" id="tcUserHint">مثال: @flower123 — فقط حرف انگلیسی، عدد و _ (ایمیل نیست)</div>' : ''}
     <label class="tc-label" for="tcPass">رمز عبور · Password${reg ? ' — حد اقل ۸ حرف' : ''}</label>
-    <input class="tc-field" id="tcPass" type="password" placeholder="••••••••" autocomplete="${reg ? 'new-password' : 'current-password'}">
-    <div class="tc-hint bad" id="tcAuthErr"></div>
+    <div class="tc-passwrap"><input class="tc-field" id="tcPass" type="password" placeholder="••••••••" autocomplete="${reg ? 'new-password' : 'current-password'}"><button type="button" class="tc-eye" data-act="auth-eye" aria-label="Show password">👁️</button></div>
+    <div class="tc-autherr" id="tcAuthErr" role="alert"></div>
     <button class="tc-btn" id="tcAuthGo" data-act="auth-go">${reg ? 'ساختن حساب من ✓' : 'ورود ✓'}</button>
     <div class="tc-switch">${reg ? 'حساب دارید؟ <button data-act="auth-mode" data-mode="login">ورود · Sign in</button>'
       : 'حساب تازه؟ <button data-act="auth-mode" data-mode="register">حساب بسازید · Create account</button>'}</div>
@@ -313,7 +314,7 @@ function onUsernameInput(v) {
   hint.className = 'tc-hint'; hint.textContent = 'بررسی می‌شود…';
   userCheckT = setTimeout(async () => {
     try {
-      const j = await api('check_username', { username: u });
+      const j = await api('check_username', { username: u }, 4000);
       if (!$('tcUserHint')) return;
       if (j.ok) { hint.className = 'tc-hint ok'; hint.textContent = '✓ آزاد است — مال شما می‌شود'; }
       else {
@@ -324,20 +325,32 @@ function onUsernameInput(v) {
     } catch (e) { hint.className = 'tc-hint'; hint.textContent = ''; }
   }, 400);
 }
+let authBusy=false;
 async function doAuth() {
+  if (authBusy) return;
   const reg = S.authMode === 'register';
   const err = $('tcAuthErr'), btn = $('tcAuthGo');
-  const username = ($('tcUser').value || '').trim().replace(/^@/, '').toLowerCase();
-  const password = $('tcPass').value || '';
-  const name = reg ? ($('tcName').value || '').trim() : '';
-  const fail = m => { if (err) err.textContent = m; };
-  if (reg && !name) return fail('نام خود را بنویسید');
-  if (!/^[a-z][a-z0-9_]{2,19}$/.test(username)) return fail(ERR['bad-username']);
-  if (password.length < 8) return fail(ERR['bad-pass']);
-  btn.disabled = true; btn.textContent = 'کمی صبر…';
+  const userEl=$('tcUser'), passEl=$('tcPass'), nameEl=$('tcName');
+  if (!userEl || !passEl) { toast('صفحه را تازه کنید و دوباره کوشش کنید'); return; }
+  const rawUser=(userEl.value||'').trim();
+  const username = rawUser.replace(/^@/, '').replace(/\s+/g,'').toLowerCase();
+  const password = passEl.value || '';
+  const name = reg && nameEl ? (nameEl.value || '').trim() : '';
+  const fail = (m, el) => { if (err) { err.textContent='⚠️ '+m; err.classList.add('show'); } toast(m); if(el){try{el.focus();el.scrollIntoView({block:'center'});}catch(e){}} };
+  if (err) { err.textContent=''; err.classList.remove('show'); }
+  if (reg && !name) return fail('نام خود را بنویسید', nameEl);
+  const isEmail = username.includes('@');
+  if (reg && isEmail) return fail('نام کاربری ایمیل نیست — مثال: @flower123', userEl);
+  if (!isEmail && !/^[a-z][a-z0-9_]{2,19}$/.test(username)) return fail(ERR['bad-username'], userEl);
+  if (!password) return fail('رمز عبور را بنویسید', passEl);
+  if (reg && password.length < 8) return fail(ERR['bad-pass']+' (حالا '+password.length+' حرف است)', passEl);
+  authBusy=true;
+  if(btn){btn.disabled=true;btn.textContent='⏳ در حال '+(reg?'ساختن حساب':'ورود')+'… کمی صبر';}
+  toast(reg?'در حال ساختن حساب…':'در حال ورود…');
   try {
-    const j = reg ? await api('register', { name, username, password })
-                  : await api('login', { identifier: username, password });
+    const j = reg ? await api('register', { name, username, password }, 25000)
+                  : await api('login', { identifier: username, password }, 25000);
+    if (!j || !j.token || !j.user) throw new Error('server');
     S.token = j.token; S.me = j.user;
     try { localStorage.setItem('tq-token', S.token); } catch (e) {}
     try { dispatchEvent(new Event('tq-auth')); } catch (e) {}
@@ -346,11 +359,14 @@ async function doAuth() {
     await loadHome(true);
     if (S.pendingManager) { S.pendingManager = false; openManager(); }
   } catch (e) {
-    btn.disabled = false; btn.textContent = reg ? 'ساختن حساب من ✓' : 'ورود ✓';
     let m = errText(e);
     if (e.message === 'username-exists' && e.j && e.j.suggestions && e.j.suggestions.length)
-      m += ' — پیشنهاد: ' + e.j.suggestions.map(s => '@' + s).join('، ');
-    fail(m);
+      m += ' — این‌ها آزاد است: ' + e.j.suggestions.map(x => '@' + x).join('، ');
+    if (e.message === 'wrong') m = 'نام کاربری یا رمز عبور اشتباه است — 👁️ را بزنید و رمز را ببینید';
+    fail(m, passEl);
+  } finally {
+    authBusy=false;
+    const b=$('tcAuthGo'); if(b){b.disabled=false;b.textContent=reg?'ساختن حساب من ✓':'ورود ✓';}
   }
 }
 /* Sign out: UI changes INSTANTLY, server told after. Never waits. */
@@ -1020,6 +1036,7 @@ async function onAct(act, el) {
     case 'confirm-ok': { const cb = S._confirmCb; S._confirmCb = null; closeSheet(); if (cb) cb(); break; }
     case 'auth-mode': S.authMode = el.dataset.mode; renderAuth(); break;
     case 'auth-go': doAuth(); break;
+    case 'auth-eye': { const p=$('tcPass'); if(p){p.type=p.type==='password'?'text':'password'; el.textContent=p.type==='password'?'👁️':'🙈'; p.focus();} break; }
     case 'use-username': { const i = $('tcUser'); if (i) { i.value = el.dataset.u; onUsernameInput(el.dataset.u); } break; }
     case 'sign-out': signOut(); break;
     case 'retry-home': S.homeError = null; loadHome(true).catch(e => toast(errText(e))); break;
