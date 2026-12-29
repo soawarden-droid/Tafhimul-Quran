@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v56 resilient weak-net).
+// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v57 auth retry + session persist).
 // One small file: auth, private chat, مدیر مدرسه inbox, channel, groups.
 // Backend: api/group.js (unchanged). Token key 'tq-token' (existing
 // accounts like @snow keep working). No inline onclick, no alert().
@@ -16,7 +16,27 @@ const S = {
   pollT: null, heartT: null, rec: null, chPhoto: null, sheetOpen: false,
   typingSent: 0, listSig: '', msgSig: ''
 };
-try { S.token = localStorage.getItem('tq-token') || ''; } catch (e) {}
+/* v57 session persist: token lives in localStorage AND a 60-day cookie
+   mirror. Version updates/SW only clear Cache Storage — never these.
+   Sign-out (manual) is the only road that clears both. */
+function cookieToken() {
+  try { const m = document.cookie.match(/(?:^|; )tq-token=([^;]*)/); return m ? decodeURIComponent(m[1]) : ''; }
+  catch (e) { return ''; }
+}
+function setToken(t) {
+  S.token = t || '';
+  try {
+    if (t) {
+      localStorage.setItem('tq-token', t);
+      document.cookie = 'tq-token=' + encodeURIComponent(t) + '; max-age=' + (60 * 86400) + '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    } else {
+      localStorage.removeItem('tq-token');
+      document.cookie = 'tq-token=; max-age=0; path=/; SameSite=Lax';
+    }
+  } catch (e) {}
+}
+try { S.token = localStorage.getItem('tq-token') || cookieToken() || ''; } catch (e) { S.token = cookieToken(); }
+if (S.token) setToken(S.token); // refresh both stores + cookie clock on every open
 
 /* ---------- API ---------- */
 async function api(action, data, timeoutMs) {
@@ -64,7 +84,7 @@ function cacheSet(key, val) {
 }
 function cacheGet(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 const ERR = {
-  timeout: 'انترنت نیست — اتصال را بررسی کنید و دوباره کوشش کنید',
+  timeout: 'انترنت به سرور نرسید — اتصال را بررسی کنید و دوباره کوشش کنید',
   wrong: 'نام کاربری یا رمز عبور اشتباه است', 'bad-pass': 'رمز عبور حد اقل ۸ حرف باشد',
   'bad-username': 'نام کاربری: حرف انگلیسی، عدد و _ (۳ تا ۲۰ حرف، با حرف شروع شود)',
   'username-exists': 'این نام کاربری گرفته شده است', 'username-reserved': 'این نام کاربری قابل استفاده نیست',
@@ -189,7 +209,7 @@ function injectCss() {
 .tc-hint.ok{color:#7fe0a8}.tc-hint.bad{color:#ff9d9d}
 .tc-btn{width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:900;font-size:15.5px;cursor:pointer;margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e}
 .tc-btn:disabled{opacity:.55}.tc-btn.ghost{background:#ffffff12;color:#f3efe4}.tc-btn.danger{background:#5c1a1a;color:#ffd9d9}
-.tc-autherr{display:none;background:linear-gradient(160deg,#6e1b1bee,#471212f2);backdrop-filter:blur(14px);border:1px solid #ff9d9d66;color:#ffe9e9;border-radius:16px;box-shadow:0 14px 34px #0008;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:19px;cursor:pointer;padding:6px}
+.tc-autherr{display:none;background:linear-gradient(160deg,#6e1b1bee,#471212f2);backdrop-filter:blur(14px);border:1px solid #ff9d9d66;color:#ffe9e9;border-radius:16px;box-shadow:0 14px 34px #0008;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-passwrap .tc-field{padding-left:52px}.tc-eye{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;background:none;border:0;font-size:19px;cursor:pointer;padding:0;z-index:2}
 .tc-switch{margin-top:14px;font-size:13.5px;color:#a9bfa9}.tc-switch button{background:none;border:0;color:#e3c47c;font:inherit;font-weight:800;cursor:pointer}
 .tc-chip{display:inline-block;background:#14532d;border:1px solid #c9a45c66;color:#f6e7bd;border-radius:99px;padding:5px 12px;margin:6px 3px 0;font:inherit;font-size:13px;cursor:pointer}
 .tc-msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(600px 300px at 50% -10%,#14532d55,transparent)}
@@ -369,6 +389,31 @@ function onUsernameInput(v) {
     } catch (e) { hint.className = 'tc-hint'; hint.textContent = ''; }
   }, 400);
 }
+/* v57 auth road: weak net must not say «انترنت نیست» on first try.
+   Network/timeout/5xx auto-retry 3x (2/5/10s), 30s timeout each.
+   Wrong password (401) NEVER retries — shown at once, clearly.
+   Register whose response was lost: retry meets username-exists, so we
+   quietly sign in with the same password instead of scaring the user. */
+async function authApi(reg, payload, onRetry) {
+  const delays = (window.__tcRetryDelays || [2000, 5000, 10000]);
+  let hadNetFail = false, last;
+  for (let i = 0; i <= delays.length; i++) {
+    try { return await api(reg ? 'register' : 'login', payload, 30000); }
+    catch (e) {
+      last = e;
+      if (reg && e.message === 'username-exists' && hadNetFail) {
+        try { return await api('login', { identifier: payload.username, password: payload.password }, 30000); }
+        catch (e2) { throw e; }
+      }
+      const retryable = !e.status || e.status >= 500;
+      if (!retryable || i === delays.length) throw e;
+      hadNetFail = true;
+      if (onRetry) onRetry(i + 2);
+      await sleep(delays[i]);
+    }
+  }
+  throw last;
+}
 let authBusy=false;
 async function doAuth() {
   if (authBusy) return;
@@ -392,11 +437,10 @@ async function doAuth() {
   if(btn){btn.disabled=true;btn.textContent='⏳ در حال '+(reg?'ساختن حساب':'ورود')+'… کمی صبر';}
   toast(reg?'در حال ساختن حساب…':'در حال ورود…');
   try {
-    const j = reg ? await api('register', { name, username, password }, 25000)
-                  : await api('login', { identifier: username, password }, 25000);
+    const j = await authApi(reg, reg ? { name, username, password } : { identifier: username, password },
+      n => { const b = $('tcAuthGo'); if (b) b.textContent = '⏳ انترنت ضعیف است — دوباره کوشش می‌شود… (' + n + ')'; });
     if (!j || !j.token || !j.user) throw new Error('server');
-    S.token = j.token; S.me = j.user;
-    try { localStorage.setItem('tq-token', S.token); } catch (e) {}
+    setToken(j.token); S.me = j.user;
     try { dispatchEvent(new Event('tq-auth')); } catch (e) {}
     toast('خوش آمدید، ' + S.me.name + ' 🌙');
     startTimers();
@@ -407,6 +451,7 @@ async function doAuth() {
     if (e.message === 'username-exists' && e.j && e.j.suggestions && e.j.suggestions.length)
       m += ' — این‌ها آزاد است: ' + e.j.suggestions.map(x => '@' + x).join('، ');
     if (e.message === 'wrong') m = 'نام کاربری یا رمز عبور اشتباه است — 👁️ را بزنید و رمز را ببینید';
+    if (!e.status) m = 'انترنت به سرور نرسید — سه بار کوشش شد. اتصال را بررسی کنید و دوباره بزنید';
     fail(m, passEl);
   } finally {
     authBusy=false;
@@ -416,9 +461,9 @@ async function doAuth() {
 /* Sign out: UI changes INSTANTLY, server told after. Never waits. */
 function signOut() {
   const old = S.token;
-  S.token = ''; S.me = null; S.home = null; S.thread = null;
+  setToken(''); S.me = null; S.home = null; S.thread = null;
   S.searchQ = ''; S.searchUsers = []; S.searchState = ''; S.homeError = null; S.reply = null; S.edit = null;
-  try { localStorage.removeItem('tq-token'); localStorage.removeItem('tq-home'); localStorage.removeItem('tq-people'); } catch (e) {}
+  try { localStorage.removeItem('tq-home'); localStorage.removeItem('tq-people'); } catch (e) {}
   closeSheetDom(); stopTimers(); stopRec(true);
   S.authMode = 'register';
   navTo({ name: 'auth' }, true);
@@ -443,14 +488,15 @@ function loadHome(first) {
       const j = await apiRetry('home');
       S.home = j; S.me = j.user; S.homeError = null; // success ALWAYS clears banner
       cacheSet('tq-home', { at: Date.now(), home: j });
-      if (currentView().name === 'list' && (first || !$('tcListBody'))) navTo({ name: 'list' }, true);
+      // v57: fresh sign-in lands on list — first load navigates from auth too
+      if (first || (currentView().name === 'list' && !$('tcListBody'))) navTo({ name: 'list' }, true);
       else if (currentView().name === 'list') renderListBody();
     } catch (e) {
       if (e.status === 401) { signOutSilent(); return; }
       // only after 2/5/10s retries: one slim banner, cached list stays usable
       S.homeError = S.home ? 'انترنت ضعیف است — لیست ذخیره‌شده است' : 'انترنت نیست — دوباره کوشش کنید';
       toastOnce('net-home', S.homeError, '⚠️');
-      if (currentView().name === 'list' && (first || !$('tcListBody'))) navTo({ name: 'list' }, true);
+      if (first || (currentView().name === 'list' && !$('tcListBody'))) navTo({ name: 'list' }, true);
       else if (currentView().name === 'list') renderListBody();
     }
   })();
@@ -458,8 +504,7 @@ function loadHome(first) {
   return homeLoading;
 }
 function signOutSilent() {
-  S.token = ''; S.me = null; S.home = null;
-  try { localStorage.removeItem('tq-token'); } catch (e) {}
+  setToken(''); S.me = null; S.home = null;
   stopTimers(); S.authMode = 'login';
   navTo({ name: 'auth' }, true);
   toast(ERR.login);
@@ -1458,7 +1503,7 @@ window.tqMessageManager = function () {
   if (!S.token) toast('اول حساب بسازید، بعد پیام شما خصوصی به مدیر مدرسه می‌رود 🕌');
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
-window.__tc = { S, signOut, api, apiRetry, openThread, loadHome, onSearchInput, runSearch };
+window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, onSearchInput, runSearch };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => window.openChat(), 0); }
 })();
