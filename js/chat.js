@@ -18,7 +18,23 @@ async function api(action,data={}){const ctl=('AbortController' in window)?new A
  catch(e){if(timer)clearTimeout(timer);throw Object.assign(new Error('timeout'),{status:0,timeout:true});}
  if(timer)clearTimeout(timer);
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('http'+r.status)),{j,status:r.status});return j;}
-function toast(t){document.querySelectorAll('.tq-toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='tq-toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+const MGR_NAME='عزت الله متواضع';
+function toast(t){document.querySelectorAll('.tq-toast').forEach(x=>x.remove());
+ const raw=String(t||'');const icon=/✓|🎉|🌙/.test(raw)?'✓':/🔒|🕌/.test(raw)?'🔒':/could not|failed|wrong|not |No |Too |⚠/i.test(raw)?'!':'🌙';
+ const clean=raw.replace(/^[✓🎉🌙🔒⚠️!\s]+/,'');
+ const d=document.createElement('div');d.className='tq-toast';d.setAttribute('role','status');
+ d.innerHTML=`<span class="tq-toast-ico">${icon}</span><span dir="auto">${esc(clean)}</span>`;
+ document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));
+ setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),260);},3000);}
+let popupCb=null;
+function popup(o){popupCb=o.onOk||null;
+ sheet(`<div class="tq-pop"><div class="tq-pop-ico ${o.danger?'danger':''}">${o.icon||'🌙'}</div>
+ <h2 dir="auto">${esc(o.title||'')}</h2><p dir="auto">${esc(o.msg||'')}</p>
+ <button class="tq-btn ${o.danger?'danger':''}" onclick="tqPopupOk()">${esc(o.ok||'OK')}</button>
+ ${o.cancel?`<button class="tq-btn ghost" onclick="tqSheetClose()">${esc(o.cancel)}</button>`:''}</div>`);}
+window.tqPopupOk=()=>{const cb=popupCb;popupCb=null;closeSheet();if(cb)cb();};
+function friendly(e,fallback){const m=(e&&e.message)||'';
+ return {'timeout':'No internet — check connection and try again','blocked':'You cannot write here','big':'Too big — maximum about 500 KB','photo-big':'Photo too big — maximum 200 KB','invite':'Invite code is not correct','name':'Write a group name','no-user':'No person with that @username'}[m]||fallback||'Something went wrong — try again';}
 const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';
 const hue=n=>{let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))%360;return h;};
 function avatar(name,photo,size,online){return `<span class="tq-avw" style="--s:${size||44}px">${photo?`<img class="tq-ava" src="${photo}" alt="">`:`<span class="tq-ava tq-ini" style="background:linear-gradient(135deg,hsl(${hue(name)},55%,38%),hsl(${(hue(name)+50)%360},60%,26%))">${esc(initials(name))}</span>`}${online?'<i class="tq-dot"></i>':''}</span>`;}
@@ -160,6 +176,14 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-joinbar button{flex:1;border:0;border-radius:16px;padding:15px;font:inherit;font-weight:800;cursor:pointer;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e}
 .tq-joinbar button.ghost{background:#ffffff12;color:#f3efe4}
 .tq-voiceplayer{display:flex;gap:10px;align-items:center;min-width:220px}.tq-voiceplayer audio{width:180px;height:38px}
+.tq-toast{display:flex;gap:11px;align-items:center;background:linear-gradient(160deg,#123d2bee,#0a271cf2);backdrop-filter:blur(18px);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 18px 13px 13px;border-radius:22px;font-weight:700;font-size:14.5px;box-shadow:0 18px 44px #000c;opacity:0;transform:translate(-50%,16px);transition:opacity .25s,transform .25s}
+.tq-toast.show{opacity:1;transform:translate(-50%,0)}
+.tq-toast-ico{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;display:grid;place-items:center;font-size:16px;font-weight:900}
+.tq-pop{text-align:center;padding:6px 4px 2px}.tq-pop-ico{width:72px;height:72px;margin:4px auto 12px;border-radius:50%;display:grid;place-items:center;font-size:34px;background:radial-gradient(circle at 35% 30%,#1d5c3a,#0d2d21);border:1px solid #c9a45c66;box-shadow:0 14px 34px #0008}
+.tq-pop-ico.danger{background:radial-gradient(circle at 35% 30%,#6b2323,#331010);border-color:#ff9c9c55}
+.tq-pop h2{margin:0 0 8px}.tq-pop p{color:#a9bfa9;line-height:1.7;margin:0 0 14px}
+.tq-mgrcard{background:linear-gradient(135deg,#14532d88,#0d2d21);border:1px solid #c9a45c77;box-shadow:0 14px 34px #0007}
+.tq-mgrcta{flex:0 0 auto;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-weight:900;font-size:13px;border-radius:99px;padding:9px 15px}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
 function closeChat(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);chOpenFlag=false;cur=null;document.title='دارالحفاظ تفهیم القرآن';closeR();}
@@ -280,14 +304,14 @@ function renderList(){
  <div class="tq-search">🔍<input id="tqSearch" placeholder="Search @username or chats — try @tafhimulquran" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)" autocapitalize="none" spellcheck="false"></div>
  <div class="tq-list">${people.length?`<div class="tq-sect">People</div>`+people.map(u=>`<button class="tq-row" onclick="tqPersonById(${u.id})">
   ${avatar(u.name,u.avatar,54,isOnline(u))}
-  <span class="tq-grow"><span class="nm">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">Owner 🕌</span>':''}</span>
+  <span class="tq-grow"><span class="nm">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">مدیر مدرسه 🕌</span>':''}</span>
   <span class="pv" style="display:block"><span class="tq-user">@${esc(u.username||'')}</span>${u.bio?' · '+esc(u.bio):''} · ${lastSeen(u)}</span></span>
   ${u.is_owner?'<span class="tq-badge">Message privately</span>':''}</button>`).join(''):''}
- ${ownerInfo?`<button class="tq-row" onclick="tqAskOwner()" style="background:linear-gradient(135deg,#14532d66,#0d2d21);border:1px solid #c9a45c55">
-  <span class="tq-avw" style="--s:54px"><span class="tq-ava tq-ini" style="background:linear-gradient(135deg,#c9a45c,#8a6d2f)">🕌</span>${ownerInfo.owner&&isOnline(ownerInfo.owner)?'<i class="tq-dot"></i>':''}</span>
-  <span class="tq-grow"><span class="nm">${ownerInfo.is_owner?'📥 Owner Inbox':'Ask the Owner'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
-  <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':ownerInfo.claimed?'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it':'General questions for '+esc(ownerInfo.owner_name)+' — private, only he will see them'}</span></span>
-  ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:''}</button>`:''}
+ ${ownerInfo?`<div class="tq-sect">مدیر مدرسه</div><button class="tq-row tq-mgrcard" onclick="tqAskOwner()">
+  <span class="tq-avw" style="--s:56px"><span class="tq-ava tq-ini" style="background:linear-gradient(135deg,#c9a45c,#8a6d2f)">🕌</span>${ownerInfo.owner&&isOnline(ownerInfo.owner)?'<i class="tq-dot"></i>':''}</span>
+  <span class="tq-grow"><span class="nm" dir="auto">${ownerInfo.is_owner?'📥 صندوق مدیر مدرسه':'پیام به مدیر مدرسه'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
+  <span class="pv" style="display:block" dir="auto">${ownerInfo.is_owner?'پیام‌های خصوصی مردم — فقط شما می‌بینید':'مدیر مدرسه · عزت الله متواضع — فقط او پیام شما را می‌خواند 🔒'}</span></span>
+  ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:ownerInfo.is_owner?'':'<span class="tq-mgrcta">پیام بفرستید ←</span>'}</button>`:''}
  ${homeError?`<div class="tq-empty" style="padding:14px"><b>⚠️ Chats could not load</b><br>Check internet, then tap retry.<br><button class="tq-btn" onclick="groupList()">Retry</button></div>`:''}
  ${channelRowHtml()}
  ${directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).length?`<div class="tq-sect">Private chats</div>`+directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).map(t=>`<button class="tq-row" onclick="tqP2pOpen(${t.id})">
@@ -332,14 +356,14 @@ window.tqPerson=(id,isOwner)=>{if(isOwner)return tqAskOwner();
  <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);};
 function profileSheet(u,common){if(!u)return;const own=+u.id===+me.id;
  sheet(`<div style="text-align:center">${avatar(u.name,u.avatar,104,isOnline(u))}
- <h2 style="margin:12px 0 0">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">Owner 🕌</span>':''}${u.role==='admin'?'<span class="tq-badge">admin ⭐</span>':''}${u.role==='owner'?'<span class="tq-badge">👑 group owner</span>':''}</h2>
+ <h2 style="margin:12px 0 0">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">مدیر مدرسه · عزت الله متواضع 🕌</span>':''}${u.role==='admin'?'<span class="tq-badge">admin ⭐</span>':''}${u.role==='owner'?'<span class="tq-badge">👑 مدیر گروه</span>':''}</h2>
  ${u.username?`<div class="tq-user" style="font-size:16px">@${esc(u.username)}</div>`:''}
  <div style="color:#a9bfa9;font-size:13.5px;margin-top:4px">${lastSeen(u)}${u.created_at?' · joined '+new Date(u.created_at).toLocaleDateString([],{month:'long',year:'numeric'}):''}</div>
  ${u.bio?`<p class="tq-prof-bio">${esc(u.bio)}</p>`:'<p style="color:#8fa58f">No bio yet.</p>'}
  <p class="tq-hint">🔒 Email and phone are private and never shown.</p></div>
  ${common&&common.length?`<div class="tq-sect">Groups together</div>`+common.map(g=>`<button class="tq-act" onclick="tqSheetClose();tqOpen(${g.id})">👥 ${esc(g.name)}</button>`).join(''):''}
  ${own?'<button class="tq-btn" onclick="tqProfile()">✏️ Edit my profile</button>'
-   :u.is_owner?'<button class="tq-btn" onclick="tqSheetClose();tqAskOwner()">💬 Message the Owner privately</button>'
+   :u.is_owner?'<button class="tq-btn" onclick="tqSheetClose();tqAskOwner()">🕌 پیام به مدیر مدرسه</button>'
    :`<button class="tq-btn" onclick="tqP2pStart(${u.id})">💬 Message privately</button>`}
  <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);}
 window.tqPersonById=async id=>{let u=[me,...people,...members,...directs.map(t=>t.other),dmOther].find(x=>x&&+x.id===+id);
@@ -386,7 +410,7 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <input class="tq-field" id="pName" value="${esc(me.name)}" placeholder="Your name">
  <input class="tq-field" id="pUser" value="${esc(me.username||'')}" placeholder="@username — people find you by this" autocapitalize="none" spellcheck="false" oninput="tqCheckUser(this.value)" ${ownerInfo&&ownerInfo.is_owner?'disabled':''}>
  <div class="tq-sugg" id="cUserSugg"></div><div class="tq-hint" id="cUserHint"></div>
- <div class="tq-hint">${ownerInfo&&ownerInfo.is_owner?'Your owner username is fixed: @tafhimulquran 🕌':'English letters, numbers and _ · 3–20 characters'}</div>
+ <div class="tq-hint">${ownerInfo&&ownerInfo.is_owner?'نام کاربری مدیر مدرسه ثابت است: @tafhimulquran 🕌':'English letters, numbers and _ · 3–20 characters'}</div>
  <textarea class="tq-field" id="pBio" maxlength="160" rows="2" placeholder="Bio — a few words about you" oninput="document.getElementById('pBioN').textContent=this.value.length+'/160'">${esc(me.bio||'')}</textarea>
  <div class="tq-hint" id="pBioN">${(me.bio||'').length}/160</div>
  <input class="tq-field" id="pEmail" type="email" value="${esc(me.email||'')}" placeholder="Email (optional, private — never shown)">
@@ -395,43 +419,43 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
  <div id="tqStatsSlot"></div>
  <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">Sign out</button>
- <button class="tq-ownerlink" onclick="tqOwnerSheet()">Owner</button>`),tqStatsInProfile();
+ <button class="tq-ownerlink" onclick="tqOwnerSheet()">مدیر مدرسه</button>`),tqStatsInProfile();
 window.tqStatsInProfile=async()=>{try{const _h={Authorization:'Bearer '+token};const _u=localStorage.getItem('tq-stats-token');if(_u)_h['x-tq-stats-token']=_u;const r=await fetch('api/stats?probe=1',{headers:_h});
 if(!r.ok)return;const d=await r.json();const slot=$('tqStatsSlot');if(!slot||!d.is_zain)return;
 slot.innerHTML='<button class="tq-btn" onclick="tqSheetClose();openStats();document.getElementById(\'statsPanel\').scrollIntoView({behavior:\'smooth\'})">📊 آمار خصوصی</button>';}catch(e){}};
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkAvatar(f);
   const j=await api('profile',{name:$('pName').value,username:$('pUser').value,bio:$('pBio').value,email:$('pEmail').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
- catch(e){toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'Owner username is fixed @tafhimulquran','username-cooldown':'@username can change once a week — try again in '+(e.j&&e.j.days||'a few')+' day(s)','avatar-big':'Photo is too big — choose a smaller photo'}[e.message]||'Profile could not be saved');}};
+ catch(e){toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'نام کاربری مدیر مدرسه ثابت است: @tafhimulquran','username-cooldown':'@username can change once a week — try again in '+(e.j&&e.j.days||'a few')+' day(s)','avatar-big':'Photo is too big — choose a smaller photo'}[e.message]||'Profile could not be saved');}};
 window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
-  return sheet(`<h2>📥 Owner Inbox ${esc(ownerInfo.handle)}</h2>
+  return sheet(`<h2>📥 صندوق مدیر مدرسه ${esc(ownerInfo.handle)}</h2>
   <p style="color:#a9bfa9;font-size:14px">Private questions come only to you.</p>
   <div style="border:1px solid #c9a45c88;border-radius:16px;padding:14px;margin:14px 0;background:#c9a45c14">
-  <h2 style="margin:0 0 6px">🕌 Give owner inbox to my brother</h2>
-  <p style="color:#d8e6d8;font-size:14px">If owner was claimed on the wrong account: tap below. You become a normal user with your own @username, you will <b>not</b> see Ask-the-Owner questions anymore, all queued questions stay safe, and you get a <b>NEW one-time code</b> to give only to your brother. He creates his own account first, then Profile → Owner → enters the code and becomes @tafhimulquran.</p>
+  <h2 style="margin:0 0 6px">🕌 صندوق مدیر مدرسه را به برادرم بده</h2>
+  <p style="color:#d8e6d8;font-size:14px">اگر صندوق مدیر مدرسه روی حساب اشتباه گرفته شده: پایین را بزنید. شما کاربر عادی با @username خودتان می‌شوید، پیام‌های خصوصی را دیگر نمی‌بینید، همهٔ پیام‌ها امن می‌ماند و یک <b>کد تازهٔ یک‌بارمصرف</b> می‌گیرید که فقط به برادرتان بدهید. او اول حساب خودش را می‌سازد، بعد Profile ← مدیر مدرسه ← کد را وارد می‌کند و @tafhimulquran می‌شود.</p>
   <input class="tq-field" id="relUser" placeholder="Your own new @username (example: zain)" autocapitalize="none" spellcheck="false">
   <input class="tq-field" id="relPass" type="password" placeholder="Your account password" autocomplete="current-password">
-  <button class="tq-btn" onclick="tqOwnerRelease()">Give owner to my brother → new code</button>
+  <button class="tq-btn" onclick="tqOwnerRelease()">به برادرم بده ← کد تازه</button>
   <div id="relOut"></div></div>
-  <h2 style="margin-top:18px">🔑 Change owner code</h2>
+  <h2 style="margin-top:18px">🔑 تغییر کد مدیر مدرسه</h2>
   <p style="color:#a9bfa9;font-size:14px">Choose a new secret code only you know. The old code stops working at once. Nobody else can see or recover it — write it somewhere safe.</p>
   <input class="tq-field" id="ownCurPass" type="password" placeholder="Your account password" autocomplete="current-password">
-  <input class="tq-field" id="ownNewCode" placeholder="New owner code (at least 8 characters)" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <button class="tq-btn" onclick="tqOwnerChangeCode()">Save new owner code</button>
+  <input class="tq-field" id="ownNewCode" placeholder="کد تازهٔ مدیر مدرسه (حداقل ۸ حرف)" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <button class="tq-btn" onclick="tqOwnerChangeCode()">ذخیرهٔ کد تازه</button>
   <h2 style="margin-top:22px">🔒 Change password</h2>
   <input class="tq-field" id="chCurPass" type="password" placeholder="Current password" autocomplete="current-password">
   <input class="tq-field" id="chNewPass" type="password" placeholder="New password (at least 8 characters)" autocomplete="new-password">
   <button class="tq-btn ghost" onclick="tqChangePassword()">Change password</button>
   <h2 style="margin-top:22px">Hand over the inbox</h2>
   <p style="color:#a9bfa9;font-size:14px">Write the new owner's @username and your password to confirm.</p>
-  <input class="tq-field" id="ownTransfer" placeholder="New owner @username" autocapitalize="none" spellcheck="false">
+  <input class="tq-field" id="ownTransfer" placeholder="@username مدیر تازه" autocapitalize="none" spellcheck="false">
   <input class="tq-field" id="ownTransferPass" type="password" placeholder="Your account password" autocomplete="current-password">
-  <button class="tq-btn ghost" onclick="tqOwnerTransfer()">Transfer owner inbox</button>`);
- if(ownerInfo&&ownerInfo.claimed)return sheet(`<h2>🕌 Owner</h2><p style="color:#a9bfa9">The owner inbox is already set up. Search @tafhimulquran to write privately.</p>
+  <button class="tq-btn ghost" onclick="tqOwnerTransfer()">واگذاری صندوق مدیر مدرسه</button>`);
+ if(ownerInfo&&ownerInfo.claimed)return sheet(`<h2>🕌 مدیر مدرسه · عزت الله متواضع</h2><p style="color:#a9bfa9">صندوق مدیر مدرسه آماده است. برای پیام خصوصی، دکمهٔ «پیام به مدیر مدرسه» را بزنید.</p>
   <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);
- sheet(`<h2>🕌 Owner</h2>
- <p style="color:#a9bfa9;font-size:14px">Only for the madrasa owner. Enter the one-time code. Wrong tries lock this for one hour.</p>
- <input class="tq-field" id="ownCode" placeholder="Owner code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+ sheet(`<h2>🕌 مدیر مدرسه · عزت الله متواضع</h2>
+ <p style="color:#a9bfa9;font-size:14px">فقط برای مدیر مدرسه. کد یک‌بارمصرف را وارد کنید. Wrong tries lock this for one hour.</p>
+ <input class="tq-field" id="ownCode" placeholder="کد مدیر مدرسه" autocomplete="off" autocapitalize="characters" spellcheck="false">
  <button class="tq-btn" onclick="tqOwnerClaim()">Continue</button>`);};
 window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');dispatchEvent(new Event('tq-auth'));closeSheet();authView();};
 window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};groupUnreadAtOpen=+cur.unread||0;msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
@@ -645,9 +669,7 @@ window.tqPin=async(id,pinned)=>{closeSheet();try{await api('pin',{group_id:cur.i
  msgs.forEach(m=>{if(m.id===id)m.pinned=pinned;});renderMsgs(true);toast(pinned?'Pinned 📌':'Unpinned');}catch(e){toast('Only admins can pin');}};
 window.tqDeleteMe=async id=>{closeSheet();try{await api('delete_me',{group_id:cur.id,id});
  msgs=msgs.filter(m=>m.id!==id);renderMsgs(true);toast('Deleted for you');}catch(e){toast('Could not delete');}};
-window.tqDeleteAll=id=>sheet(`<h2>Delete for everyone?</h2><p style="color:#a9bfa9">Everyone in the group will see “This message was deleted”.</p>
- <button class="tq-btn danger" onclick="tqDeleteAllGo(${id})">Delete for everyone</button>
- <button class="tq-btn ghost" onclick="tqSheetClose()">Cancel</button>`);
+window.tqDeleteAll=id=>popup({icon:'🗑',danger:true,title:'Delete for everyone?',msg:'Everyone in the group will see “This message was deleted”.',ok:'Delete for everyone',cancel:'Cancel',onOk:()=>tqDeleteAllGo(id)});
 window.tqDeleteAllGo=async id=>{closeSheet();try{await api('delete',{group_id:cur.id,id});
  const m=msgs.find(x=>x.id===id);if(m){m.deleted=true;m.body='';m.pinned=false;}renderMsgs(true);}catch(e){toast('Could not delete');}};
 window.tqReport=async id=>{closeSheet();try{await api('report',{group_id:cur.id,id,reason:'user report'});toast('Report saved. Thank you.');}catch(e){toast('Report did not save');}};
@@ -684,7 +706,7 @@ window.tqGroupInfo=async()=>{try{const m=await api('members',{group_id:cur.id});
  ${role==='admin'&&u.id!=me.id?`<button class="tq-icon" onclick="tqRemove(${u.id},'${esc(u.name).replace(/'/g,'')}')" aria-label="Remove">✕</button>`:''}</div>`).join('')}
  <button class="tq-btn danger" onclick="tqLeave()">Leave group</button>`);};
 window.tqSetRole=async(uid,role)=>{try{await api('set_role',{group_id:cur.id,user_id:uid,role});
- toast(role==='admin'?'Now admin ⭐':'Now member');tqGroupInfo();}catch(e){toast('Only the group owner can change roles');}};
+ toast(role==='admin'?'Now admin ⭐':'Now member');tqGroupInfo();}catch(e){toast('فقط مدیر گروه می‌تواند نقش‌ها را بدل کند');}};
 window.tqCopyInvite=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+'?join='+cur.invite);toast('Invite link copied ✓');}catch(e){toast('Copy is not allowed here');}};
 window.tqShareInvite=async()=>{const url=location.origin+location.pathname+'?join='+cur.invite;
  if(navigator.share){try{await navigator.share({title:cur.name,text:'Join our Tafhimul Quran group',url});}catch(e){}}
@@ -698,28 +720,24 @@ window.tqGroupEdit=()=>sheet(`<h2>Edit group</h2><div style="text-align:center">
 window.tqGroupSave=async()=>{try{let photo=cur.photo;const f=$('gePhoto').files[0];if(f)photo=await shrinkImage(f,420,.82);
  const j=await api('group_update',{group_id:cur.id,name:$('geName').value,description:$('geDesc').value,photo});
  cur={...cur,...j.group};closeSheet();toast('Group saved ✓');tqOpen(cur.id);}catch(e){toast('Group could not be saved');}};
-window.tqRemove=(uid,name)=>sheet(`<h2>Remove ${esc(name)}?</h2><p style="color:#a9bfa9">They will leave the group and cannot read new messages.</p>
- <button class="tq-btn danger" onclick="tqRemoveGo(${uid})">Remove member</button>
- <button class="tq-btn ghost" onclick="tqGroupInfo()">Cancel</button>`);
+window.tqRemove=(uid,name)=>popup({icon:'👥',danger:true,title:'Remove '+name+'?',msg:'They will leave the group and cannot read new messages.',ok:'Remove member',cancel:'Cancel',onOk:()=>tqRemoveGo(uid)});
 window.tqRemoveGo=async uid=>{try{await api('remove_member',{group_id:cur.id,user_id:uid});toast('Member removed');tqGroupInfo();}catch(e){toast('Could not remove');}};
-window.tqLeave=()=>sheet(`<h2>Leave ${esc(cur.name)}?</h2><p style="color:#a9bfa9">You can join again with an invite code.</p>
- <button class="tq-btn danger" onclick="tqLeaveGo()">Leave group</button>
- <button class="tq-btn ghost" onclick="tqSheetClose()">Stay</button>`);
+window.tqLeave=()=>popup({icon:'👋',danger:true,title:'Leave '+cur.name+'?',msg:'You can join again with an invite code.',ok:'Leave group',cancel:'Stay',onOk:()=>tqLeaveGo()});
 window.tqLeaveGo=async()=>{try{await api('leave',{group_id:cur.id});closeSheet();toast('You left the group');groupList();}catch(e){toast('Could not leave');}};
 
-// ---- Owner private inbox: Ask the Owner (@tafhimulquran) ----
+// ---- صندوق مدیر مدرسه · عزت الله متواضع (@tafhimulquran) ----
 window.tqOwnerClaim=async()=>{try{ownerInfo={...(ownerInfo||{}),...(await api('owner_claim',{code:$('ownCode').value})),claimed:true,is_owner:true};if(me)me.username='tafhimulquran';
- closeSheet();toast('📥 Owner inbox is yours now');groupList();}
- catch(e){toast(e.message==='already-claimed'?'Owner inbox is already claimed':e.message==='locked'?'Too many wrong tries — locked for one hour':e.message==='bad-code'?'Owner code is not correct':'Could not claim — try again');}};
+ closeSheet();toast('📥 صندوق مدیر مدرسه اکنون از شماست');groupList();}
+ catch(e){toast(e.message==='already-claimed'?'صندوق مدیر مدرسه قبلاً گرفته شده است':e.message==='locked'?'Too many wrong tries — locked for one hour':e.message==='bad-code'?'کد مدیر مدرسه درست نیست':'Could not claim — try again');}};
 window.tqOwnerChangeCode=async()=>{try{await api('owner_change_code',{current_password:$('ownCurPass').value,new_code:$('ownNewCode').value});
- closeSheet();toast('🔑 New owner code saved. Old code is dead.');}
+ closeSheet();toast('🔑 کد تازهٔ مدیر مدرسه ذخیره شد');}
  catch(e){toast(e.message==='wrong-password'?'Password is wrong':e.message==='bad-new-code'?'New code: at least 8 characters':'Could not save — try again');}};
 window.tqChangePassword=async()=>{try{await api('change_password',{current_password:$('chCurPass').value,new_password:$('chNewPass').value});
  closeSheet();toast('🔒 Password changed. Other phones signed out.');}
  catch(e){toast(e.message==='wrong-password'?'Current password is wrong':e.message==='bad-pass'?'New password: at least 8 characters':'Could not change — try again');}};
 window.tqOwnerTransfer=async()=>{try{const j=await api('owner_transfer',{username:$('ownTransfer').value,current_password:$('ownTransferPass')?$('ownTransferPass').value:''});
- ownerInfo={...ownerInfo,is_owner:false};closeSheet();toast('Inbox transferred to '+j.transferred_to);groupList();}
- catch(e){toast(e.message==='proof-required'?'Write your password to confirm the transfer':e.message==='no-user'?'No account with that @username — they must register first':'Transfer did not work');}};
+ ownerInfo={...ownerInfo,is_owner:false};closeSheet();toast('صندوق به این حساب واگذار شد: '+j.transferred_to);groupList();}
+ catch(e){toast(e.message==='proof-required'?'Write your password to confirm the transfer':e.message==='no-user'?'No account with that @username — they must register first':'واگذاری انجام نشد');}};
 window.tqOwnerRelease=async()=>{const out=$('relOut');try{
   const j=await api('owner_release',{username:$('relUser').value,current_password:$('relPass').value});
   if(me)me.username=j.username;ownerInfo={...ownerInfo,is_owner:false,claimed:false,owner:null,unread:0};cacheHome();
@@ -728,14 +746,23 @@ window.tqOwnerRelease=async()=>{const out=$('relOut');try{
   <div style="font-size:24px;font-weight:900;letter-spacing:1px;background:#071a14;border:1px dashed #c9a45c;border-radius:14px;padding:14px" dir="ltr">${esc(j.new_code)}</div>
   <button class="tq-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(j.new_code)}');toast('Code copied ✓')">📋 Copy code for my brother</button>
   <button class="tq-btn ghost" onclick="tqSheetClose();groupList()">Close</button></div>`;
- }catch(e){toast({'wrong-password':'Password is wrong','bad-username':'Your @username: 3–20 English letters/numbers/_','username-reserved':'That @username is reserved — choose your own, like zain','username-exists':'That @username is taken — choose another','owner-only':'Only the current owner account can do this'}[e.message]||'Could not release — try again');}};
+ }catch(e){toast({'wrong-password':'Password is wrong','bad-username':'Your @username: 3–20 English letters/numbers/_','username-reserved':'That @username is reserved — choose your own, like zain','username-exists':'That @username is taken — choose another','owner-only':'فقط حساب فعلی مدیر مدرسه می‌تواند'}[e.message]||'Could not release — try again');}};
 window.tqAskOwner=async function(){clearInterval(listT);clearInterval(pollT);cur=null;dmMode='owner';
  try{ownerInfo=await api('owner_info');}catch(e){}
  if(ownerInfo&&ownerInfo.is_owner)return dmInbox();
+ if(!localStorage.getItem('tq-mgr-explained'))return sheet(`<div class="tq-pop">
+  <div class="tq-pop-ico">🕌</div><h2 dir="auto">پیام به مدیر مدرسه</h2>
+  <p dir="auto"><b>مدیر مدرسه · عزت الله متواضع</b><br>سؤال یا پیام خصوصی شما فقط به صندوق مدیر مدرسه می‌رود.<br>🔒 هیچ‌کس دیگر آن را نمی‌بیند. جواب هم همین‌جا، خصوصی می‌آید.</p>
+  <button class="tq-btn" onclick="tqMgrStart()">شروع گفتگو ←</button>
+  <button class="tq-btn ghost" onclick="tqSheetClose()">حالا نه</button></div>`);
  dmOpen(null);};
+window.tqMgrStart=()=>{try{localStorage.setItem('tq-mgr-explained','1');}catch(e){}closeSheet();dmOpen(null);};
+window.tqMessageManager=async()=>{await openChat();
+ if(me&&token){try{await loadHome();}catch(e){}tqAskOwner();}
+ else toast('اول وارد حساب شوید، بعد به مدیر مدرسه پیام بدهید 🔒');};
 async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
- <div class="tq-grow"><h1>📥 Owner Inbox</h1><div class="sub">${esc(ownerInfo.handle)} · only you see these</div></div></div>
+ <div class="tq-grow"><h1>📥 صندوق مدیر مدرسه</h1><div class="sub" dir="auto">مدیر مدرسه · عزت الله متواضع · ${esc(ownerInfo.handle)} · فقط شما می‌بینید</div></div></div>
  <div class="tq-list" id="dmList"><div class="tq-empty">Loading…</div></div>`);
  const load=async()=>{try{const j=await api('dm_inbox');const el=$('dmList');if(!el)return;
   el.innerHTML=j.threads.map(t=>`<button class="tq-row" onclick="tqDmOpen(${t.id})">
@@ -744,7 +771,7 @@ async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
    <span class="pv" style="display:block" dir="auto">${t.last_from_owner?'You: ':''}${esc(t.last_kind&&t.last_kind!=='text'?({photo:'📷 Photo',voice:'🎤 Voice message',video:'🎬 Video',file:'📎 File'}[t.last_kind]||t.last_kind):String(t.last_body||'').slice(0,80))}</span></span>
    <span style="text-align:right"><span class="tm">${t.last_at?clock(t.last_at):''}</span>
    ${+t.unread?`<span class="tq-unread">${t.unread}</span>`:''}</span></button>`).join('')
-   ||'<div class="tq-empty"><div class="big">🌙</div><b>No private questions yet</b><br>When a person writes to Ask the Owner, it appears here — only for you.</div>';
+   ||'<div class="tq-empty"><div class="big">🌙</div><b>No private questions yet</b><br>پیام‌های خصوصی مردم اینجا می‌آید — فقط شما می‌بینید.</div>';
  }catch(e){}};
  load();dmPollT=setInterval(load,7000);}
 window.tqDmOpen=id=>{dmMode='owner';dmOpen(id);};
@@ -753,11 +780,11 @@ window.tqP2pOpen=id=>{dmMode='p2p';const t=directs.find(x=>x.id==id);dmUnreadAtO
 async function dmOpen(threadId,userId){clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);
  dmThreadId=threadId;dmMsgs=[];dmOther=null;dmSeen=[];dmReply=null;dmEdit=null;activeText='dmText';
  const isOwner=dmMode==='owner'&&ownerInfo&&ownerInfo.is_owner;
- const title=dmMode==='p2p'?'Private chat':(isOwner?'Private chat':'Ask the Owner');
+ const title=dmMode==='p2p'?'Private chat':(isOwner?'Private chat':'پیام به مدیر مدرسه');
  shell(`<div class="tq-top"><button class="tq-icon" onclick="${isOwner?'tqAskOwner()':'tqBack()'}" aria-label="Back">←</button>
- <span id="dmAv" class="tq-tap" onclick="if(dmOther)tqPersonById(dmOther.id)">${avatar(dmMode==='owner'&&!isOwner?ownerInfo.owner_name:'?',dmMode==='owner'&&!isOwner&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}</span>
+ <span id="dmAv" class="tq-tap" onclick="if(dmOther)tqPersonById(dmOther.id)">${avatar(dmMode==='owner'&&!isOwner?MGR_NAME:'?',dmMode==='owner'&&!isOwner&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}</span>
  <div class="tq-grow"><div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="dmName">${title}</div>
- <div class="sub" id="dmSub">${dmMode==='owner'?(isOwner?'Only you and this person':'🔒 Private — only '+esc(ownerInfo.owner_name)+' sees this')+' · '+esc(ownerInfo.handle):'🔒 Private chat'}</div></div>
+ <div class="sub" id="dmSub">${dmMode==='owner'?(isOwner?'Only you and this person':'🔒 خصوصی — فقط مدیر مدرسه · عزت الله متواضع می‌بیند')+' · '+esc(ownerInfo.handle):'🔒 Private chat'}</div></div>
  <button class="tq-icon" onclick="tqDmMenu()" aria-label="Chat options">⋯</button></div>
  <div class="tq-msgs" id="dmMsgs" onscroll="tqScrollBtn(this,'dmDown')"><div class="tq-empty">Loading…</div></div>
  <button class="tq-scrolldown" id="dmDown" onclick="tqGoDown('dmMsgs','dmDown')" aria-label="Go to newest">↓</button>
@@ -766,7 +793,7 @@ async function dmOpen(threadId,userId){clearInterval(listT);clearInterval(pollT)
  <div id="tqRecBox"></div>
  <div class="tq-bar" id="tqBar">
  <button class="tq-icon" onclick="tqEmojiToggle()" aria-label="Emoji">😊</button>
- <textarea class="tq-input" id="dmText" rows="1" placeholder="${isOwner?'Reply privately…':dmMode==='owner'?'Write your question privately…':'Message privately…'}" dir="auto"></textarea>
+ <textarea class="tq-input" id="dmText" rows="1" placeholder="${isOwner?'Reply privately…':dmMode==='owner'?'پیام خصوصی شما به مدیر مدرسه…':'Message privately…'}" dir="auto"></textarea>
  <button class="tq-icon" onclick="tqAttachSheet('dm')" aria-label="Attach">📎</button>
  <button class="tq-send" id="dmSendBtn" onclick="tqDmSendOrMic()" aria-label="Send">🎤</button></div>
  <div style="color:#8fa58f;font-size:12px;padding:6px 4px 0">🔒 ${dmMode==='owner'&&!isOwner?'Nobody else can read your messages here.':'Only you and this person can read this chat.'}</div></div>`);
@@ -783,7 +810,7 @@ async function dmOpen(threadId,userId){clearInterval(listT);clearInterval(pollT)
    if(dmMode==='owner')ownerInfo={...ownerInfo,claimed:j.claimed,is_owner:j.is_owner};
    const nm=$('dmName');
    if(nm)nm.textContent=dmMode==='p2p'?(j.other?j.other.name:'Private chat')
-     :(isOwner?(j.other?j.other.name+(j.self_thread?' (you)':''):'Private chat'):'Ask the Owner · '+ownerInfo.owner_name);
+     :(isOwner?(j.other?j.other.name+(j.self_thread?' (you)':''):'Private chat') :'مدیر مدرسه · '+MGR_NAME);
    const av=$('dmAv');if(av&&j.other)av.innerHTML=avatar(j.other.name,j.other.avatar,44,isOnline(j.other));
    const sub=$('dmSub');
    if(sub){const typing=dmOtherTyping();
@@ -835,7 +862,7 @@ function renderDm(){const box=$('dmMsgs');if(!box)return;
    ${bodyHtml(m)}<span class="tq-meta">${m.edited?'edited · ':''}${clock(m.created_at)}<span data-dmtick="${m.id}">${m.pending?' 🕐':m.failed?' <span class="tq-failed" onclick="tqDmRetry('+m.id+')">failed — tap retry</span>':dmTicks(m)}</span></span>
    ${Object.keys(reacts).length?`<div class="tq-reacts">${Object.entries(reacts).map(([e,n])=>`<span>${e}${n>1?' '+n:''}</span>`).join('')}</div>`:''}
    </div></div>`;}).join('')
-  ||`<div class="tq-empty"><div class="big">🕌</div><b>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'Ask your question privately':'No messages yet'}</b><br>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'Write below. Only '+esc(ownerInfo.owner_name)+' will read it and reply here.':'Write the first kind word below.'}</div>`;
+  ||`<div class="tq-empty"><div class="big">🕌</div><b>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'پیام خصوصی به مدیر مدرسه':'No messages yet'}</b><br>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'پایین بنویسید. فقط مدیر مدرسه · عزت الله متواضع می‌خواند و همین‌جا جواب می‌دهد 🔒':'Write the first kind word below.'}</div>`;
  if(near||box.scrollTop===0)box.scrollTop=box.scrollHeight;bindSwipe(box,'dm');}
 window.tqDmJump=id=>{const el=$('tqdm-'+id);if(!el)return toast('Message is not loaded');
  el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('.tq-b')?.classList.add('tq-flash');};
@@ -895,9 +922,7 @@ window.tqDmCopy=async id=>{closeSheet();try{await navigator.clipboard.writeText(
 window.tqDmEdit=id=>{closeSheet();dmEdit=id;dmReply=null;const m=dmMsgs.find(x=>x.id===id);const ta=$('dmText');
  ta.value=m.body;ta.dispatchEvent(new Event('input'));ta.focus();
  $('dmReply').innerHTML=`<div class="tq-replybar">✏️<span class="tq-grow"><b>Edit message</b></span><button class="tq-icon" onclick="tqDmClearReply()">✕</button></div>`;};
-window.tqDmDelete=id=>sheet(`<h2>Delete for everyone?</h2><p style="color:#a9bfa9">Both of you will see “This message was deleted”.</p>
- <button class="tq-btn danger" onclick="tqDmDeleteGo(${id})">Delete for everyone</button>
- <button class="tq-btn ghost" onclick="tqSheetClose()">Cancel</button>`);
+window.tqDmDelete=id=>popup({icon:'🗑',danger:true,title:'Delete for everyone?',msg:'Both of you will see “This message was deleted”.',ok:'Delete for everyone',cancel:'Cancel',onOk:()=>tqDmDeleteGo(id)});
 window.tqDmDeleteGo=async id=>{closeSheet();
  try{await api(dmMode==='p2p'?'p2p_delete':'dm_delete',{...(dmThreadId?{thread_id:dmThreadId}:{}),id});
   const m=dmMsgs.find(x=>x.id===id);if(m){m.deleted=true;m.body='';}renderDm(true);}
@@ -920,9 +945,7 @@ window.tqDmSearch=q=>{q=String(q||'').trim().toLowerCase();const el=$('dmResults
  const hits=dmMsgs.filter(m=>(!m.kind||m.kind==='text')&&!m.deleted&&String(m.body||'').toLowerCase().includes(q)).slice(-30).reverse();
  el.innerHTML=hits.map(m=>`<button class="tq-act" onclick="tqSheetClose();tqDmJump(${m.id})"><span class="tq-grow"><b>${esc(m.sender_name||'')}</b> · ${clock(m.created_at)}<br><span dir="auto">${esc(String(m.body).slice(0,110))}</span></span></button>`).join('')
   ||'<p style="color:#a9bfa9;padding:8px">Nothing found in loaded messages.</p>';};
-window.tqDmBlock=()=>sheet(`<h2>Block this person?</h2><p style="color:#a9bfa9">They will not be able to write to your owner inbox again.</p>
- <button class="tq-btn danger" onclick="tqDmBlockGo()">Block</button>
- <button class="tq-btn ghost" onclick="tqSheetClose()">Cancel</button>`);
+window.tqDmBlock=()=>popup({icon:'⛔',danger:true,title:'Block this person?',msg:'دیگر نمی‌تواند به صندوق مدیر مدرسه پیام بدهد.',ok:'Block',cancel:'Cancel',onOk:()=>tqDmBlockGo()});
 window.tqDmBlockGo=async()=>{closeSheet();try{await api(dmMode==='p2p'?'p2p_block':'dm_block',{thread_id:dmThreadId});toast('Blocked');if(dmMode==='p2p')groupList();else dmInbox();}catch(e){toast('Could not block');}};
 // ---- Voice call: WebRTC mesh, signaling through the group API. Rings only while app is open. ----
 let inCall=false,callId=null,localStream=null,peers={},callPollT=null,callStart=0,callTimerT=null,muted=false,signalAfter=0,callParts=[];
@@ -1039,7 +1062,7 @@ function renderChannel(first,highlightId){
    ${p.body?`<div class="txt" dir="auto" style="white-space:pre-wrap;line-height:1.65;font-size:15.5px">${esc(p.body)}</div>`:''}
    <div class="tq-chfoot">${CH_EMOJI.map(e=>`<button class="tq-chreact ${mine===e?'mine':''}" onclick="tqChReact(${p.id},'${e}')">${e}${c[e]?' '+c[e]:''}</button>`).join('')}
    <span class="tq-chviews">👁 ${p.views||0} · ${clock(p.created_at)}${p.edited?' · edited':''}</span></div></article>`;}).join('')
-  :`<div class="tq-empty"><div class="big">📣</div><b>No posts yet</b><br>${channel.owner_claimed?'The first post is coming soon, in shaa Allah.':'The first post will come when the Owner account is ready.'}</div>`;
+  :`<div class="tq-empty"><div class="big">📣</div><b>No posts yet</b><br>${channel.owner_claimed?'The first post is coming soon, in shaa Allah.':'اولین پست وقتی حساب مدیر مدرسه آماده شود می‌آید.'}</div>`;
  renderChBottom();
  if(highlightId){const el=$('chp-'+highlightId);if(el){el.scrollIntoView({block:'center'});el.classList.add('tq-flash');}}
  else if(first||!far)box.scrollTop=box.scrollHeight;
@@ -1050,7 +1073,7 @@ function renderChBottom(){const b=$('chBottom');if(!b||!channel)return;
   <input id="chFile" type="file" accept="image/*" hidden onchange="tqChPickPhoto(this)">
   <textarea class="tq-input" id="chText" rows="1" placeholder="Post to channel…" dir="auto"></textarea>
   <button class="tq-send" id="chSendBtn" onclick="tqChPost()" aria-label="Post">➤</button></div>
-  <div style="color:#8fa58f;font-size:12px;padding:6px 4px 0">📣 Only Owner and admins can post · photo max 200 KB · comments are off</div></div>`;
+  <div style="color:#8fa58f;font-size:12px;padding:6px 4px 0">📣 فقط مدیر مدرسه و ادمین‌ها پست می‌کنند · photo max 200 KB · comments are off</div></div>`;
   const ta=$('chText');ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(130,ta.scrollHeight)+'px';});
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();tqChPost();}});}
  else if(!channel.joined){b.innerHTML=`<div class="tq-joinbar"><button onclick="tqChJoin()">JOIN CHANNEL</button></div>`;}
@@ -1059,9 +1082,7 @@ function renderChBottom(){const b=$('chBottom');if(!b||!channel)return;
 window.tqChJump=id=>{const el=$('chp-'+id);if(!el)return toast('Post is not loaded');
  el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('tq-flash');setTimeout(()=>el.classList.remove('tq-flash'),1500);};
 window.tqChJoin=async()=>{try{channel=(await api('channel_join')).channel;toast('Joined channel 📣');tqChannelOpen();}catch(e){toast('Could not join');}};
-window.tqChLeave=()=>sheet(`<h2>Leave channel?</h2><p style="color:#a9bfa9">You can join again any time.</p>
- <button class="tq-btn danger" onclick="tqChLeaveGo()">Leave channel</button>
- <button class="tq-btn ghost" onclick="tqSheetClose()">Stay</button>`);
+window.tqChLeave=()=>popup({icon:'📣',danger:true,title:'Leave channel?',msg:'You can join again any time.',ok:'Leave channel',cancel:'Stay',onOk:()=>tqChLeaveGo()});
 window.tqChLeaveGo=async()=>{closeSheet();try{channel=(await api('channel_leave')).channel;toast('Left channel');tqChannelOpen();}catch(e){toast('Could not leave');}};
 window.tqChMute=async()=>{try{channel=(await api('channel_mute',{muted:!channel.muted})).channel;
  toast(channel.muted?'Channel muted 🔕':'Channel unmuted 🔔');renderChannel(false);}catch(e){toast('Could not change mute');}};
@@ -1080,7 +1101,7 @@ window.tqChPost=async()=>{const ta=$('chText');if(!ta)return;const body=ta.value
  const btn=$('chSendBtn');btn.disabled=true;
  try{await api('channel_post',{body,photo:chPhoto,cid:Date.now()+'-'+Math.random()});
   chPhoto=null;toast('Posted to channel 📣');tqChannelOpen();}
- catch(e){btn.disabled=false;toast(e.message==='photo-big'?'Photo too big — maximum 200 KB':e.message==='channel-posters-only'?'Only Owner and admins can post':'Post failed — try again');}};
+ catch(e){btn.disabled=false;toast(e.message==='photo-big'?'Photo too big — maximum 200 KB':e.message==='channel-posters-only'?'فقط مدیر مدرسه و ادمین‌ها پست می‌کنند':'Post failed — try again');}};
 window.tqChReact=async(id,e)=>{if(!channel.joined)return toast('Join the channel first 📣');
  try{await api('channel_react',{id,emoji:e});
   const p=chPosts.find(x=>x.id===id);if(p){const was=chMyReact(p);
@@ -1099,16 +1120,14 @@ window.tqChMenu=id=>{const p=chPosts.find(x=>x.id===id);if(!p)return;
 window.tqChCopy=async id=>{closeSheet();try{await navigator.clipboard.writeText(chPosts.find(x=>x.id===id).body);toast('Copied ✓');}catch(e){toast('Copy is not allowed here');}};
 window.tqChShare=async id=>{closeSheet();const url=location.origin+location.pathname+'?channel=1&post='+id;
  try{if(navigator.share){await navigator.share({title:channel.name,text:'📣 '+channel.name,url});return;}}catch(e){}
- try{await navigator.clipboard.writeText(url);toast('Post link copied 🔗');}catch(e){toast(url);}};
+ try{await navigator.clipboard.writeText(url);toast('Post link copied 🔗');}catch(e){popup({icon:'🔗',title:'Copy this link',msg:url,ok:'OK'});}};
 window.tqChPin=async(id,pinned)=>{closeSheet();try{await api('channel_pin',{id,pinned});toast(pinned?'Pinned 📌':'Unpinned');tqChannelOpen();}
  catch(e){toast('Pin failed');}};
 window.tqChEdit=id=>{closeSheet();chEdit=id;const p=chPosts.find(x=>x.id===id);
  renderChBottom();const ta=$('chText');if(ta){ta.value=p.body||'';ta.focus();}
  const bar=$('chEditBar');if(bar)bar.innerHTML=`<div class="tq-replybar"><span class="tq-grow">✏️ Editing post</span>
  <button class="tq-icon" onclick="chEdit=null;tqChannelOpen()" aria-label="Cancel edit">✕</button></div>`;};
-window.tqChDelete=id=>sheet(`<h2>Delete this post?</h2><p style="color:#a9bfa9">Subscribers will no longer see it.</p>
- <button class="tq-btn danger" onclick="tqChDeleteGo(${id})">Delete post</button>
- <button class="tq-btn ghost" onclick="tqSheetClose()">Keep it</button>`);
+window.tqChDelete=id=>popup({icon:'🗑',danger:true,title:'Delete this post?',msg:'Subscribers will no longer see it.',ok:'Delete post',cancel:'Cancel',onOk:()=>tqChDeleteGo(id)});
 window.tqChDeleteGo=async id=>{closeSheet();try{await api('channel_delete',{id});toast('Post deleted');tqChannelOpen();}
  catch(e){toast('Delete failed');}};
 window.tqChannelSearchSheet=()=>sheet(`<h2>Search channel posts</h2>
@@ -1132,15 +1151,16 @@ window.tqChannelInfo=async()=>{try{const j=await api('channel_open');channel=j.c
  <div class="tq-user" style="font-size:16px">@${esc(ch.handle)}</div>
  <div style="color:#a9bfa9;margin-top:4px">${ch.subscribers} subscribers</div>
  ${ch.bio?`<p class="tq-prof-bio" dir="auto">${esc(ch.bio)}</p>`:''}
- <p class="tq-hint">Owner and admins post · students read and react 🤲❤️👍 · comments are off for now</p></div>
+ <p class="tq-hint" dir="auto">مدیر مدرسه · عزت الله متواضع</p><p class="tq-hint">مدیر مدرسه و ادمین‌ها پست می‌کنند · شاگردان می‌خوانند و واکنش می‌دهند 🤲❤️👍 · comments are off for now</p></div>
  ${ch.joined?`<button class="tq-btn ghost" onclick="tqSheetClose();tqChMute()">${ch.muted?'🔔 Unmute channel':'🔕 Mute channel'}</button>`
   :'<button class="tq-btn" onclick="tqSheetClose();tqChJoin()">JOIN CHANNEL</button>'}
+ ${ch.is_owner?'':'<button class="tq-btn" onclick="tqSheetClose();tqAskOwner()">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button>'}
  <button class="tq-btn ghost" onclick="tqChShareChannel()">🔗 Share channel link</button>
  <button class="tq-btn ghost" onclick="tqChannelSearchSheet()">🔍 Search posts</button>
  <div class="tq-sect">Admins</div>
- <div class="tq-member">${avatar(ownerInfo?ownerInfo.owner_name:'Owner',ownerInfo&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}
-  <span class="tq-grow"><span class="nm">${esc(ownerInfo?ownerInfo.owner_name:'Owner')}</span>
-  <div class="sub">@tafhimulquran · Owner 🕌</div></span></div>
+ <div class="tq-member">${avatar(MGR_NAME,ownerInfo&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}
+  <span class="tq-grow"><span class="nm">${esc(MGR_NAME)}</span>
+  <div class="sub">@tafhimulquran · مدیر مدرسه 🕌</div></span></div>
  ${chAdmins.map(u=>`<div class="tq-member"><span class="tq-tap" onclick="tqPersonById(${u.id})">${avatar(u.name,u.avatar,44)}</span>
   <span class="tq-grow"><span class="nm">${esc(u.name)}</span><div class="sub">@${esc(u.username||'')} · admin ⭐</div></span>
   ${ch.is_owner?`<button class="tq-icon" onclick="tqChAdminRemove(${u.id})" aria-label="Remove admin">✕</button>`:''}</div>`).join('')}
@@ -1156,7 +1176,7 @@ window.tqChannelInfo=async()=>{try{const j=await api('channel_open');channel=j.c
  <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);};
 window.tqChShareChannel=async()=>{closeSheet();const url=location.origin+location.pathname+'?channel=1';
  try{if(navigator.share){await navigator.share({title:channel.name,text:'📣 '+channel.name+' @'+channel.handle,url});return;}}catch(e){}
- try{await navigator.clipboard.writeText(url);toast('Channel link copied 🔗');}catch(e){toast(url);}};
+ try{await navigator.clipboard.writeText(url);toast('Channel link copied 🔗');}catch(e){popup({icon:'🔗',title:'Copy this link',msg:url,ok:'OK'});}};
 window.tqChAdminAdd=async()=>{try{const j=await api('channel_admin_add',{username:$('chAdminUser').value});
  toast(j.admin.name+' is now channel admin ⭐');tqChannelInfo();}
  catch(e){toast(e.message==='no-user'?'No person with that @username':'Could not add admin');}};
