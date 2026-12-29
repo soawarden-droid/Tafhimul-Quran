@@ -107,14 +107,14 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 
 
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۳۶ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۳۷ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
 <section class="sections" aria-label="بخش‌ها"><h2>🌙 بخش‌ها</h2><div class="secgrid" id="secgrid"></div></section>
 <section class="libcard" onclick="openLibrary()" aria-label="کتابخانهٔ دارالحفاظ"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۳۶ (tq-v36)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر/کشور تقریبی، بدون نام و بدون موقعیت دقیق.</div><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۳۷ (tq-v37)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر تقریبی، بدون نام و موقعیت دقیق؛ مدیرها دستگاه‌ها را می‌بینند.</div><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null;
@@ -323,13 +323,13 @@ if(!kt||!d||!d.date||d.date>=kt){if(d&&kt&&d.date>=kt)hideOfflineBar();return;}
 if(navigator.onLine){el.innerHTML='🌙 در حال تازه‌سازی… درس‌های امروز در راه است.';el.style.display='block';
 clearTimeout(staleTimer);staleTimer=setTimeout(()=>loadAll(),12000);}
 else{el.innerHTML='📴 انترنت نیست — آخرین درس ذخیره‌شده ('+(d.label||d.date)+') را می‌خوانی. وقتی انترنت آمد 🔄 تازه کن را بزن.';el.style.display='block';}}
-// tq-v36 AUTOMATIC UPDATE (root fix): root '/' was CDN-cached and the old
+// tq-v37 AUTOMATIC UPDATE (root fix): root '/' was CDN-cached and the old
 // تازه کن only re-fetched lessons — the page itself never updated, so Zain
 // stayed on the old نسخه. Now: version.json (network-only, no-store) is
 // checked on open/focus/online/every 60s; a newer server version clears
 // Cache Storage, updates the SW and reloads to ?v=<server> by itself.
 // localStorage (chat sign-in, stats unlock, progress) is NEVER cleared.
-const TQ_VERSION=36;let tqUpdating=false,tqLastVerCheck=0;
+const TQ_VERSION=37;let tqUpdating=false,tqLastVerCheck=0;
 async function tqServerVersion(){const ctl=('AbortController' in window)?new AbortController():null;
 const t=ctl?setTimeout(()=>ctl.abort(),8000):null;
 try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});
@@ -437,19 +437,43 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
 addEventListener('appinstalled',()=>document.getElementById('install').style.display='none');
 showInstall();
 
-// tq-v31 anonymous device counting + Zain-only private stats.
-// Random id stays on this phone; server stores only its hash.
-function tqDeviceId(){try{let d=localStorage.getItem('tq-device-id');if(!d){d=(crypto.randomUUID?crypto.randomUUID():'d'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));localStorage.setItem('tq-device-id',d);}return d;}catch(e){return '';}}
+// tq-v37 professional anonymous analytics (Plausible/GA style):
+// stable device identity (localStorage + 1-year cookie, whichever
+// survives), one app-open per session, bots/headless/localhost and
+// ?notrack=1 never count. Server stores only the id hash.
+function tqNoTrack(){try{
+if(/[?&]notrack=1/.test(location.search))localStorage.setItem('tq_notrack','1');
+if(localStorage.getItem('tq_notrack')==='1')return true;
+if(navigator.webdriver)return true;
+if(/headless|bot|crawl|spider|lighthouse/i.test(navigator.userAgent))return true;
+if(location.protocol==='file:'||/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname))return true;
+}catch(e){}return false;}
+function tqCookieId(){try{const m=document.cookie.match(/(?:^|; )tq-device-id=([^;]+)/);return m?decodeURIComponent(m[1]):'';}catch(e){return '';}}
+function tqDeviceId(){try{
+let d=localStorage.getItem('tq-device-id')||tqCookieId();
+if(!d)d=(crypto.randomUUID?crypto.randomUUID():'d'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
+localStorage.setItem('tq-device-id',d);
+document.cookie='tq-device-id='+encodeURIComponent(d)+';max-age='+(365*86400)+';path=/;SameSite=Lax';
+return d;}catch(e){return '';}}
+function tqSessionId(){try{let s=sessionStorage.getItem('tq-session-id');
+if(!s){s=(crypto.randomUUID?crypto.randomUUID():'s'+Date.now().toString(36)+Math.random().toString(36).slice(2));sessionStorage.setItem('tq-session-id',s);}
+return s;}catch(e){return '';}}
 function tqPlatform(){const ua=navigator.userAgent;if(/iphone|ipad|ipod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1))return 'ios';if(/android/i.test(ua))return 'android';return 'desktop';}
-function tqPing(section){try{const key='tq-ping36-'+section+'-'+new Date().toISOString().slice(0,10);if(localStorage.getItem(key))return;localStorage.setItem(key,'1');
-fetch('api/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:tqDeviceId(),platform:tqPlatform(),section}),keepalive:true}).catch(()=>{});}catch(e){}}
+function tqPing(section){try{
+if(section==='today')return; // app-open already counted; no double
+if(tqNoTrack())return;
+const key='tq-ping37-'+section;
+if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');
+const hd={'Content-Type':'application/json'};
+const tok=localStorage.getItem('tq-stats-token');if(tok)hd['x-tq-stats-token']=tok;
+fetch('api/stats',{method:'POST',headers:hd,body:JSON.stringify({device:tqDeviceId(),session:tqSessionId(),platform:tqPlatform(),section}),keepalive:true}).catch(()=>{});}catch(e){}}
 tqPing('app');
 // v35: stats open with the shared manager code (Zain + brother). The
 // server gives this device a signed unlock token (~30 days) kept here;
 // no Chat sign-in needed. Zain's account is still an extra road.
 function tqStatsHeaders(){const h={};const t=localStorage.getItem('tq-token');if(t)h.Authorization='Bearer '+t;
 const u=localStorage.getItem('tq-stats-token');if(u)h['x-tq-stats-token']=u;return h;}
-async function tqStatsFetch(){const h=tqStatsHeaders();if(!h.Authorization&&!h['x-tq-stats-token'])return null;
+async function tqStatsFetch(){const h=tqStatsHeaders();h['x-tq-device']=tqDeviceId();if(!h.Authorization&&!h['x-tq-stats-token'])return null;
 try{const r=await fetch('api/stats',{headers:h});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 window._tqIsZain=false;
 async function tqStatsProbe(){const h=tqStatsHeaders();const b=document.getElementById('statsBtn');
@@ -468,7 +492,7 @@ addEventListener('tq-auth',tqStatsProbe);
 async function tqAdminEntry(){
 if(await tqStatsProbe()){openStats();return;}
 const code=prompt('🔒 کد مدیر را وارد کن:');if(!code)return;
-try{const r=await fetch('api/stats',{method:'POST',headers:{'Content-Type':'application/json',...tqStatsHeaders()},body:JSON.stringify({action:'unlock',code})});
+try{const r=await fetch('api/stats',{method:'POST',headers:{'Content-Type':'application/json',...tqStatsHeaders()},body:JSON.stringify({action:'unlock',code,device:tqDeviceId()})});
 const d=await r.json().catch(()=>({}));
 if(r.ok&&d.ok&&d.token){try{localStorage.setItem('tq-stats-token',d.token);}catch(e){}
 await tqStatsProbe();openStats();}
@@ -486,11 +510,15 @@ const names={app:'باز کردن برنامه',today:'امروز',quran:'قرآ
 const countries={AF:'افغانستان',IR:'ایران',PK:'پاکستان',TJ:'تاجیکستان',UZ:'ازبکستان',TM:'ترکمنستان',AE:'امارات',SA:'عربستان',TR:'ترکیه',DE:'آلمان',GB:'بریتانیا',US:'امریکا',CA:'کانادا',AU:'آسترالیا',SE:'سویدن',NL:'هالند',FR:'فرانسه',IT:'ایتالیا',ES:'اسپانیا',RU:'روسیه',IN:'هند',QA:'قطر',KW:'کویت',CH:'سویس',AT:'اتریش',BE:'بلجیم',NO:'ناروی',DK:'دنمارک',FI:'فنلند'};
 const ctry=c=>countries[c]||c||'نامعلوم';
 const plat={ios:'آیفون',android:'اندروید',desktop:'کمپیوتر',other:'دیگر'};
-const rows=(d.devices||[]).map((x,i)=>'<div style="border-top:1px solid #c9a45c33;padding:9px 0">'
-+'<b>'+fa(i+1)+'. '+esc(x.device_label||plat[x.platform]||x.platform||'دستگاه')+'</b> · '+esc(x.browser||'')+'<br>'
-+'📍 '+esc(x.city||'شهر نامعلوم')+(x.region&&x.region!==x.city?'، '+esc(x.region):'')+'، '+esc(ctry(x.country))+' <span style="opacity:.6">(تقریبی)</span><br>'
+const rows=(d.devices||[]).map(x=>'<div style="border-top:1px solid #c9a45c33;padding:9px 0">'
++'<b>#'+esc(x.code||'----')+' · '+esc(x.device_label||plat[x.platform]||x.platform||'دستگاه')+'</b> · '+esc(x.browser||'')
++(x.manager?' <span style="background:#c9a45c;color:#07201a;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:800">👑 مدیر</span>':'')
++(x.is_this?' <span style="border:1px solid #c9a45c;color:#e8cf96;border-radius:99px;padding:1px 9px;font-size:12px">این دستگاه</span>':'')+'<br>'
++'📍 '+esc(x.city||'شهر نامعلوم')+(x.region&&x.region!==x.city?'، '+esc(x.region):'')+'، '+esc(ctry(x.country))+' <span style="opacity:.6">(تقریبی)</span>'
++(x.masked_ip?' · <span dir="ltr">'+esc(x.masked_ip)+'</span>':'')+'<br>'
 +'<span style="opacity:.8;font-size:13px">اولین بار: '+esc(x.first_seen||'—')+' · آخرین بار: '+esc(x.last_seen||'—')
-+' · '+fa(x.days_active)+' روز فعال · '+fa(x.opens)+' بار باز شده<br>بخش‌ها: '+esc((x.sections||[]).map(z=>names[z]||z).join('، '))+'</span></div>').join('');
++' · '+fa(x.days_active)+' روز فعال · '+fa(x.opens)+' بار باز شده'
++((x.sections||[]).length?'<br>بخش‌ها: '+esc(x.sections.map(z=>names[z]||z).join('، ')):'')+'</span></div>').join('');
 p.innerHTML='<b style="color:#e8cf96">📊 آمار خصوصی — فقط با کد مدیر</b><br>'
 +'همهٔ دستگاه‌ها: <b>'+fa(st.total_devices)+'</b><br>امروز: <b>'+fa(st.today_devices)+'</b> · ۷ روز گذشته: <b>'+fa(st.week_devices)+'</b><br>'
 +'آیفون: <b>'+fa(st.ios_devices)+'</b> · اندروید: <b>'+fa(st.android_devices)+'</b> · کمپیوتر: <b>'+fa(st.desktop_devices)+'</b><br>'
@@ -499,11 +527,11 @@ p.innerHTML='<b style="color:#e8cf96">📊 آمار خصوصی — فقط با �
 +((d.by_platform||[]).length?'<b>دستگاه‌ها:</b> '+(d.by_platform||[]).map(x=>esc(plat[x.platform]||x.platform)+' '+fa(x.devices)).join(' · ')+'<br>':'')
 +'<br><b>بخش‌ها:</b><br>'+((d.sections||[]).map(x=>(names[x.section]||x.section)+': '+fa(x.devices)+' دستگاه').join('<br>'))
 +'<br><br><b>هر دستگاه:</b>'+(rows||'<br>هنوز دستگاهی ثبت نشده.')
-+'<br><span style="opacity:.65;font-size:13px">شمارش از '+(st.counting_since||'امروز')+' شروع شده. آمار ناشناس برای بهبود برنامه — شهر/کشور تقریبی، بدون نام و بدون موقعیت دقیق. VPN می‌تواند شهر را غلط نشان بدهد. یک نفر با دو تلفون = دو دستگاه.</span><br><button onclick="tqStatsLock()" style="margin-top:10px;background:none;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:6px 18px;font:inherit;font-size:13px;cursor:pointer">🔒 بستن روی این دستگاه</button>';
++'<br><span style="opacity:.65;font-size:13px">شمارش از '+(st.counting_since||'امروز')+' شروع شده. آمار ناشناس برای بهبود برنامه — شهر تقریبی، بدون نام و موقعیت دقیق؛ مدیرها دستگاه‌ها را می‌بینند. VPN می‌تواند شهر را غلط نشان بدهد. یک نفر با دو تلفون = دو دستگاه.</span><br><button onclick="tqStatsLock()" style="margin-top:10px;background:none;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:6px 18px;font:inherit;font-size:13px;cursor:pointer">🔒 بستن روی این دستگاه</button>';
 p.scrollIntoView({behavior:'smooth',block:'center'});}
 if('serviceWorker' in navigator){let swReg=null;
 function tqSwCheck(){if(swReg&&navigator.onLine)swReg.update().catch(()=>{});}
-navigator.serviceWorker.register('sw.js?v=36').then(r=>{swReg=r;tqSwCheck();
+navigator.serviceWorker.register('sw.js?v=37').then(r=>{swReg=r;tqSwCheck();
 r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{
 if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'tq-skip-waiting'});});});}).catch(()=>{});
 setInterval(tqSwCheck,180000);
@@ -534,11 +562,11 @@ window.__tqChatPending=false;window.__tqChatLoading=false;
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">Opening Chat…</h2><p class="muted">One moment — connecting 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">Back to lessons</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=36&retry='+Date.now();
+ const sc=document.createElement('script');sc.src='js/chat.js?v=37&retry='+Date.now();
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='Chat could not load — check internet, then tap Chat again.';};
  document.body.appendChild(sc);
  setTimeout(()=>{const w=document.getElementById('tqChatWait');
   if(w&&window.__tqChatPending)w.textContent='Still loading… weak internet. Please wait a little.';},6000);};
-</script><script src="js/chat.js?v=36"></script></body></html>
+</script><script src="js/chat.js?v=37"></script></body></html>
