@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — private device statistics (tq-v39).
+// دارالحفاظ تفهیم القرآن — private device statistics (tq-v40).
 // Readable ONLY with the shared manager code (Zain + his brother, whoever
 // has the code) or Zain's own chat account (@zain / his email / pinned id).
 // Students without the code get 401/403 and no numbers.
@@ -57,7 +57,7 @@ function uaLabels(ua) {
   return { platform: idf.platform !== 'other' ? idf.platform : platform, device: idf.name, browser, identify: idf };
 }
 
-// ---- Exact phone identification (tq-v39) ----
+// ---- Exact phone identification (tq-v40) ----
 // Client Hints model (Android Chrome high-entropy) wins; UA parse is the
 // fallback. Codes map to marketing names; unknown code = brand + code,
 // never a fake name. Apple exposes no iPhone model: iPhone + iOS version.
@@ -256,6 +256,83 @@ function maskedIp(req) {
   if (ip.includes(':')) { const p = ip.split(':').filter(Boolean); if (p.length >= 2) return p[0] + ':' + p[1] + '::x'; }
   return null;
 }
+
+// ---- v40 VPN / real-place verdict (honest signals, never certain) ----
+// Three signals: (1) IP intelligence proxy/hosting flags from ip-api.com
+// (free, no key; 2s timeout, fail-open unknown; verdict cached 24h by
+// hashed IP, full IP never stored), (2) phone timezone vs IP country,
+// (3) Vercel IP country/city. Behind a VPN the real place CANNOT be
+// known without GPS, and we never ask GPS: verdict is only
+// vpn-likely / looks-real / unknown.
+const TZ_COUNTRY = {
+  'Asia/Kabul':'AF','Asia/Tehran':'IR','Asia/Karachi':'PK','Asia/Dushanbe':'TJ',
+  'Asia/Tashkent':'UZ','Asia/Ashgabat':'TM','Asia/Dubai':'AE','Asia/Riyadh':'SA',
+  'Asia/Qatar':'QA','Asia/Kuwait':'KW','Asia/Baghdad':'IQ','Asia/Istanbul':'TR',
+  'Europe/Istanbul':'TR','Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Dhaka':'BD',
+  'Asia/Almaty':'KZ','Asia/Bishkek':'KG','Asia/Baku':'AZ','Asia/Yerevan':'AM',
+  'Asia/Tbilisi':'GE','Europe/London':'GB','Europe/Dublin':'IE','Europe/Berlin':'DE',
+  'Europe/Paris':'FR','Europe/Madrid':'ES','Europe/Rome':'IT','Europe/Amsterdam':'NL',
+  'Europe/Brussels':'BE','Europe/Vienna':'AT','Europe/Zurich':'CH','Europe/Stockholm':'SE',
+  'Europe/Oslo':'NO','Europe/Copenhagen':'DK','Europe/Helsinki':'FI','Europe/Warsaw':'PL',
+  'Europe/Prague':'CZ','Europe/Budapest':'HU','Europe/Bucharest':'RO','Europe/Sofia':'BG',
+  'Europe/Athens':'GR','Europe/Lisbon':'PT','Europe/Moscow':'RU','Europe/Kyiv':'UA',
+  'Europe/Kiev':'UA','America/New_York':'US','America/Chicago':'US','America/Denver':'US',
+  'America/Phoenix':'US','America/Los_Angeles':'US','America/Anchorage':'US',
+  'Pacific/Honolulu':'US','America/Toronto':'CA','America/Vancouver':'CA',
+  'America/Winnipeg':'CA','America/Montreal':'CA','Australia/Sydney':'AU',
+  'Australia/Melbourne':'AU','Australia/Perth':'AU','Australia/Brisbane':'AU',
+  'Pacific/Auckland':'NZ','Asia/Tokyo':'JP','Asia/Seoul':'KR','Asia/Shanghai':'CN',
+  'Asia/Hong_Kong':'HK','Asia/Singapore':'SG','Asia/Kuala_Lumpur':'MY',
+  'Asia/Jakarta':'ID','Asia/Bangkok':'TH','Asia/Manila':'PH',
+};
+function vpnVerdict({ country, tz, intel } = {}) {
+  const signals = [];
+  const tzCountry = TZ_COUNTRY[String(tz || '')] || null;
+  if (intel && intel.proxy) signals.push('ip-proxy');
+  if (intel && intel.hosting) signals.push('ip-hosting');
+  if (country && tzCountry && tzCountry !== country) signals.push('tz-mismatch');
+  if (signals.length) return { verdict: 'vpn', signals };
+  if (country && tzCountry && tzCountry === country) {
+    signals.push('tz-match');
+    if (intel) signals.push('no-vpn-flags');
+    return { verdict: 'real', signals };
+  }
+  return { verdict: 'unknown', signals: ['missing-signals'] };
+}
+let _intel = null; // test injection
+async function ipIntel(ip) {
+  if (!ip || !/^[\d.:a-fA-F]+$/.test(ip)) return null;
+  if (_intel) { try { return await _intel(ip); } catch (e) { return null; } }
+  const ih = hash('tq-ip:' + ip);
+  try {
+    const cached = await sql(`SELECT proxy,hosting,mobile FROM tq_ip_cache
+      WHERE ip_hash=$1 AND checked_at>now()-interval '24 hours'`, [ih]);
+    if (cached[0]) return { proxy: !!cached[0].proxy, hosting: !!cached[0].hosting, mobile: !!cached[0].mobile };
+  } catch (e) { /* cache is best-effort */ }
+  let intel = null;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2000);
+    const r = await fetch('http://ip-api.com/json/' + encodeURIComponent(ip) +
+      '?fields=status,proxy,hosting,mobile', { signal: ctl.signal });
+    clearTimeout(timer);
+    const j = await r.json().catch(() => null);
+    if (j && j.status === 'success')
+      intel = { proxy: !!j.proxy, hosting: !!j.hosting, mobile: !!j.mobile };
+  } catch (e) { intel = null; } // fail-open: unknown, never block the ping
+  if (intel) try {
+    await sql(`INSERT INTO tq_ip_cache(ip_hash,proxy,hosting,mobile,checked_at)
+      VALUES($1,$2,$3,$4,now()) ON CONFLICT(ip_hash) DO UPDATE SET
+      proxy=EXCLUDED.proxy,hosting=EXCLUDED.hosting,mobile=EXCLUDED.mobile,checked_at=now()`,
+      [ih, intel.proxy, intel.hosting, intel.mobile]);
+  } catch (e) {}
+  return intel;
+}
+function rawIp(req) {
+  const h = (req && req.headers) || {};
+  return String(h['x-forwarded-for'] || h['x-real-ip'] || '').split(',')[0].trim() || null;
+}
+
 // Short stable public code per device, e.g. #K7F2 — same device, same code.
 function deviceCode(deviceHash) {
   const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -288,6 +365,13 @@ async function ensure() {
   await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS model_code TEXT`);
   await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS model_name TEXT`);
   await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS os_label TEXT`);
+  // v40 VPN verdict: phone timezone + verdict + signal labels only.
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS tz TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS vpn_verdict TEXT`);
+  await sql(`ALTER TABLE tq_device_stats ADD COLUMN IF NOT EXISTS vpn_signals TEXT`);
+  await sql(`CREATE TABLE IF NOT EXISTS tq_ip_cache(ip_hash TEXT PRIMARY KEY,
+    proxy BOOLEAN, hosting BOOLEAN, mobile BOOLEAN,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await purgeFakeOnce();
   ready = true;
 }
@@ -419,7 +503,15 @@ module.exports = async (req, res) => {
       const region = clean(h['x-vercel-ip-country-region']);
       const city = clean(h['x-vercel-ip-city']);
       const mip = maskedIp(req);
+      const tz = /^[A-Za-z_]+\/[A-Za-z_+-]+$/.test(String(b.tz || '')) ? String(b.tz) : null;
       await ensure();
+      // VPN verdict on app-open only (cache makes repeats cheap anyway).
+      let vv = { verdict: null, signals: null };
+      if (section === 'app') {
+        const intel = await ipIntel(rawIp(req));
+        const v = vpnVerdict({ country, tz, intel });
+        vv = { verdict: v.verdict, signals: v.signals.join(',') };
+      }
       const dh = hash('tq-stats-v1:' + device);
       // Already-unlocked manager phone pinging = manager device.
       if (validUnlockToken(h['x-tq-stats-token'])) await markManager(device);
@@ -433,8 +525,8 @@ module.exports = async (req, res) => {
           [dh, hash('tq-session:' + session), section]);
         if (!ins || !ins.length) countOpen = 0;
       }
-      await sql(`INSERT INTO tq_device_stats(device_hash,day,platform,section,opens,browser,device_label,country,region,city,masked_ip,brand,model_code,model_name,os_label)
-        VALUES($1,CURRENT_DATE,$2,$3,$9,$4,$5,$6,$7,$8,$10,$11,$12,$13,$14)
+      await sql(`INSERT INTO tq_device_stats(device_hash,day,platform,section,opens,browser,device_label,country,region,city,masked_ip,brand,model_code,model_name,os_label,tz,vpn_verdict,vpn_signals)
+        VALUES($1,CURRENT_DATE,$2,$3,$9,$4,$5,$6,$7,$8,$10,$11,$12,$13,$14,$15,$16,$17)
         ON CONFLICT(device_hash,day,section)
         DO UPDATE SET opens=tq_device_stats.opens+$9, platform=EXCLUDED.platform,
           browser=EXCLUDED.browser, device_label=EXCLUDED.device_label,
@@ -445,9 +537,12 @@ module.exports = async (req, res) => {
           brand=COALESCE(EXCLUDED.brand,tq_device_stats.brand),
           model_code=COALESCE(EXCLUDED.model_code,tq_device_stats.model_code),
           model_name=COALESCE(EXCLUDED.model_name,tq_device_stats.model_name),
-          os_label=COALESCE(EXCLUDED.os_label,tq_device_stats.os_label)`,
+          os_label=COALESCE(EXCLUDED.os_label,tq_device_stats.os_label),
+          tz=COALESCE(EXCLUDED.tz,tq_device_stats.tz),
+          vpn_verdict=COALESCE(EXCLUDED.vpn_verdict,tq_device_stats.vpn_verdict),
+          vpn_signals=COALESCE(EXCLUDED.vpn_signals,tq_device_stats.vpn_signals)`,
         [dh, platform, section, lab.browser, idf.name, country, region, city, countOpen, mip,
-         idf.brand, idf.model_code, idf.model_name, idf.os]);
+         idf.brand, idf.model_code, idf.model_name, idf.os, tz, vv.verdict, vv.signals]);
       return res.status(200).json({ ok: true });
     }
     if (req.method === 'GET') {
@@ -476,7 +571,7 @@ module.exports = async (req, res) => {
         FROM tq_device_stats GROUP BY section ORDER BY devices DESC`);
       // One row per anonymous device: latest labels/place + history summary.
       const devicesRaw = await sql(`WITH latest AS (
-          SELECT DISTINCT ON (device_hash) device_hash, platform, browser, device_label, country, region, city, masked_ip, brand, model_code, model_name, os_label
+          SELECT DISTINCT ON (device_hash) device_hash, platform, browser, device_label, country, region, city, masked_ip, brand, model_code, model_name, os_label, tz, vpn_verdict, vpn_signals
           FROM tq_device_stats ORDER BY device_hash, day DESC, (model_name IS NOT NULL) DESC, (city IS NOT NULL) DESC),
         hist AS (
           SELECT device_hash, MIN(day)::text AS first_seen, MAX(day)::text AS last_seen,
@@ -484,7 +579,7 @@ module.exports = async (req, res) => {
             COALESCE(SUM(CASE WHEN section='app' THEN opens ELSE 0 END),0)::int AS opens,
             ARRAY_AGG(DISTINCT section) AS sections
           FROM tq_device_stats GROUP BY device_hash)
-        SELECT l.device_hash, l.platform, l.browser, l.device_label, l.country, l.region, l.city, l.masked_ip, l.brand, l.model_code, l.model_name, l.os_label,
+        SELECT l.device_hash, l.platform, l.browser, l.device_label, l.country, l.region, l.city, l.masked_ip, l.brand, l.model_code, l.model_name, l.os_label, l.tz, l.vpn_verdict, l.vpn_signals,
           h.first_seen, h.last_seen, h.days_active, h.opens, h.sections,
           (m.device_hash IS NOT NULL) AS manager
         FROM latest l JOIN hist h ON h.device_hash=l.device_hash
@@ -528,7 +623,9 @@ module.exports = async (req, res) => {
           FROM tq_device_stats ORDER BY device_hash, day DESC, (city IS NOT NULL) DESC)
         SELECT platform, COUNT(*)::int AS devices
         FROM latest GROUP BY platform ORDER BY devices DESC`);
-      return res.status(200).json({ ok: true, stats: r[0] || {}, sections: secs,
+      const statsOut = r[0] || {};
+      statsOut.vpn_devices = devices.filter(d => d.vpn_verdict === 'vpn').length;
+      return res.status(200).json({ ok: true, stats: statsOut, sections: secs,
         devices, by_country: byCountry, by_city: byCity, by_platform: byPlatform, purge });
     }
     return res.status(405).json({ error: 'method' });
@@ -537,4 +634,5 @@ module.exports = async (req, res) => {
   }
 };
 module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash, uaLabels, clean, isBot, maskedIp, deviceCode, identifyDevice, lookupModel,
-  makeUnlockToken, validUnlockToken, resetRate() { _fails.clear(); } };
+  makeUnlockToken, validUnlockToken, resetRate() { _fails.clear(); },
+  vpnVerdict, TZ_COUNTRY, setIntel(fn) { _intel = fn; } };
