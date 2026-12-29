@@ -1,11 +1,11 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v35)
-// NETWORK-FIRST lesson data + shell (tq-v33 fix): cache-first data showed
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v36)
+// NETWORK-FIRST lesson data + shell (tq-v36 fix): cache-first data showed
 // Saturday's lessons on Sunday. Online, fresh data always wins; offline or
-// slow (>4s), the cached copy serves: today + previous days (archive),
+// offline/fail/>8s, the cached copy serves: today + previous days (archive),
 // aqeedah, exam, curriculum and all 32 Siraj pages read offline after one
 // online open. Images stay cache-first with background revalidation.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v35';
+const C = 'tq-v36';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
@@ -43,6 +43,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('message', e => {
   if (!e.data) return;
   if (e.data.type === 'tq-skip-waiting') self.skipWaiting();
+  if (e.data.type === 'tq-clear-caches') {
+    e.waitUntil((async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    })());
+  }
   if (e.data.type === 'tq-refresh-data') {
     e.waitUntil((async () => {
       const cache = await caches.open(C);
@@ -91,12 +97,23 @@ self.addEventListener('fetch', e => {
   const key = url.origin + url.pathname;
   const isNav = req.mode === 'navigate';
 
-  const isShell = isNav || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/js/chat.js');
+  // version.json: NETWORK-ONLY, never cached, no fallback copy — it is the
+  // truth the page uses to auto-update. Offline = 503 so page knows.
+  if (url.pathname.endsWith('/version.json')) {
+    e.respondWith((async () => {
+      try { return await fetch(url.href, { cache: 'no-store' }); }
+      catch (err) { return new Response(JSON.stringify({ error: 'offline' }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } }); }
+    })());
+    return;
+  }
+  const isShell = isNav || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/js/chat.js') || url.pathname.endsWith('/manifest.webmanifest');
   e.respondWith((async () => {
     const cache = await caches.open(C);
     // SHELL IS NETWORK-FIRST: cache-first shell trapped phones
     // on the old page — new buttons never arrived and ?v= links were ignored.
-    // Online: fresh index/chat.js always. Offline/slow (>6s): cached shell,
+    // Online: fresh index/chat.js always (wait up to 8s). Cache ONLY on
+    // offline/fail/>8s — no stale shell winning on a slow network.
     // and the page auto-reloads once fresh shell lands (v33 self-heal).
     if (isShell) {
       const shellKey = isNav ? new URL('index.html', self.location.href).href : key;
@@ -104,7 +121,7 @@ self.addEventListener('fetch', e => {
       try {
         const r = await Promise.race([
           netP,
-          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 6000))
+          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 8000))
         ]);
         if (r && r.ok) { e.waitUntil(cache.put(shellKey, r.clone())); return r; }
         throw new Error('bad');
