@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — private device statistics (tq-v33).
+// دارالحفاظ تفهیم القرآن — private device statistics (tq-v34).
 // ONLY Zain may read them: a valid chat session whose account is Zain's
 // (@zain / his email / pinned user id). The madrasa owner account and
 // students get 403 — owner transfer to his brother does not move stats.
@@ -66,16 +66,40 @@ async function authUser(req) {
   const r = await sql(`SELECT u.id,u.email,u.username,u.name FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`, [hash(t)]);
   return r[0] || null;
 }
+// v34: Zain's button did not show — his chat account may use his other
+// email or a different @username (email is optional in chat). Accept both
+// of his known emails + @zain, OR the pinned account, OR a one-time claim
+// code given to Zain alone (hash only here; burned after first use, with
+// a fail lockout). Students and the madrasa owner still get 403.
+const ZAIN_EMAILS = ['soawarden@gmail.com', 'novazaynny@gmail.com'];
+const CLAIM_HASH = 'b1c8475c0587e6f8f6d6e4bb5de90eb6f4f5507e20a40da90be73a1e87a883db';
 async function isZain(me) {
   if (!me) return false;
   const pin = await sql(`SELECT v FROM tq_settings WHERE k='stats_user_id'`);
-  if (pin[0] && pin[0].v) return String(me.id) === String(pin[0].v);
+  if (pin[0] && pin[0].v && String(me.id) === String(pin[0].v)) return true;
   const wantUser = (process.env.TAFHIM_STATS_USERNAME || 'zain').trim().toLowerCase();
-  const wantEmail = (process.env.TAFHIM_STATS_EMAIL || 'soawarden@gmail.com').trim().toLowerCase();
+  const emails = (process.env.TAFHIM_STATS_EMAIL || ZAIN_EMAILS.join(',')).split(',').map(x => x.trim().toLowerCase());
   const ok = (me.username && String(me.username).toLowerCase() === wantUser) ||
-             (me.email && String(me.email).toLowerCase() === wantEmail);
-  if (ok) await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_user_id',$1) ON CONFLICT(k) DO NOTHING`, [String(me.id)]);
+             (me.email && emails.includes(String(me.email).toLowerCase()));
+  if (ok) await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(me.id)]);
   return ok;
+}
+async function claimStats(me, code) {
+  const burned = await sql(`SELECT v FROM tq_settings WHERE k='stats_claim_burned'`);
+  if (burned[0] && burned[0].v) return { error: 'claim-used', status: 410 };
+  const lock = await sql(`SELECT v FROM tq_settings WHERE k='stats_claim_lock'`);
+  if (lock[0] && lock[0].v && Date.now() < +lock[0].v) return { error: 'claim-locked', status: 429 };
+  const ok = hash(String(code || '').trim().toUpperCase()) === CLAIM_HASH;
+  if (!ok) {
+    const fails = await sql(`SELECT v FROM tq_settings WHERE k='stats_claim_fails'`);
+    const n = (+(fails[0] && fails[0].v) || 0) + 1;
+    await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_claim_fails',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(n)]);
+    if (n >= 5) await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_claim_lock',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(Date.now() + 3600e3)]);
+    return { error: 'bad-code', status: 403 };
+  }
+  await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(me.id)]);
+  await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_claim_burned','1') ON CONFLICT(k) DO UPDATE SET v='1'`);
+  return { ok: true };
 }
 
 module.exports = async (req, res) => {
@@ -85,6 +109,14 @@ module.exports = async (req, res) => {
       let b = req.body;
       if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
       b = b || {};
+      if (b.action === 'claim') {
+        await ensure();
+        const me = await authUser(req);
+        if (!me) return res.status(401).json({ error: 'login-required' });
+        const r = await claimStats(me, b.code);
+        if (!r.ok) return res.status(r.status).json({ error: r.error });
+        return res.status(200).json({ ok: true, claimed: true, username: me.username || null });
+      }
       const device = String(b.device || '');
       const section = SECTIONS.includes(b.section) ? b.section : 'app';
       if (!/^[A-Za-z0-9-]{16,80}$/.test(device)) return res.status(400).json({ error: 'bad-device' });
@@ -112,7 +144,10 @@ module.exports = async (req, res) => {
       await ensure();
       const me = await authUser(req);
       if (!me) return res.status(401).json({ error: 'login-required' });
-      if (!(await isZain(me))) return res.status(403).json({ error: 'private' });
+      const zain = await isZain(me);
+      if (String((req.query && req.query.probe) || '') === '1')
+        return res.status(200).json({ ok: true, probe: true, is_zain: zain, username: me.username || null });
+      if (!zain) return res.status(403).json({ error: 'private' });
       const r = await sql(`SELECT
         (SELECT COUNT(DISTINCT device_hash) FROM tq_device_stats)::int AS total_devices,
         (SELECT COUNT(DISTINCT device_hash) FROM tq_device_stats WHERE day=CURRENT_DATE)::int AS today_devices,

@@ -207,7 +207,7 @@ function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(
 window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textContent='Please wait…';
  try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkImage(f,320,.82).catch(()=> '');
   const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,email:$('cEmail').value,password:$('cPass').value,avatar}:{identifier:$('cIdent').value,password:$('cPass').value});
-  token=j.token;me=j.user;localStorage.setItem('tq-token',token);startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
+  token=j.token;me=j.user;localStorage.setItem('tq-token',token);dispatchEvent(new Event('tq-auth'));startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
  catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
   toast({'username-exists':'That @username is taken — choose another','username-reserved':'That @username is reserved for the madrasa','email-exists':'That email already has an account — sign in','bad-username':'@username: 3–20 English letters/numbers/_, starting with a letter','bad-email':'That email does not look correct','bad-pass':'Password must be at least 8 characters',wrong:'Username/email or password is wrong',bad:'Write your @username and password',name:'Write your name',slow:'Too many tries — wait a little',server:'Server problem — try again soon'}[e.message]||'No connection — try again');}};
@@ -338,8 +338,12 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
  <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
  <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
+ <div id="tqStatsSlot"></div>
  <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">Sign out</button>
- <button class="tq-ownerlink" onclick="tqOwnerSheet()">Owner</button>`);
+ <button class="tq-ownerlink" onclick="tqOwnerSheet()">Owner</button>`),tqStatsInProfile();
+window.tqStatsInProfile=async()=>{try{const r=await fetch('api/stats?probe=1',{headers:{Authorization:'Bearer '+token}});
+if(!r.ok)return;const d=await r.json();const slot=$('tqStatsSlot');if(!slot||!d.is_zain)return;
+slot.innerHTML='<button class="tq-btn" onclick="tqSheetClose();openStats();document.getElementById(\'statsPanel\').scrollIntoView({behavior:\'smooth\'})">📊 آمار خصوصی</button>';}catch(e){}};
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkImage(f,320,.82);
   const j=await api('profile',{name:$('pName').value,username:$('pUser').value,bio:$('pBio').value,email:$('pEmail').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
@@ -374,7 +378,7 @@ window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
  <p style="color:#a9bfa9;font-size:14px">Only for the madrasa owner. Enter the one-time code. Wrong tries lock this for one hour.</p>
  <input class="tq-field" id="ownCode" placeholder="Owner code" autocomplete="off" autocapitalize="characters" spellcheck="false">
  <button class="tq-btn" onclick="tqOwnerClaim()">Continue</button>`);};
-window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');closeSheet();authView();};
+window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');dispatchEvent(new Event('tq-auth'));closeSheet();authView();};
 window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
  <button style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;flex:1;min-width:0;cursor:pointer" onclick="tqGroupInfo()">
