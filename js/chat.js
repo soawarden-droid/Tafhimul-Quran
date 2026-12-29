@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v55).
+// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v56 resilient weak-net).
 // One small file: auth, private chat, مدیر مدرسه inbox, channel, groups.
 // Backend: api/group.js (unchanged). Token key 'tq-token' (existing
 // accounts like @snow keep working). No inline onclick, no alert().
@@ -11,7 +11,7 @@ const EMOJIS = '😀😁😂🤣😊😍😘😎🤔😴😢😭😡👍👎👏
 const S = {
   token: '', me: null, home: null, stack: [], root: null,
   thread: null, channel: null, posts: [], chAdmins: [], inbox: [],
-  reply: null, edit: null, drafts: {}, searchQ: '', searchUsers: [],
+  reply: null, edit: null, drafts: {}, searchQ: '', searchUsers: [], searchState: '', homeError: null,
   authMode: 'register', pendingManager: false, suppressPop: 0,
   pollT: null, heartT: null, rec: null, chPhoto: null, sheetOpen: false,
   typingSent: 0, listSig: '', msgSig: ''
@@ -34,6 +34,35 @@ async function api(action, data, timeoutMs) {
   if (!r.ok) throw Object.assign(new Error(j.error || ('http' + r.status)), { j, status: r.status });
   return j;
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* v56 resilience: weak internet must not look broken. Network/timeout/5xx
+   auto-retry with 2s/5s/10s backoff BEFORE any banner or error shows.
+   4xx (wrong password, taken name…) never retries. */
+async function apiRetry(action, data, timeoutMs) {
+  const delays = (window.__tcRetryDelays || [2000, 5000, 10000]);
+  let last;
+  for (let i = 0; i <= delays.length; i++) {
+    try { return await api(action, data, timeoutMs); }
+    catch (e) {
+      last = e;
+      const retryable = !e.status || e.status >= 500;
+      if (!retryable || i === delays.length) throw e;
+      await sleep(delays[i]);
+    }
+  }
+  throw last;
+}
+/* cached home/people: show last list instantly, refresh in background */
+function cacheSet(key, val) {
+  try {
+    let txt = JSON.stringify(val);
+    if (txt.length > 400000) { // strip avatars/photos, keep the list shape
+      txt = JSON.stringify(val, (k, v) => (k === 'avatar' || k === 'photo') && typeof v === 'string' && v.length > 2000 ? '' : v);
+    }
+    localStorage.setItem(key, txt);
+  } catch (e) {}
+}
+function cacheGet(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 const ERR = {
   timeout: 'انترنت نیست — اتصال را بررسی کنید و دوباره کوشش کنید',
   wrong: 'نام کاربری یا رمز عبور اشتباه است', 'bad-pass': 'رمز عبور حد اقل ۸ حرف باشد',
@@ -93,6 +122,12 @@ function toast(msg, icon) {
   document.body.appendChild(d);
   requestAnimationFrame(() => d.classList.add('show'));
   setTimeout(() => { d.classList.remove('show'); setTimeout(() => d.remove(), 260); }, 3000);
+}
+const _toastOnceAt = {};
+function toastOnce(key, msg, icon) { // same warning at most once per 60s — no spam
+  const n = Date.now();
+  if (_toastOnceAt[key] && n - _toastOnceAt[key] < 60000) return;
+  _toastOnceAt[key] = n; toast(msg, icon);
 }
 async function copyText(t, okMsg) {
   try { await navigator.clipboard.writeText(t); toast(okMsg || 'کاپی شد ✓'); }
@@ -189,8 +224,8 @@ function injectCss() {
 .tc-toast{pointer-events:none;position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);display:flex;gap:11px;align-items:center;z-index:210;background:linear-gradient(160deg,#123d2bee,#0a271cf2);backdrop-filter:blur(18px);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 18px 13px 13px;border-radius:22px;font-weight:700;box-shadow:0 18px 44px #000c;opacity:0;transition:.25s;max-width:92vw;text-align:center}
 .tc-toast.show{opacity:1;transform:translate(-50%,0)}.tc-toast .ico{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;display:grid;place-items:center;font-weight:900}
 .tc-empty{text-align:center;color:#8fa58f;padding:44px 24px;line-height:1.9}
-.tc-banner{margin:10px 14px;background:linear-gradient(160deg,#6e1b1bee,#471212f2);backdrop-filter:blur(14px);border:1px solid #ff9d9d55;border-radius:18px;box-shadow:0 14px 34px #0008;padding:12px 16px;display:flex;gap:10px;align-items:center}
-.tc-banner button{background:#c9a45c;border:0;border-radius:99px;padding:8px 16px;font:inherit;font-weight:800;cursor:pointer}
+.tc-banner{margin:8px 14px 2px;background:#3d2c10e6;border:1px solid #c9a45c55;border-radius:12px;padding:7px 12px;display:flex;gap:8px;align-items:center;font-size:13px;color:#f0dfae}
+.tc-banner button{background:#c9a45c;border:0;border-radius:99px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex:0 0 auto}
 .tc-prof{flex:1;overflow:auto;padding:20px 18px calc(30px + env(safe-area-inset-bottom))}
 .tc-prof .tc-card{margin:0 auto;text-align:left}
 .tc-avedit{position:relative;width:96px;height:96px;margin:4px auto 6px;display:block;cursor:pointer}
@@ -245,7 +280,7 @@ async function tick() {
   if (!S.root || !S.me || document.hidden) return;
   const v = currentView().name;
   try {
-    if (v === 'list') { if (!S.searchQ) await loadHome(false); }
+    if (v === 'list') { await loadHome(false); }
     else if (v === 'thread') await loadThread(false);
     else if (v === 'channel') await loadChannel(false);
     else if (v === 'inbox') await loadInbox(false);
@@ -382,8 +417,8 @@ async function doAuth() {
 function signOut() {
   const old = S.token;
   S.token = ''; S.me = null; S.home = null; S.thread = null;
-  S.searchQ = ''; S.searchUsers = []; S.reply = null; S.edit = null;
-  try { localStorage.removeItem('tq-token'); localStorage.removeItem('tq-home'); } catch (e) {}
+  S.searchQ = ''; S.searchUsers = []; S.searchState = ''; S.homeError = null; S.reply = null; S.edit = null;
+  try { localStorage.removeItem('tq-token'); localStorage.removeItem('tq-home'); localStorage.removeItem('tq-people'); } catch (e) {}
   closeSheetDom(); stopTimers(); stopRec(true);
   S.authMode = 'register';
   navTo({ name: 'auth' }, true);
@@ -395,17 +430,32 @@ function signOut() {
 }
 
 /* ---------- home / chat list ---------- */
-async function loadHome(first) {
-  try {
-    const j = await api('home');
-    S.home = j; S.me = j.user;
-    if (first) navTo({ name: 'list' }, true);
-    else if (currentView().name === 'list') renderListBody();
-  } catch (e) {
-    if (e.status === 401) { signOutSilent(); return; }
-    if (first) { S.homeError = errText(e); navTo({ name: 'list' }, true); }
-    else throw e;
-  }
+let homeLoading = null;
+function loadHome(first) {
+  if (homeLoading) return homeLoading; // one flight at a time, polls share it
+  homeLoading = (async () => {
+    // cached list first: instant screen on weak net, refresh behind it
+    if (first && !S.home) {
+      const c = cacheGet('tq-home');
+      if (c && c.home && c.home.user) { S.home = c.home; S.me = c.home.user; navTo({ name: 'list' }, true); }
+    }
+    try {
+      const j = await apiRetry('home');
+      S.home = j; S.me = j.user; S.homeError = null; // success ALWAYS clears banner
+      cacheSet('tq-home', { at: Date.now(), home: j });
+      if (currentView().name === 'list' && (first || !$('tcListBody'))) navTo({ name: 'list' }, true);
+      else if (currentView().name === 'list') renderListBody();
+    } catch (e) {
+      if (e.status === 401) { signOutSilent(); return; }
+      // only after 2/5/10s retries: one slim banner, cached list stays usable
+      S.homeError = S.home ? 'انترنت ضعیف است — لیست ذخیره‌شده است' : 'انترنت نیست — دوباره کوشش کنید';
+      toastOnce('net-home', S.homeError, '⚠️');
+      if (currentView().name === 'list' && (first || !$('tcListBody'))) navTo({ name: 'list' }, true);
+      else if (currentView().name === 'list') renderListBody();
+    }
+  })();
+  homeLoading.finally(() => { homeLoading = null; });
+  return homeLoading;
 }
 function signOutSilent() {
   S.token = ''; S.me = null; S.home = null;
@@ -427,7 +477,11 @@ function listBodyHtml() {
   if (S.homeError) html += `<div class="tc-banner"><span class="tc-grow" dir="auto">⚠️ ${esc(S.homeError)}</span><button data-act="retry-home">دوباره کوشش</button></div>`;
   if (S.searchQ) {
     html += `<div class="tc-sec">PEOPLE · مردم</div>`;
-    if (!S.searchUsers.length) html += `<div class="tc-empty">کسی پیدا نشد.<br>نام کاربری را درست بنویسید، مثال @flower123</div>`;
+    if (S.searchState === 'loading' && !S.searchUsers.length)
+      html += `<div class="tc-empty">⏳ در حال جستجو…</div>`;
+    else if (S.searchState === 'error' && !S.searchUsers.length)
+      html += `<div class="tc-empty">⚠️ انترنت ضعیف است — جستجو نشد.<br><button class="tc-btn" style="max-width:220px;margin:12px auto 0" data-act="retry-search">دوباره کوشش</button></div>`;
+    else if (!S.searchUsers.length) html += `<div class="tc-empty">کسی پیدا نشد.<br>نام کاربری را درست بنویسید، مثال @flower123</div>`;
     html += S.searchUsers.map(u => `
       <button class="tc-row" data-act="open-user" data-id="${u.id}">
         ${avatar(u.name, u.avatar, 46, isOnline(u))}
@@ -504,18 +558,36 @@ function renderListBody() {
   if (html === S.listSig) return;
   S.listSig = html; el.innerHTML = html;
 }
-let searchT = null;
+let searchT = null, searchSeq = 0;
 function onSearchInput(v) {
   S.searchQ = v.trim();
   clearTimeout(searchT);
-  if (!S.searchQ) { S.searchUsers = []; renderListBody(); return; }
-  searchT = setTimeout(async () => {
-    try {
-      const j = await api('search_users', { q: S.searchQ.replace(/^@/, '') });
-      S.searchUsers = j.users || [];
-    } catch (e) { S.searchUsers = []; }
-    if (currentView().name === 'list') { S.listSig = ''; renderListBody(); }
-  }, 350);
+  if (!S.searchQ) { S.searchUsers = []; S.searchState = ''; searchSeq++; renderListBody(); return; }
+  // cached people for this exact query show instantly, refresh behind
+  const key = S.searchQ.replace(/^@/, '').toLowerCase();
+  const cached = (cacheGet('tq-people') || {})[key];
+  S.searchUsers = Array.isArray(cached) ? cached : [];
+  S.searchState = 'loading';
+  renderListBody();
+  searchT = setTimeout(() => runSearch(key), 350);
+}
+async function runSearch(key) {
+  const seq = ++searchSeq;
+  try {
+    const j = await apiRetry('search_users', { q: key });
+    if (seq !== searchSeq) return; // newer typing won
+    S.searchUsers = j.users || []; S.searchState = 'done';
+    const all = cacheGet('tq-people') || {};
+    all[key] = S.searchUsers;
+    const keys = Object.keys(all); if (keys.length > 12) delete all[keys[0]];
+    cacheSet('tq-people', all);
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    if (e.status === 401) { signOutSilent(); return; }
+    S.searchState = 'error'; // honest: NOT "nobody found"
+    if (!S.searchUsers.length) toastOnce('net-search', 'انترنت ضعیف است — جستجو دوباره کوشش می‌شود', '⚠️');
+  }
+  if (currentView().name === 'list') { S.listSig = ''; renderListBody(); }
 }
 
 /* ---------- generic thread: p2p | dm (manager) | group ---------- */
@@ -1048,7 +1120,8 @@ async function onAct(act, el) {
     case 'auth-eye': { const p=$('tcPass'); if(p){p.type=p.type==='password'?'text':'password'; el.textContent=p.type==='password'?'👁️':'🙈'; p.focus();} break; }
     case 'use-username': { const i = $('tcUser'); if (i) { i.value = el.dataset.u; onUsernameInput(el.dataset.u); } break; }
     case 'sign-out': signOut(); break;
-    case 'retry-home': S.homeError = null; loadHome(true).catch(e => toast(errText(e))); break;
+    case 'retry-home': S.homeError = null; renderListBody(); loadHome(false); break;
+    case 'retry-search': S.searchState = 'loading'; S.listSig = ''; renderListBody(); runSearch(S.searchQ.replace(/^@/, '').toLowerCase()); break;
     case 'open-profile': closeSheetDom(); navTo({ name: 'profile' }); break;
     case 'open-manager': closeSheetDom(); openManager(); break;
     case 'open-inbox': closeSheetDom(); loadInbox(true).catch(e => toast(errText(e))); break;
@@ -1351,7 +1424,9 @@ window.openChat = function () {
   try { history.pushState({ tc: 1 }, ''); } catch (e) {}
   const params = new URLSearchParams(location.search);
   if (!S.token) { renderAuth(); return; }
-  root.innerHTML = '<div class="tc-empty" style="margin:auto">💬<br>گفتگو باز می‌شود…<br>یک لحظه 🌙</div>';
+  const _c = cacheGet('tq-home');
+  if (_c && _c.home && _c.home.user) { S.home = _c.home; S.me = _c.home.user; renderList(); }
+  else root.innerHTML = '<div class="tc-empty" style="margin:auto">💬<br>گفتگو باز می‌شود…<br>یک لحظه 🌙</div>';
   startTimers();
   loadHome(true).then(async () => {
     if (S.pendingManager) { S.pendingManager = false; openManager(); return; }
@@ -1383,7 +1458,7 @@ window.tqMessageManager = function () {
   if (!S.token) toast('اول حساب بسازید، بعد پیام شما خصوصی به مدیر مدرسه می‌رود 🕌');
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
-window.__tc = { S, signOut, api, openThread, loadHome };
+window.__tc = { S, signOut, api, apiRetry, openThread, loadHome, onSearchInput, runSearch };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => window.openChat(), 0); }
 })();
