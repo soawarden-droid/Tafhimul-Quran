@@ -1,11 +1,11 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v31)
-// NETWORK-FIRST lesson data + shell (tq-v31 fix): cache-first data showed
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v32)
+// NETWORK-FIRST lesson data + shell (tq-v32 fix): cache-first data showed
 // Saturday's lessons on Sunday. Online, fresh data always wins; offline or
 // slow (>4s), the cached copy serves: today + previous days (archive),
 // aqeedah, exam, curriculum and all 32 Siraj pages read offline after one
 // online open. Images stay cache-first with background revalidation.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v31';
+const C = 'tq-v32';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
@@ -41,7 +41,17 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('message', e => {
-  if (e.data && e.data.type === 'tq-skip-waiting') self.skipWaiting();
+  if (!e.data) return;
+  if (e.data.type === 'tq-skip-waiting') self.skipWaiting();
+  if (e.data.type === 'tq-refresh-data') {
+    e.waitUntil((async () => {
+      const cache = await caches.open(C);
+      for (const p of ['data/daily.json', 'data/archive.json']) {
+        const key = new URL(p, self.location.href).href;
+        await revalidate(cache, key, await cache.match(key, { ignoreSearch: true }));
+      }
+    })());
+  }
 });
 
 async function notify(msg) {
@@ -62,7 +72,7 @@ async function revalidate(cache, key, cached) {
       ]);
       await cache.put(key, r);
       if (cached && oldText !== newText) {
-        notify({ type: url.pathname.includes('/data/') ? 'tq-data-updated' : 'tq-shell-updated', path: url.pathname });
+        await notify({ type: url.pathname.includes('/data/') ? 'tq-data-updated' : 'tq-shell-updated', path: url.pathname });
       }
     } else {
       await cache.put(key, r);
@@ -89,33 +99,53 @@ self.addEventListener('fetch', e => {
     // Online: fresh index/chat.js always. Offline/slow (>3.5s): cached shell.
     if (isShell) {
       const shellKey = isNav ? new URL('index.html', self.location.href).href : key;
+      const netP = fetch(shellKey, { cache: 'no-store' });
       try {
         const r = await Promise.race([
-          fetch(shellKey, { cache: 'no-store' }),
+          netP,
           new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 3500))
         ]);
         if (r && r.ok) { e.waitUntil(cache.put(shellKey, r.clone())); return r; }
         throw new Error('bad');
       } catch (err) {
+        // Slow ≠ abandoned: keep the fetch alive, store it, tell pages.
+        e.waitUntil(netP.then(async r => {
+          if (r && r.ok) { await cache.put(shellKey, r.clone()); await notify({ type: 'tq-shell-updated', path: url.pathname }); }
+        }).catch(() => {}));
         const c = await cache.match(shellKey, { ignoreSearch: true })
           || await cache.match('index.html', { ignoreSearch: true });
         if (c) return c;
         return new Response('', { status: 504, statusText: 'Offline' });
       }
     }
-    // DATA IS NETWORK-FIRST (tq-v31): daily/archive/aqeedah/exam/curriculum/
-    // siraj JSON must never serve yesterday when online. Slow/offline -> cache.
+    // DATA (tq-v32): ?tqfresh= = network-only, no short timeout — the page
+    // waits for the real fresh day however slow the phone network is, and
+    // the result replaces the cache. Plain data request = cached copy at
+    // once (offline opens instantly) + background revalidate that notifies
+    // pages when the day changed, so the UI re-renders by itself.
     if (url.pathname.includes('/data/') && url.pathname.endsWith('.json')) {
+      if (url.searchParams.has('tqfresh')) {
+        try {
+          const r = await fetch(key, { cache: 'no-store' });
+          if (r && r.ok) { e.waitUntil(cache.put(key, r.clone())); return r; }
+          throw new Error('bad');
+        } catch (err) {
+          const c = await cache.match(key, { ignoreSearch: true });
+          if (c) return c;
+          return new Response(JSON.stringify({ error: 'offline' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } });
+        }
+      }
+      const cachedData = await cache.match(key, { ignoreSearch: true });
+      if (cachedData) {
+        e.waitUntil(revalidate(cache, key, cachedData.clone())); // clone before page consumes body
+        return cachedData;
+      }
       try {
-        const r = await Promise.race([
-          fetch(key, { cache: 'no-store' }),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))
-        ]);
+        const r = await fetch(key, { cache: 'no-store' });
         if (r && r.ok) { e.waitUntil(cache.put(key, r.clone())); return r; }
         throw new Error('bad');
       } catch (err) {
-        const c = await cache.match(key, { ignoreSearch: true });
-        if (c) return c;
         return new Response(JSON.stringify({ error: 'offline' }),
           { status: 503, headers: { 'Content-Type': 'application/json' } });
       }
@@ -123,7 +153,7 @@ self.addEventListener('fetch', e => {
     let cached = await cache.match(key, { ignoreSearch: true });
     if (!cached && isNav) cached = await cache.match('index.html', { ignoreSearch: true });
     if (cached) {
-      e.waitUntil(revalidate(cache, isNav ? new URL('index.html', self.location.href).href : key, cached));
+      e.waitUntil(revalidate(cache, isNav ? new URL('index.html', self.location.href).href : key, cached.clone()));
       return cached;
     }
     try {
