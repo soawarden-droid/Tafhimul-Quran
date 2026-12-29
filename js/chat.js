@@ -257,15 +257,15 @@ function authView(){clearInterval(pollT);clearInterval(listT);clearInterval(hear
  <div class="tq-sub">${reg?'حساب تازه بسازید · Create account':'خوش آمدید · Sign in'}</div></div>
  ${reg?`
  <label class="tq-label" for="cName">نام شما <span>· Your name</span></label>
- <div class="tq-fieldwrap"><span class="ic">👤</span><input class="tq-field" id="cName" placeholder="مثال: عزت الله متواضع" autocomplete="name" dir="auto" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-fieldwrap"><span class="ic">👤</span><input class="tq-field" id="cName" placeholder="مثال: گل" autocomplete="name" dir="auto" onfocus="tqFieldFocus(this)"></div>
  <div class="tq-err" id="cNameErr"></div>
  <label class="tq-label" for="cUser">نام کاربری <span>· @username — مردم شما را با این پیدا می‌کنند</span></label>
- <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cUser" placeholder="ezatullah" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" oninput="tqCheckUser(this.value)" onfocus="tqFieldFocus(this)"></div>
- <div class="tq-hint">مثال: <b dir="ltr">@ezatullah</b> — فقط حرف انگلیسی، عدد و _ (ایمیل نیست)</div>
+ <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cUser" placeholder="flower123" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" oninput="tqCheckUser(this.value)" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-hint">مثال: <b dir="ltr">@flower123</b> — فقط حرف انگلیسی، عدد و _ (ایمیل نیست)</div>
  <div class="tq-sugg" id="cUserSugg"></div><div class="tq-err" id="cUserHint"></div>`
  :`
  <label class="tq-label" for="cIdent">نام کاربری <span>· @username</span></label>
- <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cIdent" placeholder="ezatullah" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cIdent" placeholder="flower123" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" onfocus="tqFieldFocus(this)"></div>
  <div class="tq-err" id="cIdentErr"></div>`}
  <label class="tq-label" for="cPass">رمز عبور <span>· Password — حداقل ۸ حرف</span></label>
  <div class="tq-fieldwrap"><span class="ic">🔒</span><input class="tq-field" id="cPass" type="password" placeholder="••••••••" autocomplete="${reg?'new-password':'current-password'}" dir="ltr" onfocus="tqFieldFocus(this)"></div>
@@ -288,8 +288,8 @@ window.tqCheckUser=v=>{clearTimeout(checkT);const h=$('cUserHint');if(!h)return;
   return;}
  const u=raw.replace(/^@/,'').toLowerCase();
  if(!u){tqInlineErr('cUserHint','');if(sg)sg.innerHTML='';return;}
- if(u.length<3){tqInlineErr('cUserHint','حداقل ۳ حرف، با حرف انگلیسی شروع شود. مثال: @ezatullah');return;}
- if(!/^[a-z][a-z0-9_]{2,19}$/.test(u)){tqInlineErr('cUserHint','فقط حرف انگلیسی، عدد و _ — مثال: @ezatullah');return;}
+ if(u.length<3){tqInlineErr('cUserHint','حداقل ۳ حرف، با حرف انگلیسی شروع شود. مثال: @flower123');return;}
+ if(!/^[a-z][a-z0-9_]{2,19}$/.test(u)){tqInlineErr('cUserHint','فقط حرف انگلیسی، عدد و _ — مثال: @flower123');return;}
  tqInlineErr('cUserHint','در حال بررسی @'+u+'…',true);
  checkT=setTimeout(async()=>{try{const j=await api('check_username',{username:u});
   tqInlineErr('cUserHint',j.ok?'✓ @'+u+' آزاد است — مال شما می‌شود':({'username-exists':'✕ @'+u+' گرفته شده — یکی دیگر انتخاب کنید','username-reserved':'✕ این نام کاربری برای مدرسه است','bad-username':'✕ فقط حرف انگلیسی، عدد و _'}[j.reason]||'✕ آزاد نیست'),j.ok);
@@ -311,9 +311,9 @@ window.tqAuth=async function(){const btn=$('cGo');const reg=authMode==='register
   const rawU=$('cUser').value.trim();
   if(rawU.includes('@')&&rawU.indexOf('@')>0){tqCheckUser(rawU);$('cUser').focus();return;}
   const u=rawU.replace(/^@/,'').toLowerCase();
-  if(!/^[a-z][a-z0-9_]{2,19}$/.test(u)){tqInlineErr('cUserHint','فقط حرف انگلیسی، عدد و _ — مثال: @ezatullah');$('cUser').focus();return;}
+  if(!/^[a-z][a-z0-9_]{2,19}$/.test(u)){tqInlineErr('cUserHint','فقط حرف انگلیسی، عدد و _ — مثال: @flower123');$('cUser').focus();return;}
  }else{
-  if(!$('cIdent').value.trim()){tqInlineErr('cIdentErr','نام کاربری خود را بنویسید — مثال: @ezatullah');$('cIdent').focus();return;}tqInlineErr('cIdentErr','');
+  if(!$('cIdent').value.trim()){tqInlineErr('cIdentErr','نام کاربری خود را بنویسید — مثال: @flower123');$('cIdent').focus();return;}tqInlineErr('cIdentErr','');
  }
  if($('cPass').value.length<8){tqInlineErr('cPassErr','رمز عبور حداقل ۸ حرف باشد');$('cPass').focus();return;}tqInlineErr('cPassErr','');
  btn.disabled=true;btn.textContent='لطفاً صبر کنید…';
@@ -323,7 +323,7 @@ window.tqAuth=async function(){const btn=$('cGo');const reg=authMode==='register
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
  catch(e){btn.disabled=false;btn.textContent=reg?'ساختن حساب من ✓':'ورود ✓';
   const m=e.message;
-  if(m==='username-exists'||m==='username-reserved'||m==='bad-username'){tqInlineErr('cUserHint',m==='username-exists'?'✕ این نام کاربری گرفته شده — یکی دیگر انتخاب کنید':m==='username-reserved'?'✕ این نام کاربری برای مدرسه است':'✕ فقط حرف انگلیسی، عدد و _ — مثال: @ezatullah');
+  if(m==='username-exists'||m==='username-reserved'||m==='bad-username'){tqInlineErr('cUserHint',m==='username-exists'?'✕ این نام کاربری گرفته شده — یکی دیگر انتخاب کنید':m==='username-reserved'?'✕ این نام کاربری برای مدرسه است':'✕ فقط حرف انگلیسی، عدد و _ — مثال: @flower123');
    const sg=$('cUserSugg');const sug=(e.j&&e.j.suggestions)||[];if(sg&&sug.length)sg.innerHTML=sug.map(x=>`<button type="button" onclick="document.getElementById('cUser').value='${x}';tqCheckUser('${x}')">@${x}</button>`).join('');
    $('cUser').focus();}
   else if(m==='bad-pass'){tqInlineErr('cPassErr','رمز عبور حداقل ۸ حرف باشد');$('cPass').focus();}
@@ -493,7 +493,7 @@ window.tqProfile=()=>sheet(`<h2 style="text-align:center">پروفایل من ·
  <input class="tq-field" id="pEmail" type="email" value="${esc(me.email||'')}" placeholder="Email (optional, private — never shown)">
  <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
  <button class="tq-btn" onclick="tqSaveProfile(event)">ذخیره · Save</button>
- <div class="tq-rolebox" id="tqRoleBox">${ownerInfo&&ownerInfo.is_owner?'🕌 شما <b>مدیر مدرسه</b> هستید':ownerInfo&&ownerInfo.is_admin?'⭐ شما <b>ادمین</b> هستید':'<b>من مدیر مدرسه هستم</b><br>اول برادرم عزت الله متواضع با کد مدیر، مدیر مدرسه می‌شود. دومین نفر با همان کد ادمین می‌شود. بعد از آن کد کار نمی‌کند.<input class="tq-field" id="mgrCode" placeholder="کد مدیر" autocomplete="off" autocapitalize="characters" spellcheck="false" style="margin-top:8px"><button class="tq-btn" onclick="tqManagerClaim()">ثبت نقش من</button>'}</div>
+ <div class="tq-rolebox" id="tqRoleBox">${ownerInfo&&ownerInfo.is_owner?'🕌 شما <b>مدیر مدرسه</b> هستید':ownerInfo&&ownerInfo.is_admin?'⭐ شما <b>ادمین</b> هستید':'<b>من مدیر مدرسه هستم</b><br>اولین نفر با کد مدیر، مدیر مدرسه می‌شود. دومین نفر با همان کد ادمین می‌شود. بعد از آن کد کار نمی‌کند.<input class="tq-field" id="mgrCode" placeholder="کد مدیر" autocomplete="off" autocapitalize="characters" spellcheck="false" style="margin-top:8px"><button class="tq-btn" onclick="tqManagerClaim()">ثبت نقش من</button>'}</div>
  ${ownerInfo&&ownerInfo.is_owner?'<div class="tq-rolebox"><b>ادمین‌ها</b><br>نام کاربری را بنویسید تا ادمین شود یا ادمین برداشته شود.<input class="tq-field" id="admUser" placeholder="@username" autocapitalize="none" spellcheck="false" style="margin-top:8px"><div style="display:flex;gap:8px"><button class="tq-btn" onclick="tqAdminRole(true)">ادمین کن ⭐</button><button class="tq-btn ghost" onclick="tqAdminRole(false)">بردار</button></div></div>':''}
  <div id="tqStatsSlot"></div>
  <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">خروج از حساب · Sign out</button>
@@ -518,7 +518,7 @@ window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
   <div style="border:1px solid #c9a45c88;border-radius:16px;padding:14px;margin:14px 0;background:#c9a45c14">
   <h2 style="margin:0 0 6px">🕌 صندوق مدیر مدرسه را به برادرم بده</h2>
   <p style="color:#d8e6d8;font-size:14px">اگر صندوق مدیر مدرسه روی حساب اشتباه گرفته شده: پایین را بزنید. شما کاربر عادی با @username خودتان می‌شوید، پیام‌های خصوصی را دیگر نمی‌بینید، همهٔ پیام‌ها امن می‌ماند و یک <b>کد تازهٔ یک‌بارمصرف</b> می‌گیرید که فقط به برادرتان بدهید. او اول حساب خودش را می‌سازد، بعد Profile ← مدیر مدرسه ← کد را وارد می‌کند و @tafhimulquran می‌شود.</p>
-  <input class="tq-field" id="relUser" placeholder="Your own new @username (example: zain)" autocapitalize="none" spellcheck="false">
+  <input class="tq-field" id="relUser" placeholder="Your own new @username (example: flower123)" autocapitalize="none" spellcheck="false">
   <input class="tq-field" id="relPass" type="password" placeholder="Your account password" autocomplete="current-password">
   <button class="tq-btn" onclick="tqOwnerRelease()">به برادرم بده ← کد تازه</button>
   <div id="relOut"></div></div>
