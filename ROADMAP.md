@@ -12,7 +12,8 @@ emoji search/recent, reactions/reply/edit/delete/seen/typing, group voice
 call · Kabul weather · installable PWA · daily backup + restore proof.
 
 ## Next, in order (one at a time)
-1. **Chat polish proof** — Zain + brother real-phone verdict on v22
+1. **Chat stage 1 DONE tq-v30 (2026-12-28)** swipe-reply, join preview+welcome system messages, owner/admin roles, DM search/unread. Next stage 2: closed-app push. Proof: Zain + brother real-phone verdict.
+1b. **Chat polish proof** — Zain + brother real-phone verdict on v22
    (owner reply, emoji, voice). Fix before new features.
 2. **Push notifications** — closed-app message/owner-question alerts
    (Web Push + VAPID; honest iPhone limits).
