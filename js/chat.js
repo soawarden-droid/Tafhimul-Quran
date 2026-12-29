@@ -197,6 +197,22 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-toast{top:calc(14px + env(safe-area-inset-top));bottom:auto!important}
 .tq-auth{place-items:start center;padding-top:18px}
 @media(max-height:640px){.tq-auth{place-items:start center}}
+/* v48 compact professional auth/profile — Telegram-calm, small, no crowd */
+.tq-auth{place-items:center;padding:24px 18px}
+.tq-auth .tq-card{width:min(340px,100%);padding:22px 20px 18px;border-radius:20px}
+.tq-auth h1{font-size:19px!important}
+.tq-auth .tq-logo{width:52px;height:52px;border-radius:50%;border:1.5px solid #c9a45c88;object-fit:cover;background:#fff}
+.tq-auth .tq-sub{color:#8fa58f;font-size:12.5px;margin-top:3px}
+.tq-auth .tq-label{font-size:12.5px;margin:12px 2px 0}
+.tq-auth .tq-field,.tq-sheet .tq-field{padding:11px 13px;font-size:15px;border-radius:12px}
+.tq-auth .tq-fieldwrap .tq-field{padding-left:38px}
+.tq-auth .tq-btn,.tq-sheet .tq-btn{padding:12px;font-size:15px;border-radius:12px;margin-top:14px}
+.tq-switch{display:block;margin:14px auto 0;background:none;border:0;color:#c9a45c;font:inherit;font-size:13.5px;cursor:pointer;padding:6px}
+.tq-backlink{position:absolute;top:14px;left:14px}
+.tq-avpick{width:76px;height:76px}.tq-avpick .tq-ava{width:76px;height:76px;font-size:27px}
+.tq-avpick .cam{width:27px;height:27px;font-size:13px}
+.tq-sheet h2{font-size:17px}
+.tq-rolebox{border:1px solid #c9a45c55;border-radius:14px;padding:12px 14px;margin-top:14px;background:#c9a45c10;font-size:13.5px;line-height:1.7;color:#d8e6d8}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
 let chatOpenFlag=false;
@@ -213,13 +229,14 @@ function offlineView(){clearInterval(pollT);clearInterval(listT);clearInterval(h
  <button class="tq-btn ghost" onclick="tqClose()">Back to lessons 📚</button></div></div>`);}
 let chatOpening=false;
 window.openChat=async function(){if(chatOpening)return;chatOpening=true;injectCss();
+ if(window.tqCheckVersion){try{await tqCheckVersion(true);}catch(e){}}
  if(!chatOpenFlag){chatOpenFlag=true;if(window.tqNavPush)tqNavPush('chat',closeChatDom);}
  try{
  if(!navigator.onLine)return offlineView();
  // Instant: cached list paints now, one 'home' trip refreshes behind it.
  if(token&&readCacheHome()){renderList();startHeart();
   try{await loadHome();renderList();startListPoll();tqMaybeChannelLink();return;}
-  catch(e){if(e.status===401){token='';me=null;localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');authView();}return;}}
+  catch(e){if(e.status===401){token='';me=null;groups=[];directs=[];ownerInfo=null;channel=null;cur=null;msgs=[];localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');authView();}return;}}
  shell('<div class="tq-empty"><div class="big">💬</div>Opening chats…</div>');
  if(token){try{await loadHome();startHeart();renderList();startListPoll();tqMaybeChannelLink();return;}
   catch(e){if(e.status===401){token='';localStorage.removeItem('tq-token');}
@@ -234,12 +251,10 @@ let authMode='register';
 function authView(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);
  const reg=authMode==='register';
  shell(`<div class="tq-auth"><div class="tq-card">
- <button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
- <div style="text-align:center"><img src="assets/logo.png" alt="" style="width:84px;height:84px;border-radius:50%;border:2px solid #c9a45c88;object-fit:cover;background:#fff">
- <h1 style="margin:10px 0 2px">دارالحفاظ تفهیم القرآن</h1>
- <p style="margin:0;color:#a9bfa9">گفتگوی مدرسه · Madrasa Chat<br>به دری، پشتو یا انگلیسی بنویسید</p></div>
- <div class="tq-tabs" style="margin-top:18px"><button class="${reg?'on':''}" onclick="tqAuthMode('register')">حساب تازه<br><small>Create account</small></button>
- <button class="${!reg?'on':''}" onclick="tqAuthMode('login')">ورود<br><small>Sign in</small></button></div>
+ <button class="tq-icon tq-backlink" onclick="tqClose()" aria-label="Back">←</button>
+ <div style="text-align:center"><img class="tq-logo" src="assets/logo.png" alt="">
+ <h1 style="margin:8px 0 0">دارالحفاظ تفهیم القرآن</h1>
+ <div class="tq-sub">${reg?'حساب تازه بسازید · Create account':'خوش آمدید · Sign in'}</div></div>
  ${reg?`
  <label class="tq-label" for="cName">نام شما <span>· Your name</span></label>
  <div class="tq-fieldwrap"><span class="ic">👤</span><input class="tq-field" id="cName" placeholder="مثال: عزت الله متواضع" autocomplete="name" dir="auto" onfocus="tqFieldFocus(this)"></div>
@@ -256,7 +271,7 @@ function authView(){clearInterval(pollT);clearInterval(listT);clearInterval(hear
  <div class="tq-fieldwrap"><span class="ic">🔒</span><input class="tq-field" id="cPass" type="password" placeholder="••••••••" autocomplete="${reg?'new-password':'current-password'}" dir="ltr" onfocus="tqFieldFocus(this)"></div>
  <div class="tq-err" id="cPassErr"></div>
  <button class="tq-btn" id="cGo" onclick="tqAuth()">${reg?'ساختن حساب من ✓':'ورود ✓'}</button>
- <p style="font-size:13px;color:#8fa58f;text-align:center">🔒 ایمیل و شمارهٔ شما به هیچ‌کس نشان داده نمی‌شود.<br>فقط نام و @username شما دیده می‌شود.</p>
+ <button class="tq-switch" onclick="tqAuthMode('${reg?'login':'register'}')">${reg?'حساب دارید؟ ورود · Sign in':'حساب ندارید؟ حساب تازه · Create account'}</button>
  </div></div>`);}
 window.tqFieldFocus=el=>{setTimeout(()=>{try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},250);};
 function tqInlineErr(id,msg,ok){const e=$(id);if(e){e.textContent=msg||'';e.className='tq-err'+(ok?' ok':'');}}
@@ -464,7 +479,7 @@ window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName')
 window.tqJoin=async()=>{try{const j=await api('join',{invite:$('gInvite').value});const g=j.group;closeSheet();
  groups=(await api('list_groups')).groups;toast(j.joined===false?'You are already in '+g.name:'Welcome to '+g.name+' 🌙');tqOpen(g.id);}
  catch(e){toast(e.message==='invite'?'Invite code is not correct':'Could not join — try again');}};
-window.tqProfile=()=>sheet(`<h2 style="text-align:center">پروفایل من · My profile</h2><label class="tq-avpick" for="pAvatar" title="Change photo"><span id="pAvPreview">${avatar(me.name,me.avatar,104,true)}</span><span class="cam">📷</span></label>
+window.tqProfile=()=>sheet(`<h2 style="text-align:center">پروفایل من · My profile</h2><label class="tq-avpick" for="pAvatar" title="Change photo"><span id="pAvPreview">${avatar(me.name,me.avatar,76,true)}</span><span class="cam">📷</span></label>
  <div class="tq-hint" style="text-align:center">عکس پروفایل · Profile photo — برای بدل کردن بزنید</div>
  <input id="pAvatar" type="file" accept="image/*" hidden onchange="tqAvatarPreview(this)">
  
@@ -477,7 +492,9 @@ window.tqProfile=()=>sheet(`<h2 style="text-align:center">پروفایل من ·
  <div class="tq-hint" id="pBioN">${(me.bio||'').length}/160</div>
  <input class="tq-field" id="pEmail" type="email" value="${esc(me.email||'')}" placeholder="Email (optional, private — never shown)">
  <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
- <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
+ <button class="tq-btn" onclick="tqSaveProfile(event)">ذخیره · Save</button>
+ <div class="tq-rolebox" id="tqRoleBox">${ownerInfo&&ownerInfo.is_owner?'🕌 شما <b>مدیر مدرسه</b> هستید':ownerInfo&&ownerInfo.is_admin?'⭐ شما <b>ادمین</b> هستید':'<b>من مدیر مدرسه هستم</b><br>اول برادرم عزت الله متواضع با کد مدیر، مدیر مدرسه می‌شود. دومین نفر با همان کد ادمین می‌شود. بعد از آن کد کار نمی‌کند.<input class="tq-field" id="mgrCode" placeholder="کد مدیر" autocomplete="off" autocapitalize="characters" spellcheck="false" style="margin-top:8px"><button class="tq-btn" onclick="tqManagerClaim()">ثبت نقش من</button>'}</div>
+ ${ownerInfo&&ownerInfo.is_owner?'<div class="tq-rolebox"><b>ادمین‌ها</b><br>نام کاربری را بنویسید تا ادمین شود یا ادمین برداشته شود.<input class="tq-field" id="admUser" placeholder="@username" autocapitalize="none" spellcheck="false" style="margin-top:8px"><div style="display:flex;gap:8px"><button class="tq-btn" onclick="tqAdminRole(true)">ادمین کن ⭐</button><button class="tq-btn ghost" onclick="tqAdminRole(false)">بردار</button></div></div>':''}
  <div id="tqStatsSlot"></div>
  <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">خروج از حساب · Sign out</button>
  <button class="tq-ownerlink" onclick="tqOwnerSheet()">مدیر مدرسه</button>`),tqStatsInProfile();
@@ -485,10 +502,16 @@ window.tqStatsInProfile=async()=>{try{const _h={Authorization:'Bearer '+token};c
 if(!r.ok)return;const d=await r.json();const slot=$('tqStatsSlot');if(!slot||!d.is_zain)return;
 slot.innerHTML='<button class="tq-btn" onclick="tqSheetClose();openStats();document.getElementById(\'statsPanel\').scrollIntoView({behavior:\'smooth\'})">📊 آمار خصوصی</button>';}catch(e){}};
 window.tqAvatarPreview=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;try{const d=await shrinkAvatar(f);const p=$('pAvPreview');if(p)p.innerHTML=`<img class="tq-ava" style="width:104px;height:104px" src="${d}">`;}catch(e){toast('عکس خوانده نشد');}};
-window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
+window.tqSaveProfile=async ev=>{const btn=ev&&ev.target;if(btn){btn.disabled=true;btn.textContent='ذخیره می‌شود…';}try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkAvatar(f);
   const j=await api('profile',{name:$('pName').value,username:$('pUser').value,bio:$('pBio').value,email:$('pEmail').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
- catch(e){toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'نام کاربری مدیر مدرسه ثابت است: @tafhimulquran','username-cooldown':'@username can change once a week — try again in '+(e.j&&e.j.days||'a few')+' day(s)','avatar-big':'Photo is too big — choose a smaller photo'}[e.message]||'Profile could not be saved');}};
+ catch(e){if(btn){btn.disabled=false;btn.textContent='Save profile';}toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'نام کاربری مدیر مدرسه ثابت است: @tafhimulquran','username-cooldown':'@username can change once a week — try again in '+(e.j&&e.j.days||'a few')+' day(s)','avatar-big':'Photo is too big — choose a smaller photo'}[e.message]||'Profile could not be saved');}};
+window.tqManagerClaim=async()=>{try{const j=await api('manager_claim',{code:$('mgrCode').value});
+ toast(j.role==='manager'?'🕌 شما مدیر مدرسه شدید':'⭐ شما ادمین شدید');await loadHome();closeSheet();renderList();}
+ catch(e){toast(e.message==='bad-code'?'کد مدیر درست نیست':e.message==='claims-full'?'مدیر و ادمین قبلاً ثبت شده‌اند':e.message==='locked'?'کوشش زیاد — یک ساعت صبر کنید':'نشد — دوباره کوشش کنید');}};
+window.tqAdminRole=async add=>{try{const j=await api(add?'admin_promote':'admin_demote',{username:$('admUser').value});
+ toast(add?'⭐ @'+j.user.username+' ادمین شد':'@'+j.user.username+' دیگر ادمین نیست');}
+ catch(e){toast(e.message==='no-user'?'این نام کاربری پیدا نشد':'نشد — دوباره کوشش کنید');}};
 window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
   return sheet(`<h2>📥 صندوق مدیر مدرسه ${esc(ownerInfo.handle)}</h2>
   <p style="color:#a9bfa9;font-size:14px">Private questions come only to you.</p>
@@ -523,7 +546,7 @@ window.tqLogout=()=>{popup({icon:'👋',title:'خروج از حساب؟',msg:'ا
 async function tqDoLogout(){
  try{await api('logout');}catch(e){}
  clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);
- token='';me=null;groups=[];directs=[];people=[];channel=null;ownerInfo=null;cur=null;dmThreadId=null;chOpenFlag=false;searchQ='';
+ token='';me=null;groups=[];directs=[];ownerInfo=null;channel=null;cur=null;msgs=[];groups=[];directs=[];people=[];channel=null;ownerInfo=null;cur=null;dmThreadId=null;chOpenFlag=false;searchQ='';
  try{localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');}catch(e){}
  dispatchEvent(new Event('tq-auth'));
  closeSheetDom();

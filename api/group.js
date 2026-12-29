@@ -90,6 +90,12 @@ async function member(gid,uid){const r=await sql(`SELECT role FROM tq_members WH
 // code; Zain gives the code to his brother). After claim the code is dead.
 const OWNER_HANDLE='@tafhimulquran',OWNER_NAME='عزت الله متواضع';
 const OWNER_CLAIM_HASH='a7129ddf6f09dad2224d628cec9c940737af7e91afd6115d73b0fa5f6d13367a';
+// v48: same shared manager code as private stats (hash only). First claim
+// = مدیر مدرسه (brother), second claim = admin (Zain), later claims rejected.
+const MANAGER_CODE_HASH='b1c8475c0587e6f8f6d6e4bb5de90eb6f4f5507e20a40da90be73a1e87a883db';
+const verifyManagerCode=c=>{c=String(c||'').trim().toUpperCase();return c.length>=8&&crypto.timingSafeEqual(Buffer.from(hash(c)),Buffer.from(MANAGER_CODE_HASH));};
+async function isAdminId(uid){return (await sql(`SELECT 1 FROM tq_channel_admins WHERE user_id=$1`,[uid])).length>0;}
+async function roleFor(me){const oid=await ownerId(me);if(oid&&+oid===+me.id)return'manager';return await isAdminId(me.id)?'admin':'member';}
 async function ownerId(me){
  const envEmail=(process.env.TAFHIM_OWNER_EMAIL||'').trim().toLowerCase();
  if(envEmail){const r=await sql(`SELECT id FROM tq_users WHERE email=$1`,[envEmail]);
@@ -152,7 +158,7 @@ async function ownerInfoFor(me){const oid=await ownerId(me),isOwner=!!(oid&&+oid
  if(isOwner)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`))[0].c;
  else{const t=(await sql(`SELECT id FROM tq_dm_threads WHERE user_id=$1`,[me.id]))[0];
   if(t)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE m.thread_id=$1 AND m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=$1 AND who='user'),0)`,[t.id]))[0].c;}
- return{handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:isOwner,owner,unread};}
+ return{handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:isOwner,is_admin:await isAdminId(me.id),role:isOwner?'manager':(await isAdminId(me.id)?'admin':'member'),owner,unread};}
 
 // ---- Stage B channel helpers ----
 const CH_REACT=['🤲','❤️','👍'];
@@ -172,7 +178,7 @@ async function channelInfoFor(me){
  const unread=sub?(await sql(`SELECT count(*)::int c FROM tq_channel_posts WHERE NOT deleted AND id>$1`,[sub.last_read||0]))[0].c:0;
  return{id:1,handle:ch.handle,name:ch.name,bio:ch.bio||'',photo:ch.photo||null,subscribers:subs,
   joined:!!sub,muted:!!(sub&&sub.muted),unread,can_post:await channelCanPost(me),
-  is_owner:!!(oid&&+oid===+me.id),owner_claimed:!!oid,
+  is_owner:!!(oid&&+oid===+me.id),is_admin:await isAdminId(me.id),owner_claimed:!!oid,
   last_body:last?(last.body||'📷 Photo'):'',last_at:last?last.created_at:null,last_post_id:last?last.id:null};}
 async function channelPosts(me,limit){
  const posts=await sql(`SELECT p.id,p.author,p.body,p.photo,p.pinned,p.edited,p.created_at,p.updated_at,
@@ -240,13 +246,71 @@ module.exports=async(req,res)=>{
    if(RESERVED.has(username))return res.json({ok:false,reason:'username-reserved'});
    const taken=(await sql(`SELECT 1 FROM tq_users WHERE lower(username)=$1`,[username])).length>0;
    return res.json({ok:!taken,reason:taken?'username-exists':null,suggestions:taken?await usernameSuggestions(username):[]});}
+
+  if(a==='chat_backup_export'||a==='chat_reset_v48'){
+   if(!rate('chatreset'+ip,10,3600000))return res.status(429).json({error:'slow'});
+   if(!verifyManagerCode(b.code))return res.status(403).json({error:'bad-code'});
+   const TABLES=['tq_users','tq_sessions','tq_groups','tq_members','tq_messages','tq_reactions','tq_seen','tq_reports','tq_blocks','tq_hidden','tq_calls','tq_call_members','tq_call_signals','tq_dm_threads','tq_dm_messages','tq_dm_seen','tq_dm_reactions','tq_claim_attempts','tq_p2p_threads','tq_p2p_messages','tq_p2p_reactions','tq_p2p_seen','tq_channel_subs','tq_channel_admins','tq_channel_posts','tq_channel_reactions','tq_channel_views','tq_device_stats'];
+   const counts={};for(const t of TABLES){try{counts[t]=(await sql(`SELECT count(*)::int c FROM ${t}`))[0].c;}catch(e){counts[t]=null;}}
+   if(a==='chat_backup_export'){
+    const q=async(sqlText)=>{try{return await sql(sqlText);}catch(e){return[];}};
+    return res.json({ok:1,exported_at:new Date().toISOString(),counts,
+     users:await q(`SELECT id,email,username,name,bio,created_at,last_seen,(avatar IS NOT NULL) has_avatar FROM tq_users ORDER BY id`),
+     groups:await q(`SELECT id,name,owner,description,created_at FROM tq_groups ORDER BY id`),
+     members:await q(`SELECT * FROM tq_members ORDER BY group_id,user_id`),
+     messages:await q(`SELECT id,group_id,sender,CASE WHEN kind='text' THEN body ELSE '' END body,kind,reply_to,edited,deleted,created_at FROM tq_messages ORDER BY id`),
+     dm_threads:await q(`SELECT * FROM tq_dm_threads ORDER BY id`),
+     dm_messages:await q(`SELECT id,thread_id,sender,from_owner,CASE WHEN kind='text' THEN body ELSE '' END body,kind,created_at FROM tq_dm_messages ORDER BY id`),
+     p2p_threads:await q(`SELECT * FROM tq_p2p_threads ORDER BY id`),
+     p2p_messages:await q(`SELECT id,thread_id,sender,CASE WHEN kind='text' THEN body ELSE '' END body,kind,reply_to,edited,deleted,created_at FROM tq_p2p_messages ORDER BY id`),
+     channel_posts:await q(`SELECT id,author,body,pinned,deleted,created_at FROM tq_channel_posts ORDER BY id`),
+     settings:await q(`SELECT k,v FROM tq_settings WHERE k IN ('owner_user_id','schema_v')`)});}
+   const done=(await sql(`SELECT v FROM tq_settings WHERE k='chat_reset_v48_done'`))[0];
+   if(done)return res.status(410).json({error:'reset-already-done'});
+   if(b.confirm!=='RESET-TQ-CHAT-48')return res.status(400).json({error:'confirm-required'});
+   const WIPE=TABLES.filter(t=>t!=='tq_device_stats');
+   for(const t of WIPE){try{await sql(`TRUNCATE TABLE ${t} RESTART IDENTITY CASCADE`);}catch(e){try{await sql(`DELETE FROM ${t}`);}catch(e2){}}}
+   await sql(`DELETE FROM tq_settings WHERE k IN ('owner_user_id','owner_code_hash','stats_user_id','stats_claim_burned','stats_claim_fails','stats_claim_lock')`);
+   await sql(`INSERT INTO tq_channel(id,handle,name,bio,photo) VALUES(1,'tafhimul_quran','دارالحفاظ تفهیم القرآن','کانال رسمی دارالحفاظ تفهیم القرآن — اعلان‌ها و درس‌های کوتاه',NULL)
+    ON CONFLICT(id) DO UPDATE SET handle='tafhimul_quran',name='دارالحفاظ تفهیم القرآن',bio='کانال رسمی دارالحفاظ تفهیم القرآن — اعلان‌ها و درس‌های کوتاه',photo=NULL`);
+   await sql(`INSERT INTO tq_settings(k,v) VALUES('chat_reset_v48_done',now()::text) ON CONFLICT(k) DO UPDATE SET v=now()::text`);
+   const after={};for(const t of TABLES){try{after[t]=(await sql(`SELECT count(*)::int c FROM ${t}`))[0].c;}catch(e){after[t]=null;}}
+   return res.json({ok:1,wiped_counts:counts,after});}
   const me=await auth(req);if(!me)return res.status(401).json({error:'login'});
   if(a==='me')return res.json({user:me});
   if(a==='home'){sql(`UPDATE tq_sessions SET expires=now()+interval '60 days' WHERE th=$1 AND expires<now()+interval '30 days'`,[hash((req.headers.authorization||'').slice(7))]).catch(()=>{});
    const[groups,owner,directs,channel]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me),channelInfoFor(me)]);
    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
-   return res.json({user:me,groups,owner,directs,channel});}
+   me.role=owner.role;return res.json({user:me,groups,owner,directs,channel});}
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
+
+  if(a==='manager_claim'){
+   const curRole=await roleFor(me);
+   if(curRole!=='member')return res.json({ok:1,role:curRole,already:true});
+   const att=(await sql(`SELECT * FROM tq_claim_attempts WHERE user_id=$1`,[me.id]))[0];
+   if(att&&att.locked_until&&new Date(att.locked_until)>new Date())return res.status(429).json({error:'locked'});
+   if(!rate('mgrclaim'+me.id,20,3600000)||!rate('mgrclaimip'+ip,20,3600000))return res.status(429).json({error:'slow'});
+   if(!verifyManagerCode(b.code)){const fails=(att?+att.fails:0)+1;
+    await sql(`INSERT INTO tq_claim_attempts(user_id,fails,locked_until) VALUES($1,$2,CASE WHEN $2>=5 THEN now()+interval '1 hour' ELSE NULL END)
+     ON CONFLICT(user_id) DO UPDATE SET fails=$2,locked_until=CASE WHEN $2>=5 THEN now()+interval '1 hour' ELSE NULL END`,[me.id,fails]);
+    return res.status(fails>=5?429:403).json({error:fails>=5?'locked':'bad-code'});}
+   await sql(`DELETE FROM tq_claim_attempts WHERE user_id=$1`,[me.id]);
+   const oid=await ownerId(me);
+   if(!oid){await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(me.id)]);
+    return res.json({ok:1,role:'manager'});}
+   const admins=(await sql(`SELECT count(*)::int c FROM tq_channel_admins`))[0].c;
+   if(admins>=1)return res.status(409).json({error:'claims-full'});
+   await sql(`INSERT INTO tq_channel_admins(user_id,added_by) VALUES($1,$2) ON CONFLICT DO NOTHING`,[me.id,oid]);
+   return res.json({ok:1,role:'admin'});}
+  if(a==='admin_promote'||a==='admin_demote'){
+   const oid=await ownerId(me);if(!oid||+oid!==+me.id)return res.status(403).json({error:'manager-only'});
+   const ident=cleanUsername(b.username);
+   const u=(await sql(`SELECT id,name,username FROM tq_users WHERE lower(username)=$1`,[ident]))[0];
+   if(!u)return res.status(404).json({error:'no-user'});
+   if(+u.id===+me.id)return res.status(400).json({error:'self'});
+   if(a==='admin_promote')await sql(`INSERT INTO tq_channel_admins(user_id,added_by) VALUES($1,$2) ON CONFLICT DO NOTHING`,[u.id,me.id]);
+   else await sql(`DELETE FROM tq_channel_admins WHERE user_id=$1`,[u.id]);
+   return res.json({ok:1,user:u,role:a==='admin_promote'?'admin':'member'});}
   if(a==='delete_account'){const oidD=await ownerId(me);
    if(oidD&&+oidD===+me.id)return res.status(403).json({error:'owner-cannot-delete'});
    if(!(await verifyPassword(me.id,b.current_password)))return res.status(403).json({error:'wrong-password'});
@@ -276,7 +340,7 @@ module.exports=async(req,res)=>{
   if(a==='profile'){if(b.avatar!==undefined&&!validAvatar(b.avatar))return res.status(413).json({error:'avatar-big'});
    const avatar=b.avatar===undefined?me.avatar:(b.avatar||null);let usernameChanged=false;
    let username=me.username||null;
-   if(b.username!==undefined&&cleanUsername(b.username)!==(me.username||'')){
+   if(b.username!==undefined&&cleanUsername(b.username)&&cleanUsername(b.username)!==(me.username||'')){
     const oid0=await ownerId(me);
     if(oid0&&+oid0===+me.id)return res.status(403).json({error:'owner-username-locked'});
     username=cleanUsername(b.username);
@@ -329,7 +393,6 @@ module.exports=async(req,res)=>{
   if(a==='owner_info'||a==='owner_claim'||a==='owner_transfer'||a==='owner_release'||a==='owner_change_code'||a==='change_password'||a.startsWith('dm_')){
    const oid=await ownerId(me),isOwner=oid&&+oid===+me.id;
    if(a==='owner_info'){let owner=null;
-    if(oid)await sql(`UPDATE tq_users SET username='tafhimulquran' WHERE id=$1 AND (username IS NULL OR username<>'tafhimulquran')`,[oid]).catch(()=>{});
     if(oid)owner=(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]||null;
     let unread=0;
     if(isOwner)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`))[0].c;
