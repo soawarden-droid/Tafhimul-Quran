@@ -341,7 +341,7 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <div id="tqStatsSlot"></div>
  <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">Sign out</button>
  <button class="tq-ownerlink" onclick="tqOwnerSheet()">Owner</button>`),tqStatsInProfile();
-window.tqStatsInProfile=async()=>{try{const r=await fetch('api/stats?probe=1',{headers:{Authorization:'Bearer '+token}});
+window.tqStatsInProfile=async()=>{try{const _h={Authorization:'Bearer '+token};const _u=localStorage.getItem('tq-stats-token');if(_u)_h['x-tq-stats-token']=_u;const r=await fetch('api/stats?probe=1',{headers:_h});
 if(!r.ok)return;const d=await r.json();const slot=$('tqStatsSlot');if(!slot||!d.is_zain)return;
 slot.innerHTML='<button class="tq-btn" onclick="tqSheetClose();openStats();document.getElementById(\'statsPanel\').scrollIntoView({behavior:\'smooth\'})">📊 آمار خصوصی</button>';}catch(e){}};
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];

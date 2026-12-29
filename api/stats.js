@@ -1,7 +1,7 @@
-// دارالحفاظ تفهیم القرآن — private device statistics (tq-v34).
-// ONLY Zain may read them: a valid chat session whose account is Zain's
-// (@zain / his email / pinned user id). The madrasa owner account and
-// students get 403 — owner transfer to his brother does not move stats.
+// دارالحفاظ تفهیم القرآن — private device statistics (tq-v35).
+// Readable ONLY with the shared manager code (Zain + his brother, whoever
+// has the code) or Zain's own chat account (@zain / his email / pinned id).
+// Students without the code get 401/403 and no numbers.
 // Counting is anonymous: random device id from the phone, only its
 // SHA-256 hash stored, with platform/browser labels + section + day and
 // APPROXIMATE country/region/city from Vercel geo headers. No names, no
@@ -66,13 +66,52 @@ async function authUser(req) {
   const r = await sql(`SELECT u.id,u.email,u.username,u.name FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`, [hash(t)]);
   return r[0] || null;
 }
-// v34: Zain's button did not show — his chat account may use his other
-// email or a different @username (email is optional in chat). Accept both
-// of his known emails + @zain, OR the pinned account, OR a one-time claim
-// code given to Zain alone (hash only here; burned after first use, with
-// a fail lockout). Students and the madrasa owner still get 403.
+// v35 (Zain's order): stats open with a REUSABLE shared code — Zain has
+// it, his brother has it, whoever enters it sees the numbers. Same code
+// as v34 (hash only here, verified unchanged), but no longer one-time:
+// it is never burned. Entering it returns a signed unlock token kept on
+// that device ~30 days; the token is HMAC-signed with the code hash, so
+// changing the code revokes every unlocked device at once. No Chat
+// sign-in needed. Zain's account remains an extra road in.
 const ZAIN_EMAILS = ['soawarden@gmail.com', 'novazaynny@gmail.com'];
 const CLAIM_HASH = 'b1c8475c0587e6f8f6d6e4bb5de90eb6f4f5507e20a40da90be73a1e87a883db';
+const UNLOCK_MS = 30 * 24 * 3600e3;
+function signUnlock(exp) {
+  return crypto.createHmac('sha256', CLAIM_HASH).update('tq-stats-unlock:' + exp).digest('hex');
+}
+function makeUnlockToken(now = Date.now()) {
+  const exp = now + UNLOCK_MS;
+  return { token: 'v1.' + exp + '.' + signUnlock(exp), expires: exp };
+}
+function validUnlockToken(tok, now = Date.now()) {
+  const m = /^v1\.(\d{10,16})\.([0-9a-f]{64})$/.exec(String(tok || '').trim());
+  if (!m) return false;
+  const exp = +m[1];
+  if (!(exp > now && exp <= now + UNLOCK_MS + 3600e3)) return false; // expired or forged far-future
+  const want = Buffer.from(signUnlock(exp)), got = Buffer.from(m[2]);
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+// Wrong-code rate limit: in-memory only, keyed by a hash of the caller
+// (never stored/logged). 5 fails -> 1h lock for that caller only, so a
+// student guessing cannot lock Zain/brother out on their own phones.
+const _fails = new Map();
+function callerKey(req) {
+  const h = req.headers || {};
+  const ip = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  return hash('tq-unlock-rl:' + ip + '|' + String(h['user-agent'] || '')).slice(0, 32);
+}
+function unlockLocked(req, now = Date.now()) {
+  const e = _fails.get(callerKey(req));
+  return !!(e && e.lockedUntil > now);
+}
+function unlockFail(req, now = Date.now()) {
+  const k = callerKey(req), e = _fails.get(k) || { n: 0, lockedUntil: 0 };
+  if (e.lockedUntil && e.lockedUntil <= now) { e.n = 0; e.lockedUntil = 0; }
+  e.n += 1;
+  if (e.n >= 5) e.lockedUntil = now + 3600e3;
+  _fails.set(k, e);
+  return e;
+}
 async function isZain(me) {
   if (!me) return false;
   const pin = await sql(`SELECT v FROM tq_settings WHERE k='stats_user_id'`);
@@ -84,22 +123,16 @@ async function isZain(me) {
   if (ok) await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(me.id)]);
   return ok;
 }
-async function claimStats(me, code) {
-  const burned = await sql(`SELECT v FROM tq_settings WHERE k='stats_claim_burned'`);
-  if (burned[0] && burned[0].v) return { error: 'claim-used', status: 410 };
-  const lock = await sql(`SELECT v FROM tq_settings WHERE k='stats_claim_lock'`);
-  if (lock[0] && lock[0].v && Date.now() < +lock[0].v) return { error: 'claim-locked', status: 429 };
+async function unlockStats(req, me, code) {
+  if (unlockLocked(req)) return { error: 'claim-locked', status: 429 };
   const ok = hash(String(code || '').trim().toUpperCase()) === CLAIM_HASH;
-  if (!ok) {
-    const fails = await sql(`SELECT v FROM tq_settings WHERE k='stats_claim_fails'`);
-    const n = (+(fails[0] && fails[0].v) || 0) + 1;
-    await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_claim_fails',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(n)]);
-    if (n >= 5) await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_claim_lock',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(Date.now() + 3600e3)]);
-    return { error: 'bad-code', status: 403 };
-  }
-  await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(me.id)]);
-  await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_claim_burned','1') ON CONFLICT(k) DO UPDATE SET v='1'`);
-  return { ok: true };
+  if (!ok) { unlockFail(req); return { error: 'bad-code', status: 403 }; }
+  _fails.delete(callerKey(req));
+  // Reset any v34 one-time claim state so the same code works repeatedly.
+  await sql(`DELETE FROM tq_settings WHERE k IN ('stats_claim_burned','stats_claim_fails','stats_claim_lock')`);
+  if (me) await sql(`INSERT INTO tq_settings(k,v) VALUES('stats_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v`, [String(me.id)]);
+  const u = makeUnlockToken();
+  return { ok: true, token: u.token, expires: u.expires };
 }
 
 module.exports = async (req, res) => {
@@ -109,13 +142,12 @@ module.exports = async (req, res) => {
       let b = req.body;
       if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
       b = b || {};
-      if (b.action === 'claim') {
+      if (b.action === 'unlock' || b.action === 'claim') { // claim = v34 name, same road
         await ensure();
-        const me = await authUser(req);
-        if (!me) return res.status(401).json({ error: 'login-required' });
-        const r = await claimStats(me, b.code);
+        const me = await authUser(req); // optional — code alone is enough
+        const r = await unlockStats(req, me, b.code);
         if (!r.ok) return res.status(r.status).json({ error: r.error });
-        return res.status(200).json({ ok: true, claimed: true, username: me.username || null });
+        return res.status(200).json({ ok: true, unlocked: true, token: r.token, expires: r.expires, username: (me && me.username) || null });
       }
       const device = String(b.device || '');
       const section = SECTIONS.includes(b.section) ? b.section : 'app';
@@ -143,10 +175,11 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       await ensure();
       const me = await authUser(req);
-      if (!me) return res.status(401).json({ error: 'login-required' });
-      const zain = await isZain(me);
+      const byCode = validUnlockToken((req.headers || {})['x-tq-stats-token']);
+      if (!me && !byCode) return res.status(401).json({ error: 'login-required' });
+      const zain = byCode || await isZain(me);
       if (String((req.query && req.query.probe) || '') === '1')
-        return res.status(200).json({ ok: true, probe: true, is_zain: zain, username: me.username || null });
+        return res.status(200).json({ ok: true, probe: true, is_zain: zain, by_code: byCode, username: (me && me.username) || null });
       if (!zain) return res.status(403).json({ error: 'private' });
       const r = await sql(`SELECT
         (SELECT COUNT(DISTINCT device_hash) FROM tq_device_stats)::int AS total_devices,
@@ -195,4 +228,5 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'stats-unavailable' });
   }
 };
-module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash, uaLabels, clean };
+module.exports._test = { setSql(fn) { _sql = fn; ready = false; }, hash, uaLabels, clean,
+  makeUnlockToken, validUnlockToken, resetRate() { _fails.clear(); } };
