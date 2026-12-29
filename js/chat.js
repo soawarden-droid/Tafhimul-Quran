@@ -8,6 +8,7 @@ let pollT=null,listT=null,heartT=null,replyTo=null,editId=null,role='member',cal
 let rec=null,recChunks=[],recStart=0,recT=null,pendingFile=null;
 let ownerInfo=null,dmPollT=null,dmThreadId=null,dmMsgs=[],dmOther=null,people=[],peopleT=null;
 let dmMode='owner',dmSeen=[],dmReply=null,dmEdit=null,directs=[],activeText='tqText',recTarget='group',attachTarget='group';
+let groupUnreadAtOpen=0,dmUnreadAtOpen=0;
 const EMOJI_DATA=[["😀","grinning face","Smileys"],["😁","grinning face with smiling eyes","Smileys"],["😂","face with tears of joy","Smileys"],["😃","smiling face with open mouth","Smileys"],["😄","smiling face with open mouth and smiling eyes","Smileys"],["😅","smiling face with open mouth and cold sweat","Smileys"],["😆","smiling face with open mouth and tightly-closed eyes","Smileys"],["😇","smiling face with halo","Smileys"],["😈","smiling face with horns","Smileys"],["😉","winking face","Smileys"],["😊","smiling face with smiling eyes","Smileys"],["😋","face savouring delicious food","Smileys"],["😌","relieved face","Smileys"],["😍","smiling face with heart-shaped eyes","Smileys"],["😎","smiling face with sunglasses","Smileys"],["😏","smirking face","Smileys"],["😐","neutral face","Smileys"],["😑","expressionless face","Smileys"],["😒","unamused face","Smileys"],["😓","face with cold sweat","Smileys"],["😔","pensive face","Smileys"],["😕","confused face","Smileys"],["😖","confounded face","Smileys"],["😗","kissing face","Smileys"],["😘","face throwing a kiss","Smileys"],["😙","kissing face with smiling eyes","Smileys"],["😚","kissing face with closed eyes","Smileys"],["😛","face with stuck-out tongue","Smileys"],["😜","face with stuck-out tongue and winking eye","Smileys"],["😝","face with stuck-out tongue and tightly-closed eyes","Smileys"],["😞","disappointed face","Smileys"],["😟","worried face","Smileys"],["😠","angry face","Smileys"],["😡","pouting face","Smileys"],["😢","crying face","Smileys"],["😣","persevering face","Smileys"],["😤","face with look of triumph","Smileys"],["😥","disappointed but relieved face","Smileys"],["😦","frowning face with open mouth","Smileys"],["😧","anguished face","Smileys"],["😨","fearful face","Smileys"],["😩","weary face","Smileys"],["😪","sleepy face","Smileys"],["😫","tired face","Smileys"],["😬","grimacing face","Smileys"],["😭","loudly crying face","Smileys"],["😮","face with open mouth","Smileys"],["😯","hushed face","Smileys"],["😰","face with open mouth and cold sweat","Smileys"],["😱","face screaming in fear","Smileys"],["😲","astonished face","Smileys"],["😳","flushed face","Smileys"],["😴","sleeping face","Smileys"],["😵","dizzy face","Smileys"],["😶","face without mouth","Smileys"],["😷","face with medical mask","Smileys"],["😸","grinning cat face with smiling eyes","Smileys"],["😹","cat face with tears of joy","Smileys"],["😺","smiling cat face with open mouth","Smileys"],["😻","smiling cat face with heart-shaped eyes","Smileys"],["😼","cat face with wry smile","Smileys"],["😽","kissing cat face with closed eyes","Smileys"],["😾","pouting cat face","Smileys"],["😿","crying cat face","Smileys"],["🙀","weary cat face","Smileys"],["🙁","slightly frowning face","Smileys"],["🙂","slightly smiling face","Smileys"],["🙃","upside-down face","Smileys"],["🙄","face with rolling eyes","Smileys"],["🙅","face with no good gesture","Smileys"],["🙆","face with ok gesture","Smileys"],["🙇","person bowing deeply","Smileys"],["🙈","see-no-evil monkey","Smileys"],["🙉","hear-no-evil monkey","Smileys"],["🙊","speak-no-evil monkey","Smileys"],["🙋","happy person raising one hand","Smileys"],["🙌","person raising both hands in celebration","Smileys"],["🙍","person frowning","Smileys"],["🙎","person with pouting face","Smileys"],["🙏","person with folded hands","Smileys"],["🤐","zipper-mouth face","Smileys"],["🤑","money-mouth face","Smileys"],["🤒","face with thermometer","Smileys"],["🤓","nerd face","Smileys"],["🤔","thinking face","Smileys"],["🤕","face with head-bandage","Smileys"],["🤖","robot face","Smileys"],["🤗","hugging face","Smileys"],["🤘","sign of the horns","Smileys"],["🤙","call me hand","Smileys"],["🤚","raised back of hand","Smileys"],["🤛","left-facing fist","Smileys"],["🤜","right-facing fist","Smileys"],["🤝","handshake","Smileys"],["🤞","hand with index and middle fingers crossed","Smileys"],["🤟","i love you hand sign","Smileys"],["🤠","face with cowboy hat","Smileys"],["🤡","clown face","Smileys"],["🤢","nauseated face","Smileys"],["🤣","rolling on the floor laughing","Smileys"],["🤤","drooling face","Smileys"],["🤥","lying face","Smileys"],["🤦","face palm","Smileys"],["🤧","sneezing face","Smileys"],["🤨","face with one eyebrow raised","Smileys"],["🤩","grinning face with star eyes","Smileys"],["🤪","grinning face with one large and one small eye","Smileys"],["🤫","face with finger covering closed lips","Smileys"],["🤬","serious face with symbols covering mouth","Smileys"],["🤭","smiling face with smiling eyes and hand covering mouth","Smileys"],["🤮","face with open mouth vomiting","Smileys"],["🤯","shocked face with exploding head","Smileys"],["🥰","smiling face with smiling eyes and three hearts","Smileys"],["🥱","yawning face","Smileys"],["🥲","smiling face with tear","Smileys"],["🥳","face with party horn and party hat","Smileys"],["🥴","face with uneven eyes and wavy mouth","Smileys"],["🥵","overheated face","Smileys"],["🥶","freezing face","Smileys"],["🥸","disguised face","Smileys"],["🥹","face holding back tears","Smileys"],["🥺","face with pleading eyes","Smileys"],["🧐","face with monocle","Smileys"],["👋","waving hand sign","People"],["👌","ok hand sign","People"],["👍","thumbs up sign","People"],["👎","thumbs down sign","People"],["👏","clapping hands sign","People"],["👐","open hands sign","People"],["👦","boy","People"],["👧","girl","People"],["👨","man","People"],["👩","woman","People"],["👪","family","People"],["👫","man and woman holding hands","People"],["👬","two men holding hands","People"],["👭","two women holding hands","People"],["👮","police officer","People"],["👯","woman with bunny ears","People"],["👰","bride with veil","People"],["👱","person with blond hair","People"],["👲","man with gua pi mao","People"],["👳","man with turban","People"],["👴","older man","People"],["👵","older woman","People"],["👶","baby","People"],["👷","construction worker","People"],["👸","princess","People"],["👹","japanese ogre","People"],["👺","japanese goblin","People"],["👻","ghost","People"],["👼","baby angel","People"],["👽","extraterrestrial alien","People"],["👾","alien monster","People"],["👿","imp","People"],["💀","skull","People"],["💁","information desk person","People"],["💂","guardsman","People"],["💃","dancer","People"],["💄","lipstick","People"],["💅","nail polish","People"],["💆","face massage","People"],["💇","haircut","People"],["🧑","adult","People"],["🧒","child","People"],["🧓","older adult","People"],["🧔","bearded person","People"],["🧕","person with headscarf","People"],["🧖","person in steamy room","People"],["🧗","person climbing","People"],["🧘","person in lotus position","People"],["🧙","mage","People"],["🧚","fairy","People"],["🧛","vampire","People"],["🧜","merperson","People"],["🧝","elf","People"],["🕺","man dancing","People"],["❤","heavy black heart","Hearts"],["💛","yellow heart","Hearts"],["💜","purple heart","Hearts"],["💝","heart with ribbon","Hearts"],["💞","revolving hearts","Hearts"],["💟","heart decoration","Hearts"],["🖤","black heart","Hearts"],["🤍","white heart","Hearts"],["🤎","brown heart","Hearts"],["🧡","orange heart","Hearts"],["✨","sparkles","Hearts"],["⭐","white medium star","Hearts"],["🌟","glowing star","Hearts"],["🌠","shooting star","Hearts"],["🐀","rat","Animals"],["🐁","mouse","Animals"],["🐂","ox","Animals"],["🐃","water buffalo","Animals"],["🐄","cow","Animals"],["🐅","tiger","Animals"],["🐆","leopard","Animals"],["🐇","rabbit","Animals"],["🐈","cat","Animals"],["🐉","dragon","Animals"],["🐊","crocodile","Animals"],["🐋","whale","Animals"],["🐌","snail","Animals"],["🐍","snake","Animals"],["🐎","horse","Animals"],["🐏","ram","Animals"],["🐐","goat","Animals"],["🐑","sheep","Animals"],["🐒","monkey","Animals"],["🐓","rooster","Animals"],["🐔","chicken","Animals"],["🐕","dog","Animals"],["🐖","pig","Animals"],["🐗","boar","Animals"],["🐘","elephant","Animals"],["🐙","octopus","Animals"],["🐚","spiral shell","Animals"],["🐛","bug","Animals"],["🐜","ant","Animals"],["🐝","honeybee","Animals"],["🐞","lady beetle","Animals"],["🐟","fish","Animals"],["🐠","tropical fish","Animals"],["🐡","blowfish","Animals"],["🐢","turtle","Animals"],["🐣","hatching chick","Animals"],["🐤","baby chick","Animals"],["🐥","front-facing baby chick","Animals"],["🐦","bird","Animals"],["🐧","penguin","Animals"],["🐨","koala","Animals"],["🐩","poodle","Animals"],["🐪","dromedary camel","Animals"],["🐫","bactrian camel","Animals"],["🐬","dolphin","Animals"],["🐭","mouse face","Animals"],["🐮","cow face","Animals"],["🐯","tiger face","Animals"],["🐰","rabbit face","Animals"],["🐱","cat face","Animals"],["🐲","dragon face","Animals"],["🐳","spouting whale","Animals"],["🐴","horse face","Animals"],["🐵","monkey face","Animals"],["🐶","dog face","Animals"],["🐷","pig face","Animals"],["🐸","frog face","Animals"],["🐹","hamster face","Animals"],["🐺","wolf face","Animals"],["🐻","bear face","Animals"],["🐼","panda face","Animals"],["🐽","pig nose","Animals"],["🐾","paw prints","Animals"],["🦀","crab","Animals"],["🦁","lion face","Animals"],["🦂","scorpion","Animals"],["🦃","turkey","Animals"],["🦄","unicorn face","Animals"],["🦅","eagle","Animals"],["🦆","duck","Animals"],["🦇","bat","Animals"],["🦈","shark","Animals"],["🦉","owl","Animals"],["🦊","fox face","Animals"],["🦋","butterfly","Animals"],["🦌","deer","Animals"],["🦍","gorilla","Animals"],["🦎","lizard","Animals"],["🦏","rhinoceros","Animals"],["🦐","shrimp","Animals"],["🦑","squid","Animals"],["🦒","giraffe face","Animals"],["🦓","zebra face","Animals"],["🦔","hedgehog","Animals"],["🦕","sauropod","Animals"],["🦖","t-rex","Animals"],["🦗","cricket","Animals"],["🦘","kangaroo","Animals"],["🦙","llama","Animals"],["🦚","peacock","Animals"],["🦛","hippopotamus","Animals"],["🦜","parrot","Animals"],["🦝","raccoon","Animals"],["🦞","lobster","Animals"],["🦟","mosquito","Animals"],["🦠","microbe","Animals"],["🦡","badger","Animals"],["🦢","swan","Animals"],["🦣","mammoth","Animals"],["🦤","dodo","Animals"],["🦥","sloth","Animals"],["🦦","otter","Animals"],["🦧","orangutan","Animals"],["🦨","skunk","Animals"],["🦩","flamingo","Animals"],["🦪","oyster","Animals"],["🦫","beaver","Animals"],["🦬","bison","Animals"],["🦭","seal","Animals"],["🦮","guide dog","Animals"],["🌱","seedling","Animals"],["🌲","evergreen tree","Animals"],["🌳","deciduous tree","Animals"],["🌴","palm tree","Animals"],["🌵","cactus","Animals"],["🌶","hot pepper","Animals"],["🌷","tulip","Animals"],["🌸","cherry blossom","Animals"],["🌹","rose","Animals"],["🌺","hibiscus","Animals"],["🌻","sunflower","Animals"],["🌼","blossom","Animals"],["🌽","ear of maize","Animals"],["🌾","ear of rice","Animals"],["🌿","herb","Animals"],["🍀","four leaf clover","Animals"],["🍁","maple leaf","Animals"],["🍂","fallen leaf","Animals"],["🍃","leaf fluttering in wind","Animals"],["🍎","red apple","Food"],["🍏","green apple","Food"],["🍐","pear","Food"],["🍑","peach","Food"],["🍒","cherries","Food"],["🍓","strawberry","Food"],["🍔","hamburger","Food"],["🍕","slice of pizza","Food"],["🍖","meat on bone","Food"],["🍗","poultry leg","Food"],["🍘","rice cracker","Food"],["🍙","rice ball","Food"],["🍚","cooked rice","Food"],["🍛","curry and rice","Food"],["🍜","steaming bowl","Food"],["🍝","spaghetti","Food"],["🍞","bread","Food"],["🍟","french fries","Food"],["🍠","roasted sweet potato","Food"],["🍡","dango","Food"],["🍢","oden","Food"],["🍣","sushi","Food"],["🍤","fried shrimp","Food"],["🍥","fish cake with swirl design","Food"],["🍦","soft ice cream","Food"],["🍧","shaved ice","Food"],["🍨","ice cream","Food"],["🍩","doughnut","Food"],["🍪","cookie","Food"],["🍫","chocolate bar","Food"],["🍬","candy","Food"],["🍭","lollipop","Food"],["🍮","custard","Food"],["🍯","honey pot","Food"],["🍰","shortcake","Food"],["🍱","bento box","Food"],["🍲","pot of food","Food"],["🍳","cooking","Food"],["🍴","fork and knife","Food"],["🍵","teacup without handle","Food"],["🍶","sake bottle and cup","Food"],["🍷","wine glass","Food"],["🍸","cocktail glass","Food"],["🍹","tropical drink","Food"],["🍺","beer mug","Food"],["🍻","clinking beer mugs","Food"],["🍼","baby bottle","Food"],["🍽","fork and knife with plate","Food"],["🍾","bottle with popping cork","Food"],["🍿","popcorn","Food"],["🥐","croissant","Food"],["🥑","avocado","Food"],["🥒","cucumber","Food"],["🥓","bacon","Food"],["🥔","potato","Food"],["🥕","carrot","Food"],["🥖","baguette bread","Food"],["🥗","green salad","Food"],["🥘","shallow pan of food","Food"],["🥙","stuffed flatbread","Food"],["🥚","egg","Food"],["🥛","glass of milk","Food"],["🥜","peanuts","Food"],["🥝","kiwifruit","Food"],["🥞","pancakes","Food"],["🥟","dumpling","Food"],["🥠","fortune cookie","Food"],["🥡","takeout box","Food"],["🥢","chopsticks","Food"],["🥣","bowl with spoon","Food"],["🥤","cup with straw","Food"],["🥥","coconut","Food"],["🥦","broccoli","Food"],["🥧","pie","Food"],["🥨","pretzel","Food"],["🥩","cut of meat","Food"],["🥪","sandwich","Food"],["🥫","canned food","Food"],["🥬","leafy green","Food"],["🥭","mango","Food"],["🥮","moon cake","Food"],["🥯","bagel","Food"],["☕","hot beverage","Food"],["🚀","rocket","Travel"],["🚁","helicopter","Travel"],["🚂","steam locomotive","Travel"],["🚃","railway car","Travel"],["🚄","high-speed train","Travel"],["🚅","high-speed train with bullet nose","Travel"],["🚆","train","Travel"],["🚇","metro","Travel"],["🚈","light rail","Travel"],["🚉","station","Travel"],["🚊","tram","Travel"],["🚋","tram car","Travel"],["🚌","bus","Travel"],["🚍","oncoming bus","Travel"],["🚎","trolleybus","Travel"],["🚏","bus stop","Travel"],["🚐","minibus","Travel"],["🚑","ambulance","Travel"],["🚒","fire engine","Travel"],["🚓","police car","Travel"],["🚔","oncoming police car","Travel"],["🚕","taxi","Travel"],["🚖","oncoming taxi","Travel"],["🚗","automobile","Travel"],["🚘","oncoming automobile","Travel"],["🚙","recreational vehicle","Travel"],["🚚","delivery truck","Travel"],["🚛","articulated lorry","Travel"],["🚜","tractor","Travel"],["🚝","monorail","Travel"],["🚞","mountain railway","Travel"],["🚟","suspension railway","Travel"],["🚠","mountain cableway","Travel"],["🚡","aerial tramway","Travel"],["🚢","ship","Travel"],["🚣","rowboat","Travel"],["🚤","speedboat","Travel"],["🚥","horizontal traffic light","Travel"],["🚦","vertical traffic light","Travel"],["🚧","construction sign","Travel"],["🚨","police cars revolving light","Travel"],["🚩","triangular flag on post","Travel"],["🚪","door","Travel"],["🚫","no entry sign","Travel"],["🚬","smoking symbol","Travel"],["🚭","no smoking symbol","Travel"],["🚮","put litter in its place symbol","Travel"],["🚯","do not litter symbol","Travel"],["🚰","potable water symbol","Travel"],["🚱","non-potable water symbol","Travel"],["🚲","bicycle","Travel"],["🚳","no bicycles","Travel"],["🚴","bicyclist","Travel"],["🚵","mountain bicyclist","Travel"],["🚶","pedestrian","Travel"],["🚷","no pedestrians","Travel"],["🚸","children crossing","Travel"],["🚹","mens symbol","Travel"],["🚺","womens symbol","Travel"],["🚻","restroom","Travel"],["🚼","baby symbol","Travel"],["🚽","toilet","Travel"],["🚾","water closet","Travel"],["🚿","shower","Travel"],["🛀","bath","Travel"],["🛁","bathtub","Travel"],["🛂","passport control","Travel"],["🛃","customs","Travel"],["🛄","baggage claim","Travel"],["🛅","left luggage","Travel"],["🌍","earth globe europe-africa","Travel"],["🌎","earth globe americas","Travel"],["🌏","earth globe asia-australia","Travel"],["🌐","globe with meridians","Travel"],["🌙","crescent moon","Travel"],["🌚","new moon with face","Travel"],["🌛","first quarter moon with face","Travel"],["🌜","last quarter moon with face","Travel"],["☀","black sun with rays","Travel"],["☁","cloud","Travel"],["☂","umbrella","Travel"],["☃","snowman","Travel"],["☄","comet","Travel"],["⛅","sun behind cloud","Travel"],["🌈","rainbow","Travel"],["❄","snowflake","Travel"],["🔥","fire","Travel"],["💧","droplet","Travel"],["💡","electric light bulb","Things"],["💢","anger symbol","Things"],["💣","bomb","Things"],["💤","sleeping symbol","Things"],["💥","collision symbol","Things"],["💦","splashing sweat symbol","Things"],["💨","dash symbol","Things"],["💩","pile of poo","Things"],["💪","flexed biceps","Things"],["💫","dizzy symbol","Things"],["💬","speech balloon","Things"],["💭","thought balloon","Things"],["💮","white flower","Things"],["💯","hundred points symbol","Things"],["💰","money bag","Things"],["💱","currency exchange","Things"],["💲","heavy dollar sign","Things"],["💳","credit card","Things"],["💴","banknote with yen sign","Things"],["💵","banknote with dollar sign","Things"],["💶","banknote with euro sign","Things"],["💷","banknote with pound sign","Things"],["💸","money with wings","Things"],["💹","chart with upwards trend and yen sign","Things"],["💺","seat","Things"],["💻","personal computer","Things"],["💼","briefcase","Things"],["💽","minidisc","Things"],["💾","floppy disk","Things"],["💿","optical disc","Things"],["📀","dvd","Things"],["📁","file folder","Things"],["📂","open file folder","Things"],["📃","page with curl","Things"],["📄","page facing up","Things"],["📅","calendar","Things"],["📆","tear-off calendar","Things"],["📇","card index","Things"],["📈","chart with upwards trend","Things"],["📉","chart with downwards trend","Things"],["📊","bar chart","Things"],["📋","clipboard","Things"],["📌","pushpin","Things"],["📍","round pushpin","Things"],["📎","paperclip","Things"],["📏","straight ruler","Things"],["📐","triangular ruler","Things"],["📑","bookmark tabs","Things"],["📒","ledger","Things"],["📓","notebook","Things"],["📔","notebook with decorative cover","Things"],["📕","closed book","Things"],["📖","open book","Things"],["📗","green book","Things"],["📘","blue book","Things"],["📙","orange book","Things"],["📚","books","Things"],["📛","name badge","Things"],["📜","scroll","Things"],["📝","memo","Things"],["📞","telephone receiver","Things"],["📟","pager","Things"],["📠","fax machine","Things"],["📡","satellite antenna","Things"],["📢","public address loudspeaker","Things"],["📣","cheering megaphone","Things"],["📤","outbox tray","Things"],["📥","inbox tray","Things"],["📦","package","Things"],["📧","e-mail symbol","Things"],["📨","incoming envelope","Things"],["📩","envelope with downwards arrow above","Things"],["📪","closed mailbox with lowered flag","Things"],["📫","closed mailbox with raised flag","Things"],["📬","open mailbox with raised flag","Things"],["📭","open mailbox with lowered flag","Things"],["📮","postbox","Things"],["📯","postal horn","Things"],["📰","newspaper","Things"],["📱","mobile phone","Things"],["📲","mobile phone with rightwards arrow at left","Things"],["📳","vibration mode","Things"],["📴","mobile phone off","Things"],["📵","no mobile phones","Things"],["📶","antenna with bars","Things"],["📷","camera","Things"],["📸","camera with flash","Things"],["📹","video camera","Things"],["📺","television","Things"],["📻","radio","Things"],["📼","videocassette","Things"],["📽","film projector","Things"],["📾","portable stereo","Things"],["📿","prayer beads","Things"],["🔑","key","Things"],["🏠","house building","Things"],["🏡","house with garden","Things"],["🕌","mosque","Things"],["🕍","synagogue","Things"],["☪","star and crescent","Things"],["🛐","place of worship","Things"],["✅","white heavy check mark","Symbols"],["❌","cross mark","Symbols"],["⚠","warning sign","Symbols"],["ℹ","information source","Symbols"],["➕","heavy plus sign","Symbols"],["➖","heavy minus sign","Symbols"],["➗","heavy division sign","Symbols"],["❓","black question mark ornament","Symbols"],["❔","white question mark ornament","Symbols"],["❕","white exclamation mark ornament","Symbols"],["‼","double exclamation mark","Symbols"],["🎉","party popper","Symbols"],["🎊","confetti ball","Symbols"],["🏆","trophy","Symbols"],["👑","crown","Symbols"],["💎","gem stone","Symbols"],["🤲","palms up together dua prayer","People"],["🕋","kaaba mecca","Things"],["☪️","islam crescent","Symbols"]];
 const EMOJI_CATS=['Recent','Smileys','People','Hearts','Animals','Food','Travel','Things','Symbols'];
 async function api(action,data={}){const ctl=('AbortController' in window)?new AbortController():null;
@@ -141,6 +142,12 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-emoji-cats button.on{background:#c9a45c;color:#122a1e;border-color:#c9a45c}
 .tq-ava{box-shadow:0 6px 18px #0007,inset 0 1px 0 #ffffff33}
 .tq-ownerlink{display:block;margin:18px auto 0;background:none;border:0;color:#5f7a66;font:inherit;font-size:12px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;padding:8px 14px}
+.tq-scrolldown{position:absolute;right:16px;bottom:96px;z-index:7;width:46px;height:46px;border-radius:50%;border:1px solid #c9a45c66;background:#0d2d21ee;color:#f6e7bd;font-size:20px;box-shadow:0 12px 30px #000a;cursor:pointer;display:none}
+.tq-scrolldown.show{display:grid;place-items:center}.tq-scrolldown .n{position:absolute;top:-7px;right:-7px;background:#c9a45c;color:#122a1e;font-size:11px;font-weight:900;min-width:20px;height:20px;border-radius:99px;display:grid;place-items:center;padding:0 5px}
+.tq-unread-div{display:flex;align-items:center;gap:10px;color:#e3c47c;font-size:12px;font-weight:800;margin:14px 4px 8px}.tq-unread-div:before,.tq-unread-div:after{content:'';flex:1;height:1px;background:#c9a45c66}
+.tq-pending{opacity:.65}.tq-failed{color:#ff9c9c;font-weight:800;cursor:pointer}
+.tq-sugg{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}.tq-sugg button{border:1px solid #c9a45c77;background:#c9a45c1c;color:#f6e7bd;border-radius:99px;padding:7px 13px;font:inherit;font-size:13.5px;cursor:pointer}
+.tq-tap{cursor:pointer}.tq-prof-bio{color:#d8e6d8;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .tq-voiceplayer{display:flex;gap:10px;align-items:center;min-width:220px}.tq-voiceplayer audio{width:180px;height:38px}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
@@ -179,8 +186,9 @@ function authView(){clearInterval(pollT);clearInterval(listT);
  <button class="${authMode==='login'?'on':''}" onclick="tqAuthMode('login')">Sign in</button></div>
  ${authMode==='register'?`<input class="tq-field" id="cName" placeholder="Your name (shown to people)" autocomplete="name">
  <input class="tq-field" id="cUser" placeholder="@username — your public name" autocomplete="username" autocapitalize="none" spellcheck="false" oninput="tqCheckUser(this.value)">
- <div class="tq-hint" id="cUserHint">People find you by @username, like @tafhimulquran. English letters, numbers and _ only.</div>
- <input class="tq-field" id="cEmail" type="email" placeholder="Email (optional, private — never shown)" autocomplete="email">`
+ <div class="tq-sugg" id="cUserSugg"></div><div class="tq-hint" id="cUserHint">People find you by @username, like @tafhimulquran. English letters, numbers and _ only.</div>
+ <input class="tq-field" id="cEmail" type="email" placeholder="Email (optional, private — never shown)" autocomplete="email">
+ <textarea class="tq-field" id="cBio" maxlength="160" rows="2" placeholder="Bio (optional) — a few words about you"></textarea>`
  :'<input class="tq-field" id="cIdent" placeholder="@username or email" autocomplete="username" autocapitalize="none" spellcheck="false">'}
  <input class="tq-field" id="cPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="${authMode==='register'?'new-password':'current-password'}">
  ${authMode==='register'?'<label style="color:#a9bfa9;font-size:14px">Profile photo (optional)<input class="tq-field" id="cAvatar" type="file" accept="image/*"></label>':''}
@@ -196,17 +204,21 @@ window.tqCheckUser=v=>{clearTimeout(checkT);const h=$('cUserHint');if(!h)return;
  h.textContent='Checking @'+u+'…';
  checkT=setTimeout(async()=>{try{const j=await api('check_username',{username:u});
   h.textContent=j.ok?'✓ @'+u+' is free — it will be yours':({'username-exists':'✕ @'+u+' is taken — choose another','username-reserved':'✕ That @username is reserved for the madrasa','bad-username':'✕ English letters, numbers and _ only, starting with a letter'}[j.reason]||'✕ Not available');
-  h.style.color=j.ok?'#7ee2a8':'#ff9c9c';}catch(e){h.textContent='';}},400);};
+  h.style.color=j.ok?'#7ee2a8':'#ff9c9c';
+  const sg=$('cUserSugg');if(sg)sg.innerHTML=(j.suggestions||[]).map(x=>`<button type="button" onclick="document.getElementById('cUser').value='${x}';tqCheckUser('${x}')">@${x}</button>`).join('');
+ }catch(e){h.textContent='';}},400);};
 function shrinkImage(file,maxPx,quality){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{const s=Math.min(1,maxPx/Math.max(img.width,img.height));const c=document.createElement('canvas');
   c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',quality));};
  img.onerror=rej;img.src=url;});}
+async function shrinkAvatar(file){for(const q of [.82,.68,.52,.38]){const d=await shrinkImage(file,256,q);
+  if(d.length*3/4<=60000||q===.38)return d;} }
 function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(f.size>max)return rej(new Error('big'));
  const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
 window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textContent='Please wait…';
- try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkImage(f,320,.82).catch(()=> '');
-  const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,email:$('cEmail').value,password:$('cPass').value,avatar}:{identifier:$('cIdent').value,password:$('cPass').value});
+ try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkAvatar(f).catch(()=> '');
+  const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,email:$('cEmail').value,password:$('cPass').value,avatar,bio:$('cBio')?$('cBio').value:''}:{identifier:$('cIdent').value,password:$('cPass').value});
   token=j.token;me=j.user;localStorage.setItem('tq-token',token);dispatchEvent(new Event('tq-auth'));startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
  catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
@@ -242,7 +254,7 @@ function renderList(){
  <button class="tq-icon" onclick="tqNotify()" aria-label="Notifications">${Notification&&Notification.permission==='granted'?'🔔':'🔕'}</button>
  <button class="tq-icon" onclick="tqProfile()" aria-label="Profile">${me.avatar?`<img class="tq-ava" style="--s:34px" src="${me.avatar}">`:'👤'}</button></div>
  <div class="tq-search">🔍<input id="tqSearch" placeholder="Search @username or chats — try @tafhimulquran" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)" autocapitalize="none" spellcheck="false"></div>
- <div class="tq-list">${people.length?`<div class="tq-sect">People</div>`+people.map(u=>`<button class="tq-row" onclick="tqPerson(${u.id},${u.is_owner?'true':'false'})">
+ <div class="tq-list">${people.length?`<div class="tq-sect">People</div>`+people.map(u=>`<button class="tq-row" onclick="tqPersonById(${u.id})">
   ${avatar(u.name,u.avatar,54,isOnline(u))}
   <span class="tq-grow"><span class="nm">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">Owner 🕌</span>':''}</span>
   <span class="pv" style="display:block"><span class="tq-user">@${esc(u.username||'')}</span>${u.bio?' · '+esc(u.bio):''} · ${lastSeen(u)}</span></span>
@@ -253,7 +265,7 @@ function renderList(){
   <span class="pv" style="display:block">${ownerInfo.is_owner?'Private questions from people — only you see them':ownerInfo.claimed?'Private message to '+esc(ownerInfo.owner_name)+' — only he sees it':'General questions for '+esc(ownerInfo.owner_name)+' — private, only he will see them'}</span></span>
   ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:''}</button>`:''}
  ${directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).length?`<div class="tq-sect">Private chats</div>`+directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).map(t=>`<button class="tq-row" onclick="tqP2pOpen(${t.id})">
-  ${avatar(t.other?t.other.name:'?',t.other&&t.other.avatar,54,t.other&&isOnline(t.other))}
+  <span class="tq-tap" onclick="event.stopPropagation();tqPersonById(${t.other?t.other.id:0})">${avatar(t.other?t.other.name:'?',t.other&&t.other.avatar,54,t.other&&isOnline(t.other))}</span>
   <span class="tq-grow"><span class="nm">${esc(t.other?t.other.name:'Person')} ${t.other&&t.other.username?'<span class="tq-user">@'+esc(t.other.username)+'</span>':''}</span>
   <span class="pv ${+t.unread?'tq-unread-pv':''}" style="display:block" dir="auto">${+t.last_sender===+me.id?'You: ':''}${esc(t.last_kind&&t.last_kind!=='text'?({photo:'📷 Photo',voice:'🎤 Voice message',video:'🎬 Video',file:'📎 File'}[t.last_kind]||t.last_kind):String(t.last_body||'').slice(0,80))}</span></span>
   <span style="text-align:right"><span class="tm">${t.last_at?clock(t.last_at):''}</span>
@@ -292,6 +304,21 @@ window.tqPerson=(id,isOwner)=>{if(isOwner)return tqAskOwner();
  <p class="tq-hint">🔒 Email and phone are private and never shown.</p></div>
  ${+u.id===+me.id?'':`<button class="tq-btn" onclick="tqP2pStart(${u.id})">💬 Message privately</button>`}
  <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);};
+function profileSheet(u,common){if(!u)return;const own=+u.id===+me.id;
+ sheet(`<div style="text-align:center">${avatar(u.name,u.avatar,104,isOnline(u))}
+ <h2 style="margin:12px 0 0">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">Owner 🕌</span>':''}${u.role==='admin'?'<span class="tq-badge">admin ⭐</span>':''}${u.role==='owner'?'<span class="tq-badge">👑 group owner</span>':''}</h2>
+ ${u.username?`<div class="tq-user" style="font-size:16px">@${esc(u.username)}</div>`:''}
+ <div style="color:#a9bfa9;font-size:13.5px;margin-top:4px">${lastSeen(u)}${u.created_at?' · joined '+new Date(u.created_at).toLocaleDateString([],{month:'long',year:'numeric'}):''}</div>
+ ${u.bio?`<p class="tq-prof-bio">${esc(u.bio)}</p>`:'<p style="color:#8fa58f">No bio yet.</p>'}
+ <p class="tq-hint">🔒 Email and phone are private and never shown.</p></div>
+ ${common&&common.length?`<div class="tq-sect">Groups together</div>`+common.map(g=>`<button class="tq-act" onclick="tqSheetClose();tqOpen(${g.id})">👥 ${esc(g.name)}</button>`).join(''):''}
+ ${own?'<button class="tq-btn" onclick="tqProfile()">✏️ Edit my profile</button>'
+   :u.is_owner?'<button class="tq-btn" onclick="tqSheetClose();tqAskOwner()">💬 Message the Owner privately</button>'
+   :`<button class="tq-btn" onclick="tqP2pStart(${u.id})">💬 Message privately</button>`}
+ <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);}
+window.tqPersonById=async id=>{let u=[me,...people,...members,...directs.map(t=>t.other),dmOther].find(x=>x&&+x.id===+id);
+ if(u)profileSheet(u);else sheet('<p style="color:#a9bfa9;padding:20px">Loading profile…</p>');
+ try{const j=await api('get_profile',{user_id:id});profileSheet(j.user,j.common_groups);}catch(e){if(!u)toast('Profile could not load');}};
 window.tqNotify=async()=>{if(!('Notification' in window))return toast('Notifications are not supported on this phone');
  const p=await Notification.requestPermission();toast(p==='granted'?'Notifications on while the app is open 🔔':'Notifications are off');groupList(true);};
 function notify(title,body){if(document.visibilityState==='visible'&&cur)return;
@@ -331,9 +358,11 @@ window.tqJoin=async()=>{try{const j=await api('join',{invite:$('gInvite').value}
  catch(e){toast(e.message==='invite'?'Invite code is not correct':'Could not join — try again');}};
 window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${avatar(me.name,me.avatar,92,true)}</div>
  <input class="tq-field" id="pName" value="${esc(me.name)}" placeholder="Your name">
- <input class="tq-field" id="pUser" value="${esc(me.username||'')}" placeholder="@username — people find you by this" autocapitalize="none" spellcheck="false" ${ownerInfo&&ownerInfo.is_owner?'disabled':''}>
+ <input class="tq-field" id="pUser" value="${esc(me.username||'')}" placeholder="@username — people find you by this" autocapitalize="none" spellcheck="false" oninput="tqCheckUser(this.value)" ${ownerInfo&&ownerInfo.is_owner?'disabled':''}>
+ <div class="tq-sugg" id="cUserSugg"></div><div class="tq-hint" id="cUserHint"></div>
  <div class="tq-hint">${ownerInfo&&ownerInfo.is_owner?'Your owner username is fixed: @tafhimulquran 🕌':'English letters, numbers and _ · 3–20 characters'}</div>
- <input class="tq-field" id="pBio" value="${esc(me.bio||'')}" placeholder="Bio — a few words about you">
+ <textarea class="tq-field" id="pBio" maxlength="160" rows="2" placeholder="Bio — a few words about you" oninput="document.getElementById('pBioN').textContent=this.value.length+'/160'">${esc(me.bio||'')}</textarea>
+ <div class="tq-hint" id="pBioN">${(me.bio||'').length}/160</div>
  <input class="tq-field" id="pEmail" type="email" value="${esc(me.email||'')}" placeholder="Email (optional, private — never shown)">
  <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
  <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
@@ -345,9 +374,9 @@ window.tqStatsInProfile=async()=>{try{const _h={Authorization:'Bearer '+token};c
 if(!r.ok)return;const d=await r.json();const slot=$('tqStatsSlot');if(!slot||!d.is_zain)return;
 slot.innerHTML='<button class="tq-btn" onclick="tqSheetClose();openStats();document.getElementById(\'statsPanel\').scrollIntoView({behavior:\'smooth\'})">📊 آمار خصوصی</button>';}catch(e){}};
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
- if(f)avatar=await shrinkImage(f,320,.82);
+ if(f)avatar=await shrinkAvatar(f);
   const j=await api('profile',{name:$('pName').value,username:$('pUser').value,bio:$('pBio').value,email:$('pEmail').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
- catch(e){toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'Owner username is fixed @tafhimulquran'}[e.message]||'Profile could not be saved');}};
+ catch(e){toast({'username-exists':'That @username is taken','username-reserved':'That @username is reserved','bad-username':'@username: 3–20 English letters/numbers/_','bad-email':'That email does not look correct','email-exists':'That email is used by another account','owner-username-locked':'Owner username is fixed @tafhimulquran','username-cooldown':'@username can change once a week — try again in '+(e.j&&e.j.days||'a few')+' day(s)','avatar-big':'Photo is too big — choose a smaller photo'}[e.message]||'Profile could not be saved');}};
 window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
   return sheet(`<h2>📥 Owner Inbox ${esc(ownerInfo.handle)}</h2>
   <p style="color:#a9bfa9;font-size:14px">Private questions come only to you.</p>
@@ -379,7 +408,7 @@ window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
  <input class="tq-field" id="ownCode" placeholder="Owner code" autocomplete="off" autocapitalize="characters" spellcheck="false">
  <button class="tq-btn" onclick="tqOwnerClaim()">Continue</button>`);};
 window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');dispatchEvent(new Event('tq-auth'));closeSheet();authView();};
-window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
+window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};groupUnreadAtOpen=+cur.unread||0;msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
  <button style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;flex:1;min-width:0;cursor:pointer" onclick="tqGroupInfo()">
  <span id="tqHeadAv">${avatar(cur.name,cur.photo,44)}</span>
@@ -387,8 +416,8 @@ window.tqOpen=async function(id){clearInterval(listT);cur=groups.find(g=>g.id==i
  <span class="sub" id="tqSub">connecting…</span></span></button>
  <button class="tq-icon" onclick="tqStartCall()" aria-label="Voice call">📞</button>
  <button class="tq-icon" onclick="tqSearchSheet()" aria-label="Search">🔍</button></div>
- <div id="tqPin"></div><div id="tqCallBar"></div>
- <div class="tq-msgs" id="tqMsgs"><div class="tq-empty">Loading messages…</div></div>
+ <div id="tqPin"></div><div id="tqCallBar"></div><button class="tq-scrolldown" id="tqDown" onclick="tqGoDown('tqMsgs','tqDown')" aria-label="Go to newest">↓</button>
+ <div class="tq-msgs" id="tqMsgs" onscroll="tqScrollBtn(this,'tqDown')"><div class="tq-empty">Loading messages…</div></div>
  <div class="tq-compose"><div id="tqReply"></div>
  ${emojiPanelHtml()}
  <div id="tqRecBox"></div>
@@ -421,12 +450,13 @@ async function poll(){if(!cur)return;try{const j=await api('poll',{group_id:cur.
  let changed=false;
  for(const c of j.changes||[]){const i=msgs.findIndex(m=>m.id==c.id);
   if(i>=0){msgs[i]={...msgs[i],...c,body:c.kind==='text'||c.deleted?c.body:msgs[i].body};changed=true;}}
- const fresh=j.messages.filter(m=>!msgs.some(x=>x.id===m.id));
+ const fresh=j.messages.filter(m=>!msgs.some(x=>x.id===m.id||(m.cid&&x.cid===m.cid)));
  if(fresh.length){msgs.push(...fresh);msgs.sort((a,b)=>a.id-b.id);lastId=Math.max(lastId,...fresh.map(m=>m.id));changed=true;
   api('seen',{group_id:cur.id,last_id:lastId}).catch(()=>{});
   const other=fresh.filter(m=>m.sender!=me.id);
   if(other.length&&document.visibilityState!=='visible')notify(cur.name,other.at(-1).sender_name+': '+(other.at(-1).kind==='text'?other.at(-1).body.slice(0,80):other.at(-1).kind));}
- if(changed)renderMsgs(true);renderHead();}catch(e){}}
+ if(changed){const box=$('tqMsgs');const far=box&&box.scrollHeight-box.scrollTop-box.clientHeight>240;
+  renderMsgs(true);if(far)markNewBelow('tqDown',fresh.filter(m=>m.sender!=me.id).length);}renderHead();}catch(e){}}
 let typingAt=0;function tqTyping(){if(cur&&Date.now()-typingAt>4000){typingAt=Date.now();api('typing',{group_id:cur.id}).catch(()=>{});}}
 function ticks(m){if(m.sender!=me.id)return '';
  const seenBy=seenRows.some(s=>s.user_id!=me.id&&+s.last_id>=+m.id);
@@ -444,20 +474,22 @@ window.tqPhoto=src=>sheet(`<img src="${src}" style="width:100%;border-radius:20p
  <a class="tq-btn" style="display:block;text-align:center;text-decoration:none" href="${src}" download="photo.jpg">Save photo</a>`);
 function renderMsgs(keep){const box=$('tqMsgs');if(!box)return;
  const near=box.scrollHeight-box.scrollTop-box.clientHeight<180;let lastDay='',lastSender=null,lastTime=0;
+ const unreadStart=groupUnreadAtOpen>0?msgs.filter(m=>m.sender!=me.id).slice(-groupUnreadAtOpen)[0]?.id:null;
  box.innerHTML=msgs.map(m=>{const mine=m.sender==me.id;const day=dayLabel(m.created_at);
+  const divider=m.id===unreadStart?'<div class="tq-unread-div">Unread messages</div>':'';
   const head=day!==lastDay?`<div class="tq-day">${day}</div>`:'';lastDay=day;
   const grouped=lastSender==m.sender&&(new Date(m.created_at)-lastTime)<300000;lastSender=m.sender;lastTime=new Date(m.created_at);
   const rep=m.reply_to?msgs.find(x=>x.id==m.reply_to):null;
   const reacts={};(m.reactions||[]).forEach(r=>reacts[r.emoji]=(reacts[r.emoji]||0)+1);
-  if(m.kind==='system')return head+`<div class="tq-sys" id="tqm-${m.id}">${esc(m.body)} · ${clock(m.created_at)}</div>`;
-  return head+`<div class="tq-line ${mine?'mine':''}" id="tqm-${m.id}"><span class="tq-swipe-ico">↩</span>
-  ${!mine?`<span style="width:32px;flex:0 0 32px">${grouped?'':avatar(m.sender_name,m.sender_avatar,32,isOnline(members.find(u=>u.id==m.sender)))}</span>`:''}
+  if(m.kind==='system')return head+divider+`<div class="tq-sys" id="tqm-${m.id}">${esc(m.body)} · ${clock(m.created_at)}</div>`;
+  return head+divider+`<div class="tq-line ${mine?'mine':''}" id="tqm-${m.id}"><span class="tq-swipe-ico">↩</span>
+  ${!mine?`<span class="tq-tap" style="width:32px;flex:0 0 32px" onclick="tqPersonById(${m.sender})">${grouped?'':avatar(m.sender_name,m.sender_avatar,32,isOnline(members.find(u=>u.id==m.sender)))}</span>`:''}
   <div class="tq-b" oncontextmenu="event.preventDefault();tqMenu(${m.id})">
   <button class="tq-menu-btn" onclick="tqMenu(${m.id})" aria-label="Message options">⌄</button>
-  ${!mine&&!grouped?`<div class="who" style="color:hsl(${hue(m.sender_name)},70%,72%)">${esc(m.sender_name)}</div>`:''}
+  ${!mine&&!grouped?`<div class="who tq-tap" onclick="tqPersonById(${m.sender})" style="color:hsl(${hue(m.sender_name)},70%,72%)">${esc(m.sender_name)}</div>`:''}
   ${m.forwarded?'<div class="tq-fwd">Forwarded</div>':''}
   ${rep?`<div class="tq-quote" onclick="tqJump(${rep.id})"><b>${esc(rep.sender_name||'')}</b><br>${esc(rep.deleted?'Deleted message':rep.kind==='text'?rep.body.slice(0,90):rep.kind)}</div>`:''}
-  ${bodyHtml(m)}<span class="tq-meta">${m.pinned?'📌 ':''}${m.edited?'edited · ':''}${clock(m.created_at)}${ticks(m)}</span>
+  ${bodyHtml(m)}<span class="tq-meta">${m.pinned?'📌 ':''}${m.edited?'edited · ':''}${clock(m.created_at)}${m.pending?' 🕐':m.failed?' <span class="tq-failed" onclick="tqRetry('+m.id+')">failed — tap retry</span>':ticks(m)}</span>
   ${Object.keys(reacts).length?`<div class="tq-reacts">${Object.entries(reacts).map(([e,n])=>`<span>${e}${n>1?' '+n:''}</span>`).join('')}</div>`:''}
   </div></div>`;}).join('')||'<div class="tq-empty"><div class="big">🌙</div><b>No messages yet</b><br>Write the first kind word.</div>';
  if(!keep||near)box.scrollTop=box.scrollHeight;renderHead();bindSwipe(box,'group');}
@@ -480,6 +512,12 @@ function bindSwipe(box,mode){box.querySelectorAll('.tq-line').forEach(line=>{
  b.addEventListener('mousedown',e=>{if(e.button===0)start(e.clientX,e.clientY);});
  b.addEventListener('mousemove',e=>move(e.clientX,e.clientY));
  b.addEventListener('mouseup',end);b.addEventListener('mouseleave',end);});}
+window.tqScrollBtn=(box,btnId)=>{const b=$(btnId);if(!b||!box)return;
+ const far=box.scrollHeight-box.scrollTop-box.clientHeight>240;b.classList.toggle('show',far);
+ if(!far)b.innerHTML='↓';};
+window.tqGoDown=(boxId,btnId)=>{const box=$(boxId);if(box)box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
+ const b=$(btnId);if(b){b.innerHTML='↓';setTimeout(()=>b.classList.remove('show'),350);}};
+function markNewBelow(btnId,n){const b=$(btnId);if(b&&n>0){b.classList.add('show');b.innerHTML='↓<span class="n">'+n+'</span>';}}
 window.tqJump=id=>{const el=$('tqm-'+id);if(!el)return toast('Message is not loaded');
  el.scrollIntoView({behavior:'smooth',block:'center'});el.querySelector('.tq-b')?.classList.add('tq-flash');};
 window.tqEmojiToggle=()=>{const p=$('tqEmoji');p.classList.toggle('open');if(p.classList.contains('open'))emojiInit();};
@@ -491,13 +529,24 @@ window.tqEmojiPick=e=>{const ta=$(activeText)||$('tqText')||$('dmText');if(!ta)r
  let r=emojiRecent().filter(x=>x!==e);r.unshift(e);localStorage.setItem('tq-emoji-recent',JSON.stringify(r.slice(0,32)));};
 window.tqSendOrMic=()=>{if($('tqText').value.trim())tqSend();else tqRecord();};
 window.tqSend=async function(){const ta=$('tqText'),t=ta.value.trim();if(!t)return;ta.value='';ta.style.height='auto';$('tqSendBtn').textContent='🎤';
- try{if(editId){const id=editId;editId=null;await api('edit',{group_id:cur.id,id,body:t});
+ if(editId){const id=editId;editId=null;try{await api('edit',{group_id:cur.id,id,body:t});
    const m=msgs.find(x=>x.id===id);if(m){m.body=t;m.edited=true;}renderMsgs(true);clearReply();}
-  else{const cid=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
-   const j=await api('send',{group_id:cur.id,body:t,reply_to:replyTo,cid});
-   j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
-   if(!msgs.some(x=>x.id===j.message.id))msgs.push(j.message);lastId=Math.max(lastId,j.message.id);clearReply();renderMsgs();}}
- catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));toast(navigator.onLine?'Message did not send — tap send again':'No internet — message not sent');}};
+  catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));toast('Edit did not save — tap send again');}return;}
+ const cid=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
+ const temp={id:-Date.now(),cid,sender:me.id,sender_name:me.name,sender_avatar:me.avatar,body:t,kind:'text',
+  reply_to:replyTo,created_at:new Date().toISOString(),reactions:[],pending:true};
+ msgs.push(temp);clearReply();renderMsgs();
+ try{const j=await api('send',{group_id:cur.id,body:t,reply_to:temp.reply_to,cid});
+  j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
+  const i=msgs.findIndex(x=>x.cid===cid);if(i>=0)msgs[i]=j.message;
+  else if(!msgs.some(x=>x.id===j.message.id))msgs.push(j.message);
+  lastId=Math.max(lastId,j.message.id);renderMsgs(true);}
+ catch(e){temp.pending=false;temp.failed=true;renderMsgs(true);toast('Message did not send — tap “failed” to retry');}};
+window.tqRetry=async tempId=>{const m=msgs.find(x=>x.id===tempId);if(!m)return;m.failed=false;m.pending=true;renderMsgs(true);
+ try{const j=await api('send',{group_id:cur.id,body:m.body,reply_to:m.reply_to,cid:m.cid});
+  j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
+  const i=msgs.findIndex(x=>x.cid===m.cid);if(i>=0)msgs[i]=j.message;lastId=Math.max(lastId,j.message.id);renderMsgs(true);}
+ catch(e){m.pending=false;m.failed=true;renderMsgs(true);}};
 function clearReply(){replyTo=null;editId=null;const r=$('tqReply');if(r)r.innerHTML='';}
 window.tqClearReply=clearReply;
 window.tqAttachSheet=(target)=>{attachTarget=target||'group';sheet(`<h2>Attach</h2>
@@ -601,8 +650,8 @@ window.tqGroupInfo=async()=>{try{const m=await api('members',{group_id:cur.id});
  ${role==='admin'?`<button class="tq-act" onclick="tqGroupEdit()">✏️ Edit group</button>
  <button class="tq-act" onclick="tqRotateInvite()">🔄 New invite code</button>`:''}
  <h2 style="margin-top:20px">Members</h2>
- ${members.map(u=>`<div class="tq-member">${avatar(u.name,u.avatar,46,isOnline(u))}
- <span class="tq-grow"><span class="nm">${esc(u.name)}${u.id==me.id?' (you)':''}</span>
+ ${members.map(u=>`<div class="tq-member"><span class="tq-tap" onclick="tqPersonById(${u.id})">${avatar(u.name,u.avatar,46,isOnline(u))}</span>
+ <span class="tq-grow"><span class="nm tq-tap" onclick="tqPersonById(${u.id})">${esc(u.name)}${u.id==me.id?' (you)':''}</span>
  <span class="sub" style="display:block">${u.username?'<span class="tq-user">@'+esc(u.username)+'</span> · ':''}${u.bio?esc(u.bio)+' · ':''}${lastSeen(u)}</span></span>
  ${+u.id===+(cur.owner||0)?'<span class="tq-badge">👑 owner</span>':u.role==='admin'?'<span class="tq-badge">admin</span>':''}
  ${+(cur.owner||0)===+me.id&&u.id!=me.id?`<button class="tq-icon" title="${u.role==='admin'?'Make member':'Make admin'}" onclick="tqSetRole(${u.id},'${u.role==='admin'?'member':'admin'}')">${u.role==='admin'?'⬇':'⬆'}</button>`:''}
@@ -674,17 +723,18 @@ async function dmInbox(){clearInterval(dmPollT);dmThreadId=null;
  load();dmPollT=setInterval(load,7000);}
 window.tqDmOpen=id=>{dmMode='owner';dmOpen(id);};
 window.tqP2pStart=id=>{closeSheet();dmMode='p2p';dmOpen(null,id);};
-window.tqP2pOpen=id=>{dmMode='p2p';dmOpen(id,null);};
+window.tqP2pOpen=id=>{dmMode='p2p';const t=directs.find(x=>x.id==id);dmUnreadAtOpen=t?+t.unread||0:0;dmOpen(id,null);};
 async function dmOpen(threadId,userId){clearInterval(listT);clearInterval(pollT);clearInterval(dmPollT);
  dmThreadId=threadId;dmMsgs=[];dmOther=null;dmSeen=[];dmReply=null;dmEdit=null;activeText='dmText';
  const isOwner=dmMode==='owner'&&ownerInfo&&ownerInfo.is_owner;
  const title=dmMode==='p2p'?'Private chat':(isOwner?'Private chat':'Ask the Owner');
  shell(`<div class="tq-top"><button class="tq-icon" onclick="${isOwner?'tqAskOwner()':'tqBack()'}" aria-label="Back">←</button>
- <span id="dmAv">${avatar(dmMode==='owner'&&!isOwner?ownerInfo.owner_name:'?',dmMode==='owner'&&!isOwner&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}</span>
+ <span id="dmAv" class="tq-tap" onclick="if(dmOther)tqPersonById(dmOther.id)">${avatar(dmMode==='owner'&&!isOwner?ownerInfo.owner_name:'?',dmMode==='owner'&&!isOwner&&ownerInfo.owner?ownerInfo.owner.avatar:null,44)}</span>
  <div class="tq-grow"><div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="dmName">${title}</div>
  <div class="sub" id="dmSub">${dmMode==='owner'?(isOwner?'Only you and this person':'🔒 Private — only '+esc(ownerInfo.owner_name)+' sees this')+' · '+esc(ownerInfo.handle):'🔒 Private chat'}</div></div>
  <button class="tq-icon" onclick="tqDmMenu()" aria-label="Chat options">⋯</button></div>
- <div class="tq-msgs" id="dmMsgs"><div class="tq-empty">Loading…</div></div>
+ <div class="tq-msgs" id="dmMsgs" onscroll="tqScrollBtn(this,'dmDown')"><div class="tq-empty">Loading…</div></div>
+ <button class="tq-scrolldown" id="dmDown" onclick="tqGoDown('dmMsgs','dmDown')" aria-label="Go to newest">↓</button>
  <div class="tq-compose"><div id="dmReply"></div>
  ${emojiPanelHtml()}
  <div id="tqRecBox"></div>
@@ -713,7 +763,13 @@ async function dmOpen(threadId,userId){clearInterval(listT);clearInterval(pollT)
    if(sub){const typing=dmOtherTyping();
     sub.textContent=typing?'typing…':(j.other?('🔒 '+(j.other.username?'@'+j.other.username+' · ':'')+lastSeen(j.other)):'🔒 Private');}
    const sig=JSON.stringify(j.messages.map(m=>[m.id,m.edited,m.deleted,(m.reactions||[]).length]));
-   if(first||sig!==dmOpen._sig){dmOpen._sig=sig;dmMsgs=j.messages;renderDm();}
+   if(first||sig!==dmOpen._sig){dmOpen._sig=sig;
+    const temps=dmMsgs.filter(m=>m.pending||m.failed);
+    dmMsgs=j.messages;
+    for(const t of temps)if(!dmMsgs.some(m=>m.cid&&m.cid===t.cid))dmMsgs.push(t);
+    dmMsgs.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    const box=$('dmMsgs');const far=box&&box.scrollHeight-box.scrollTop-box.clientHeight>240;
+    renderDm();if(far&&!first)markNewBelow('dmDown',1);}
    else if(dmSeen.length)renderDmTicks();
   }catch(e){if(first)toast('Private chat could not load');}};
  load(true);dmPollT=setInterval(()=>load(false),2500);}
@@ -736,19 +792,21 @@ function renderDmTicks(){/* cheap refresh of ticks without losing scroll/selecti
   if(m)el.innerHTML=dmTicks(m);});}
 function renderDm(){const box=$('dmMsgs');if(!box)return;
  const near=box.scrollHeight-box.scrollTop-box.clientHeight<180;let lastDay='',lastSender=null,lastTime=0;
+ const unreadStart=dmUnreadAtOpen>0?dmMsgs.filter(m=>+m.sender!==+me.id).slice(-dmUnreadAtOpen)[0]?.id:null;
  box.innerHTML=dmMsgs.map(m=>{const mine=+m.sender===+me.id;const day=dayLabel(m.created_at);
+  const divider=m.id===unreadStart?'<div class="tq-unread-div">Unread messages</div>':'';
   const head=day!==lastDay?`<div class="tq-day">${day}</div>`:'';lastDay=day;
   const grouped=lastSender==m.sender&&(new Date(m.created_at)-lastTime)<300000;lastSender=m.sender;lastTime=new Date(m.created_at);
   const rep=m.reply_to?dmMsgs.find(x=>x.id==m.reply_to):null;
   const reacts={};(m.reactions||[]).forEach(r=>reacts[r.emoji]=(reacts[r.emoji]||0)+1);
   const whoName=dmMode==='owner'&&m.from_owner?ownerInfo.owner_name+' 🕌':m.sender_name;
-  return head+`<div class="tq-line ${mine?'mine':''}" id="tqdm-${m.id}"><span class="tq-swipe-ico">↩</span>
-   ${!mine?`<span style="width:32px;flex:0 0 32px">${grouped?'':avatar(m.sender_name,m.sender_avatar,32)}</span>`:''}
+  return head+divider+`<div class="tq-line ${mine?'mine':''}" id="tqdm-${m.id}"><span class="tq-swipe-ico">↩</span>
+   ${!mine?`<span class="tq-tap" style="width:32px;flex:0 0 32px" onclick="tqPersonById(${m.sender})">${grouped?'':avatar(m.sender_name,m.sender_avatar,32)}</span>`:''}
    <div class="tq-b" oncontextmenu="event.preventDefault();tqDmMsgMenu(${m.id})">
    <button class="tq-menu-btn" onclick="tqDmMsgMenu(${m.id})" aria-label="Message options">⌄</button>
    ${!mine&&!grouped?`<div class="who" style="color:hsl(${hue(m.sender_name)},70%,72%)">${esc(whoName)}</div>`:''}
    ${rep?`<div class="tq-quote" onclick="tqDmJump(${rep.id})"><b>${esc(rep.sender_name||'')}</b><br>${esc(rep.deleted?'Deleted message':(rep.kind&&rep.kind!=='text'?rep.kind:String(rep.body||'').slice(0,90)))}</div>`:''}
-   ${bodyHtml(m)}<span class="tq-meta">${m.edited?'edited · ':''}${clock(m.created_at)}<span data-dmtick="${m.id}">${dmTicks(m)}</span></span>
+   ${bodyHtml(m)}<span class="tq-meta">${m.edited?'edited · ':''}${clock(m.created_at)}<span data-dmtick="${m.id}">${m.pending?' 🕐':m.failed?' <span class="tq-failed" onclick="tqDmRetry('+m.id+')">failed — tap retry</span>':dmTicks(m)}</span></span>
    ${Object.keys(reacts).length?`<div class="tq-reacts">${Object.entries(reacts).map(([e,n])=>`<span>${e}${n>1?' '+n:''}</span>`).join('')}</div>`:''}
    </div></div>`;}).join('')
   ||`<div class="tq-empty"><div class="big">🕌</div><b>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'Ask your question privately':'No messages yet'}</b><br>${dmMode==='owner'&&!(ownerInfo&&ownerInfo.is_owner)?'Write below. Only '+esc(ownerInfo.owner_name)+' will read it and reply here.':'Write the first kind word below.'}</div>`;
@@ -772,14 +830,25 @@ window.tqDmSend=async function(){const ta=$('dmText'),t=ta.value.trim();if(!t)re
    await api(dmMode==='p2p'?'p2p_edit':'dm_edit',{...(dmThreadId?{thread_id:dmThreadId}:{}),id,body:t});
    const m=dmMsgs.find(x=>x.id===id);if(m){m.body=t;m.edited=true;}dmClearReply();renderDm(true);}
   else{const a=dmMode==='p2p'?'p2p_send':'dm_send';
-   const j=await api(a,{...(dmThreadId?{thread_id:dmThreadId}:{}),body:t,kind:'text',reply_to:dmReply,
-    cid:(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random())});
-   dmThreadId=j.thread_id;j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
-   if(!dmMsgs.some(x=>x.id===j.message.id))dmMsgs.push(j.message);
-   dmClearReply();renderDm();
-   const box=$('dmMsgs');if(box)box.scrollTop=box.scrollHeight;}}
- catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));
-  toast(e.message==='blocked'?'You cannot write here':navigator.onLine?'Message did not send — tap send again':'No internet — message not sent');}};
+   const cid=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
+   const temp={id:-Date.now(),cid,sender:me.id,sender_name:me.name,sender_avatar:me.avatar,body:t,kind:'text',
+    reply_to:dmReply,created_at:new Date().toISOString(),reactions:[],pending:true};
+   dmMsgs.push(temp);dmClearReply();renderDm();
+   const box=$('dmMsgs');if(box)box.scrollTop=box.scrollHeight;
+   try{const j=await api(a,{...(dmThreadId?{thread_id:dmThreadId}:{}),body:t,kind:'text',reply_to:temp.reply_to,cid});
+    dmThreadId=j.thread_id;j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
+    const i=dmMsgs.findIndex(x=>x.cid===cid);if(i>=0)dmMsgs[i]=j.message;
+    else if(!dmMsgs.some(x=>x.id===j.message.id))dmMsgs.push(j.message);
+    renderDm(true);}
+   catch(e2){temp.pending=false;temp.failed=true;renderDm(true);
+    toast(e2.message==='blocked'?'You cannot write here':'Message did not send — tap “failed” to retry');return;}}}
+ catch(e){ta.value=t;ta.dispatchEvent(new Event('input'));toast('Edit did not save — tap send again');}};
+window.tqDmRetry=async tempId=>{const m=dmMsgs.find(x=>x.id===tempId);if(!m)return;m.failed=false;m.pending=true;renderDm(true);
+ try{const a=dmMode==='p2p'?'p2p_send':'dm_send';
+  const j=await api(a,{...(dmThreadId?{thread_id:dmThreadId}:{}),body:m.body,kind:'text',reply_to:m.reply_to,cid:m.cid});
+  dmThreadId=j.thread_id;j.message.sender_name=me.name;j.message.sender_avatar=me.avatar;j.message.reactions=[];
+  const i=dmMsgs.findIndex(x=>x.cid===m.cid);if(i>=0)dmMsgs[i]=j.message;renderDm(true);}
+ catch(e){m.pending=false;m.failed=true;renderDm(true);}};
 window.tqDmMsgMenu=function(id){const m=dmMsgs.find(x=>x.id===id);if(!m||m.deleted)return;const mine=+m.sender===+me.id;
  sheet(`<div class="tq-quick">${['❤️','👍','😂','😮','😢','🤲'].map(e=>`<button onclick="tqDmReact(${id},'${e}')">${e}</button>`).join('')}</div>
  <button class="tq-act" onclick="tqDmReply(${id})">↩️ Reply</button>
@@ -816,8 +885,15 @@ window.tqDmMenu=()=>{const u=dmOther||{};
  ${u.username?`<div class="tq-user">@${esc(u.username)}</div>`:''}
  <p style="color:#a9bfa9">${esc(u.bio||'')}<br>${lastSeen(u)}</p>
  <p class="tq-hint">🔒 Email and phone are private and never shown.</p></div>
+ <input class="tq-field" id="dmQ" placeholder="Search in this chat" oninput="tqDmSearch(this.value)">
+ <div id="dmResults"></div>
  <button class="tq-act danger" onclick="tqDmBlock()">⛔ Block this person</button>
  <button class="tq-btn ghost" onclick="tqSheetClose()">Close</button>`);};
+window.tqDmSearch=q=>{q=String(q||'').trim().toLowerCase();const el=$('dmResults');if(!el)return;
+ if(q.length<2){el.innerHTML='';return;}
+ const hits=dmMsgs.filter(m=>(!m.kind||m.kind==='text')&&!m.deleted&&String(m.body||'').toLowerCase().includes(q)).slice(-30).reverse();
+ el.innerHTML=hits.map(m=>`<button class="tq-act" onclick="tqSheetClose();tqDmJump(${m.id})"><span class="tq-grow"><b>${esc(m.sender_name||'')}</b> · ${clock(m.created_at)}<br><span dir="auto">${esc(String(m.body).slice(0,110))}</span></span></button>`).join('')
+  ||'<p style="color:#a9bfa9;padding:8px">Nothing found in loaded messages.</p>';};
 window.tqDmBlock=()=>sheet(`<h2>Block this person?</h2><p style="color:#a9bfa9">They will not be able to write to your owner inbox again.</p>
  <button class="tq-btn danger" onclick="tqDmBlockGo()">Block</button>
  <button class="tq-btn ghost" onclick="tqSheetClose()">Cancel</button>`);
