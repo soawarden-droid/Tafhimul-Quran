@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v53).
+// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v54).
 // One small file: auth, private chat, مدیر مدرسه inbox, channel, groups.
 // Backend: api/group.js (unchanged). Token key 'tq-token' (existing
 // accounts like @snow keep working). No inline onclick, no alert().
@@ -84,11 +84,12 @@ function preview(kind, body, senderName) {
   if (kind === 'file') return who + '📎 File';
   return who + String(body || '').slice(0, 80);
 }
-function toast(msg) {
+function toast(msg, icon) {
   document.querySelectorAll('.tc-toast').forEach(x => x.remove());
   const d = document.createElement('div');
   d.className = 'tc-toast'; d.setAttribute('role', 'status');
-  d.innerHTML = `<span dir="auto">${esc(msg)}</span>`;
+  if (!icon) icon = /نشد|نیست|اشتباه|مشکل|نمی|بزرگ|طولانی/.test(msg) ? '⚠️' : /کاپی/.test(msg) ? '📋' : /خوش آمدید/.test(msg) ? '🌙' : '✓';
+  d.innerHTML = `<span class="ico">${icon}</span><span dir="auto">${esc(msg)}</span>`;
   document.body.appendChild(d);
   requestAnimationFrame(() => d.classList.add('show'));
   setTimeout(() => { d.classList.remove('show'); setTimeout(() => d.remove(), 260); }, 3000);
@@ -153,7 +154,7 @@ function injectCss() {
 .tc-hint.ok{color:#7fe0a8}.tc-hint.bad{color:#ff9d9d}
 .tc-btn{width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:900;font-size:15.5px;cursor:pointer;margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e}
 .tc-btn:disabled{opacity:.55}.tc-btn.ghost{background:#ffffff12;color:#f3efe4}.tc-btn.danger{background:#5c1a1a;color:#ffd9d9}
-.tc-autherr{display:none;background:#5c1a1a;border:1px solid #ff9d9d88;color:#ffd9d9;border-radius:12px;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:19px;cursor:pointer;padding:6px}
+.tc-autherr{display:none;background:linear-gradient(160deg,#6e1b1bee,#471212f2);backdrop-filter:blur(14px);border:1px solid #ff9d9d66;color:#ffe9e9;border-radius:16px;box-shadow:0 14px 34px #0008;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:19px;cursor:pointer;padding:6px}
 .tc-switch{margin-top:14px;font-size:13.5px;color:#a9bfa9}.tc-switch button{background:none;border:0;color:#e3c47c;font:inherit;font-weight:800;cursor:pointer}
 .tc-chip{display:inline-block;background:#14532d;border:1px solid #c9a45c66;color:#f6e7bd;border-radius:99px;padding:5px 12px;margin:6px 3px 0;font:inherit;font-size:13px;cursor:pointer}
 .tc-msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(600px 300px at 50% -10%,#14532d55,transparent)}
@@ -177,18 +178,18 @@ function injectCss() {
 .tc-emoji.open{display:grid}.tc-emoji button{background:none;border:0;font-size:24px;padding:6px 0;cursor:pointer;border-radius:10px}
 .tc-joinbar{padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:#09231a;border-top:1px solid #c9a45c2a;display:flex;gap:10px}
 .tc-joinbar .tc-btn{margin:0}
-.tc-sheetwrap{position:fixed;inset:0;z-index:120;background:#000b;backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center}
-.tc-sheet{background:linear-gradient(180deg,#103626,#0a271c);border:1px solid #c9a45c55;border-bottom:0;border-radius:26px 26px 0 0;width:min(520px,100%);max-height:88dvh;overflow:auto;padding:20px 20px calc(22px + env(safe-area-inset-bottom));color:#f3efe4;direction:ltr;text-align:left}
-.tc-sheet h3{margin:2px 0 8px;color:#f6e7bd;font-size:18px}.tc-sheet p{color:#cfe0cf;line-height:1.8}
+.tc-sheetwrap{position:fixed;inset:0;z-index:120;background:#000b;backdrop-filter:blur(8px);animation:tcfade .2s;display:flex;align-items:flex-end;justify-content:center}
+.tc-sheet{background:linear-gradient(180deg,#103626,#0a271c);border:1px solid #c9a45c55;border-bottom:0;border-radius:24px 24px 0 0;animation:tcsheet .26s cubic-bezier(.2,.9,.3,1.05);width:min(520px,100%);max-height:88dvh;overflow:auto;padding:20px 20px calc(22px + env(safe-area-inset-bottom));color:#f3efe4;direction:ltr;text-align:left}
+@keyframes tcfade{from{opacity:0}}@keyframes tcsheet{from{transform:translateY(48px);opacity:.4}}.tc-grab{width:46px;height:5px;border-radius:99px;background:#ffffff33;margin:0 auto 14px}.tc-popico{width:74px;height:74px;margin:2px auto 12px;border-radius:50%;display:grid;place-items:center;font-size:35px;background:radial-gradient(circle at 35% 30%,#1d5c3a,#0d2d21);border:1px solid #c9a45c66;box-shadow:0 14px 34px #0008}.tc-sheet h3{margin:2px 0 8px;color:#f6e7bd;font-size:18px}.tc-sheet p{color:#cfe0cf;line-height:1.8}
 .tc-menu{display:flex;flex-direction:column;gap:2px;margin-top:8px}
 .tc-menu button{display:flex;gap:12px;align-items:center;background:none;border:0;color:#f3efe4;font:inherit;font-size:16px;padding:13px 10px;border-radius:14px;cursor:pointer;text-align:left}
 .tc-menu button:active{background:#ffffff12}.tc-menu button.danger{color:#ff9d9d}
 .tc-reactrow{display:flex;gap:6px;justify-content:center;padding:6px 0 2px}
 .tc-reactrow button{font-size:27px;background:#ffffff10;border:0;border-radius:50%;width:52px;height:52px;cursor:pointer}
-.tc-toast{pointer-events:none;position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,16px);z-index:210;background:linear-gradient(160deg,#123d2bee,#0a271cf2);backdrop-filter:blur(18px);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 20px;border-radius:22px;font-weight:700;box-shadow:0 18px 44px #000c;opacity:0;transition:.25s;max-width:92vw;text-align:center}
-.tc-toast.show{opacity:1;transform:translate(-50%,0)}
+.tc-toast{pointer-events:none;position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);display:flex;gap:11px;align-items:center;z-index:210;background:linear-gradient(160deg,#123d2bee,#0a271cf2);backdrop-filter:blur(18px);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 18px 13px 13px;border-radius:22px;font-weight:700;box-shadow:0 18px 44px #000c;opacity:0;transition:.25s;max-width:92vw;text-align:center}
+.tc-toast.show{opacity:1;transform:translate(-50%,0)}.tc-toast .ico{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;display:grid;place-items:center;font-weight:900}
 .tc-empty{text-align:center;color:#8fa58f;padding:44px 24px;line-height:1.9}
-.tc-banner{margin:10px 14px;background:#5c1a1a;border:1px solid #ff9d9d55;border-radius:16px;padding:12px 16px;display:flex;gap:10px;align-items:center}
+.tc-banner{margin:10px 14px;background:linear-gradient(160deg,#6e1b1bee,#471212f2);backdrop-filter:blur(14px);border:1px solid #ff9d9d55;border-radius:18px;box-shadow:0 14px 34px #0008;padding:12px 16px;display:flex;gap:10px;align-items:center}
 .tc-banner button{background:#c9a45c;border:0;border-radius:99px;padding:8px 16px;font:inherit;font-weight:800;cursor:pointer}
 .tc-prof{flex:1;overflow:auto;padding:20px 18px calc(30px + env(safe-area-inset-bottom))}
 .tc-prof .tc-card{margin:0 auto;text-align:left}
@@ -248,7 +249,7 @@ function sheet(html) {
   closeSheetDom();
   const w = document.createElement('div');
   w.className = 'tc-sheetwrap'; w.id = 'tcSheetWrap';
-  w.innerHTML = `<div class="tc-sheet" role="dialog">${html}</div>`;
+  w.innerHTML = `<div class="tc-sheet" role="dialog"><div class="tc-grab"></div>${html}</div>`;
   w.addEventListener('click', e => { if (e.target === w) closeSheet(); });
   S.root.appendChild(w); S.sheetOpen = true;
   try { history.pushState({ tcSheet: 1 }, ''); } catch (e) {}
@@ -264,7 +265,7 @@ function closeSheet() {
 }
 function confirmSheet(title, msg, okLabel, danger, onOk) {
   S._confirmCb = onOk;
-  sheet(`<div style="text-align:center"><div style="font-size:40px">${danger ? '⚠️' : '🌙'}</div>
+  sheet(`<div style="text-align:center"><div class="tc-popico">${danger ? '⚠️' : '🌙'}</div>
     <h3 dir="auto">${esc(title)}</h3><p dir="auto">${esc(msg)}</p>
     <button class="tc-btn ${danger ? 'danger' : ''}" data-act="confirm-ok">${esc(okLabel)}</button>
     <button class="tc-btn ghost" data-act="sheet-close">لغو · Cancel</button></div>`);
@@ -522,7 +523,7 @@ function openManager() {
   const go = () => openThread({ kind: 'dm', title: 'پیام به مدیر مدرسه', subtitle: MGR + ' 🔒' });
   if (seenExplain) return go();
   S._confirmCb = () => { try { localStorage.setItem('tc-mgr-explain', '1'); } catch (e) {} go(); };
-  sheet(`<div style="text-align:center"><div style="font-size:44px">🕌</div>
+  sheet(`<div style="text-align:center"><div class="tc-popico">🕌</div>
     <h3>پیام به مدیر مدرسه</h3>
     <p dir="auto">سؤال یا پیام خصوصی شما فقط به صندوق مدیر مدرسه می‌رود.<br>هیچ‌کس دیگر آن را نمی‌بیند. جواب هم همین‌جا، خصوصی می‌آید.</p>
     <p dir="auto" style="color:#8fa58f">${esc(MGR)}</p>
@@ -670,7 +671,7 @@ function renderThread() {
       <span class="tc-grow"><span style="font-weight:800;font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" dir="auto">${esc(t.title || '')}</span>
       <span class="tc-sub" id="tcThreadSub" dir="auto">${esc(t.subtitle || '')}</span></span>
     </button></div>
-  <div class="tc-msgs" id="tcMsgs"><div class="tc-empty">Loading… 🌙</div></div>
+  <div class="tc-msgs" id="tcMsgs"><div class="tc-empty">🌙 در حال باز شدن…</div></div>
   ${composerHtml()}`;
   S.msgSig = '';
 }
@@ -971,7 +972,7 @@ async function saveProfile() {
   }
 }
 async function userSheet(userId) {
-  sheet('<div class="tc-empty">Loading… 🌙</div>');
+  sheet('<div class="tc-empty"><div class="tc-popico">🌙</div>یک لحظه صبر کنید…</div>');
   try {
     const j = await api('get_profile', { user_id: userId });
     const u = j.user; S._sheetUser = u;
@@ -1096,7 +1097,7 @@ async function onAct(act, el) {
     case 'thread-info':
       if (t.kind === 'group') groupInfoSheet();
       else if (t.other) userSheet(t.other.id);
-      else if (t.kind === 'dm') sheet(`<div style="text-align:center"><div style="font-size:48px">🕌</div>
+      else if (t.kind === 'dm') sheet(`<div style="text-align:center"><div class="tc-popico">🕌</div>
         <h3>پیام به مدیر مدرسه</h3><p dir="auto">${esc(MGR)}</p>
         <p dir="auto">پیام شما فقط به صندوق مدیر مدرسه می‌رود و هیچ‌کس دیگر نمی‌بیند 🔒</p></div>
         <button class="tc-btn ghost" data-act="sheet-close">بستن</button>`);
@@ -1255,7 +1256,7 @@ async function onAct(act, el) {
         await loadHome(false); render();
       } catch (e) { toast(errText(e)); } break; }
     case 'delete-account':
-      sheet(`<div style="text-align:center"><div style="font-size:40px">⚠️</div>
+      sheet(`<div style="text-align:center"><div class="tc-popico">⚠️</div>
         <h3>حذف حساب من؟</h3><p>حساب و پیام‌های شما حذف می‌شود و برنمی‌گردد.</p></div>
         <label class="tc-label">رمز عبور شما</label>
         <input class="tc-field" id="tcDelPass" type="password" autocomplete="current-password">
@@ -1342,7 +1343,7 @@ window.openChat = function () {
   try { history.pushState({ tc: 1 }, ''); } catch (e) {}
   const params = new URLSearchParams(location.search);
   if (!S.token) { renderAuth(); return; }
-  root.innerHTML = '<div class="tc-empty" style="margin:auto">💬<br>Opening Chat…<br>یک لحظه 🌙</div>';
+  root.innerHTML = '<div class="tc-empty" style="margin:auto">💬<br>گفتگو باز می‌شود…<br>یک لحظه 🌙</div>';
   startTimers();
   loadHome(true).then(async () => {
     if (S.pendingManager) { S.pendingManager = false; openManager(); return; }
