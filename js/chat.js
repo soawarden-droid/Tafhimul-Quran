@@ -183,6 +183,10 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-pop-ico.danger{background:radial-gradient(circle at 35% 30%,#6b2323,#331010);border-color:#ff9c9c55}
 .tq-pop h2{margin:0 0 8px}.tq-pop p{color:#a9bfa9;line-height:1.7;margin:0 0 14px}
 .tq-mgrcard{background:linear-gradient(135deg,#14532d88,#0d2d21);border:1px solid #c9a45c77;box-shadow:0 14px 34px #0007}
+.tq-mgrcard{direction:rtl;text-align:right;display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center}
+.tq-mgrcard .tq-mgrtitle{display:block;font-weight:800;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tq-mgrcard .tq-mgrsub{display:block;color:#a9bfa9;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tq-signout{flex:0 0 auto;background:#6b232355;border:1px solid #ff9c9c66;color:#ffd7d7;border-radius:99px;padding:9px 14px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
 .tq-mgrcta{flex:0 0 auto;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-weight:900;font-size:13px;border-radius:99px;padding:9px 15px}
 
 .tq-label{display:block;text-align:left;color:#f6e7bd;font-weight:800;font-size:14px;margin:14px 2px 2px}
@@ -257,10 +261,10 @@ function authView(){clearInterval(pollT);clearInterval(listT);clearInterval(hear
  <div class="tq-sub">${reg?'حساب تازه بسازید · Create account':'خوش آمدید · Sign in'}</div></div>
  ${reg?`
  <label class="tq-label" for="cName">نام شما <span>· Your name</span></label>
- <div class="tq-fieldwrap"><span class="ic">👤</span><input class="tq-field" id="cName" placeholder="مثال: گل" autocomplete="name" dir="auto" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-fieldwrap"><span class="ic">👤</span><input class="tq-field" id="cName" placeholder="مثال: گل" autocomplete="off" dir="auto" onfocus="tqFieldFocus(this)"></div>
  <div class="tq-err" id="cNameErr"></div>
  <label class="tq-label" for="cUser">نام کاربری <span>· @username — مردم شما را با این پیدا می‌کنند</span></label>
- <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cUser" placeholder="flower123" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" oninput="tqCheckUser(this.value)" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cUser" placeholder="flower123" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" oninput="tqCheckUser(this.value)" onfocus="tqFieldFocus(this)"></div>
  <div class="tq-hint">مثال: <b dir="ltr">@flower123</b> — فقط حرف انگلیسی، عدد و _ (ایمیل نیست)</div>
  <div class="tq-sugg" id="cUserSugg"></div><div class="tq-err" id="cUserHint"></div>`
  :`
@@ -372,18 +376,19 @@ function renderList(){
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
  <div class="tq-grow"><h1>Chats</h1><div class="sub">${esc(me.name)}${me.username?' · <span class="tq-user">@'+esc(me.username)+'</span>':' · set your @username in profile 👤'} · online</div></div>
  <button class="tq-icon" onclick="tqNotify()" aria-label="Notifications">${Notification&&Notification.permission==='granted'?'🔔':'🔕'}</button>
- <button class="tq-icon" onclick="tqProfile()" aria-label="Profile">${me.avatar?`<img class="tq-ava" style="--s:34px" src="${me.avatar}">`:'👤'}</button></div>
+ <button class="tq-icon" onclick="tqProfile()" aria-label="Profile">${me.avatar?`<img class="tq-ava" style="--s:34px" src="${me.avatar}">`:'👤'}</button>
+ <button class="tq-signout" onclick="tqLogout()" aria-label="Sign out">خروج</button></div>
  <div class="tq-search">🔍<input id="tqSearch" placeholder="Search @username or chats — try @tafhimulquran" value="${esc(searchQ)}" oninput="tqSearchChats(this.value)" autocapitalize="none" spellcheck="false"></div>
  <div class="tq-list">${people.length?`<div class="tq-sect">People</div>`+people.map(u=>`<button class="tq-row" onclick="tqPersonById(${u.id})">
   ${avatar(u.name,u.avatar,54,isOnline(u))}
   <span class="tq-grow"><span class="nm">${esc(u.name)} ${u.is_owner?'<span class="tq-badge">مدیر مدرسه 🕌</span>':''}</span>
   <span class="pv" style="display:block"><span class="tq-user">@${esc(u.username||'')}</span>${u.bio?' · '+esc(u.bio):''} · ${lastSeen(u)}</span></span>
   ${u.is_owner?'<span class="tq-badge">Message privately</span>':''}</button>`).join(''):''}
- ${ownerInfo?`<div class="tq-sect">مدیر مدرسه</div><button class="tq-row tq-mgrcard" onclick="tqAskOwner()">
+ ${ownerInfo?`<div class="tq-sect">مدیر مدرسه</div><button class="tq-row tq-mgrcard" dir="rtl" onclick="tqAskOwner()">
   <span class="tq-avw" style="--s:56px"><span class="tq-ava tq-ini" style="background:linear-gradient(135deg,#c9a45c,#8a6d2f)">🕌</span>${ownerInfo.owner&&isOnline(ownerInfo.owner)?'<i class="tq-dot"></i>':''}</span>
-  <span class="tq-grow"><span class="nm" dir="auto">${ownerInfo.is_owner?'📥 صندوق مدیر مدرسه':'پیام به مدیر مدرسه'} <span class="tq-badge">${esc(ownerInfo.handle)}</span></span>
-  <span class="pv" style="display:block" dir="auto">${ownerInfo.is_owner?'پیام‌های خصوصی مردم — فقط شما می‌بینید':'مدیر مدرسه · عزت الله متواضع — فقط او پیام شما را می‌خواند 🔒'}</span></span>
-  ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:ownerInfo.is_owner?'':'<span class="tq-mgrcta">پیام بفرستید ←</span>'}</button>`:''}
+  <span class="tq-grow"><span class="tq-mgrtitle">${ownerInfo.is_owner?'📥 صندوق مدیر مدرسه':'پیام به مدیر مدرسه'}</span>
+  <span class="tq-mgrsub">مدیر مدرسه · عزت الله متواضع</span></span>
+  ${+ownerInfo.unread?`<span class="tq-unread">${ownerInfo.unread}</span>`:ownerInfo.is_owner?'':'<span class="tq-mgrcta">پیام بفرستید</span>'}</button>`:''}
  ${homeError?`<div class="tq-empty" style="padding:14px"><b>⚠️ Chats could not load</b><br>Check internet, then tap retry.<br><button class="tq-btn" onclick="groupList()">Retry</button></div>`:''}
  ${channelRowHtml()}
  ${directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).length?`<div class="tq-sect">Private chats</div>`+directs.filter(t=>!q||(t.other&&t.other.name.toLowerCase().includes(q))||String(t.last_body||'').toLowerCase().includes(q)).map(t=>`<button class="tq-row" onclick="tqP2pOpen(${t.id})">
@@ -446,7 +451,7 @@ window.tqNotify=async()=>{if(!('Notification' in window))return toast('Notificat
 function notify(title,body){if(document.visibilityState==='visible'&&cur)return;
  if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body,icon:'assets/icon-192.png'});}catch(e){}}
  toast(title);}
-function sheet(html){closeSheet();if(window.tqNavPush)tqNavPush('sheet',closeSheetDom);const d=document.createElement('div');d.className='tq-sheetwrap';d.id='tqSheet';
+function sheet(html){const replacing=!!$('tqSheet');closeSheetDom();if(!replacing&&window.tqNavPush)tqNavPush('sheet',closeSheetDom);const d=document.createElement('div');d.className='tq-sheetwrap';d.id='tqSheet';
  d.innerHTML=`<div class="tq-sheet"><div class="tq-grab"></div>${html}</div>`;
  d.onclick=e=>{if(e.target===d)closeSheet();};document.body.appendChild(d);}
 function closeSheetDom(){$('tqSheet')?.remove();}
@@ -542,12 +547,13 @@ window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
  <p style="color:#a9bfa9;font-size:14px">فقط برای مدیر مدرسه. کد یک‌بارمصرف را وارد کنید. Wrong tries lock this for one hour.</p>
  <input class="tq-field" id="ownCode" placeholder="کد مدیر مدرسه" autocomplete="off" autocapitalize="characters" spellcheck="false">
  <button class="tq-btn" onclick="tqOwnerClaim()">Continue</button>`);};
-window.tqLogout=()=>{popup({icon:'👋',title:'خروج از حساب؟',msg:'از حساب '+(me?me.name:'')+' خارج می‌شوید. بعد می‌توانید حساب تازه بسازید یا با حساب دیگر وارد شوید.',ok:'بلی، خروج',cancel:'نه، بمانم',danger:true,onOk:tqDoLogout});};
+window.tqLogout=()=>{tqDoLogout().catch(()=>toast('خروج نشد — دوباره کوشش کنید'));};
 async function tqDoLogout(){
- try{await api('logout');}catch(e){}
+ try{await api('logout');}catch(e){/* local sign-out must still work offline */}
  clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);
- token='';me=null;groups=[];directs=[];ownerInfo=null;channel=null;cur=null;msgs=[];groups=[];directs=[];people=[];channel=null;ownerInfo=null;cur=null;dmThreadId=null;chOpenFlag=false;searchQ='';
- try{localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');}catch(e){}
+ token='';me=null;groups=[];directs=[];ownerInfo=null;channel=null;people=[];cur=null;msgs=[];
+ try{localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');sessionStorage.clear();}catch(e){}
+ document.querySelectorAll('input[type=password]').forEach(i=>i.value='');
  dispatchEvent(new Event('tq-auth'));
  closeSheetDom();
  if(window.tqNavClose)tqNavClose('sheet');

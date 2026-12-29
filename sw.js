@@ -1,11 +1,11 @@
-// دارالحفاظ تفهیم القرآن — offline service worker (tq-v49)
-// NETWORK-FIRST lesson data + shell (tq-v49 fix): cache-first data showed
+// دارالحفاظ تفهیم القرآن — offline service worker (tq-v50)
+// NETWORK-FIRST lesson data + shell (tq-v50 fix): cache-first data showed
 // Saturday's lessons on Sunday. Online, fresh data always wins; offline or
 // offline/fail/>8s, the cached copy serves: today + previous days (archive),
 // aqeedah, exam, curriculum and all 32 Siraj pages read offline after one
 // online open. Images stay cache-first with background revalidation.
 // Chat API and weather are network-only (honest: they need internet).
-const C = 'tq-v49';
+const C = 'tq-v50';
 const CORE = [
   '.', 'index.html', 'js/chat.js', 'manifest.webmanifest',
   'data/daily.json', 'data/archive.json', 'data/aqeedah.json',
