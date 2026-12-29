@@ -184,6 +184,19 @@ function injectCss(){if($('tq-css'))return;const st=document.createElement('styl
 .tq-pop h2{margin:0 0 8px}.tq-pop p{color:#a9bfa9;line-height:1.7;margin:0 0 14px}
 .tq-mgrcard{background:linear-gradient(135deg,#14532d88,#0d2d21);border:1px solid #c9a45c77;box-shadow:0 14px 34px #0007}
 .tq-mgrcta{flex:0 0 auto;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-weight:900;font-size:13px;border-radius:99px;padding:9px 15px}
+
+.tq-label{display:block;text-align:left;color:#f6e7bd;font-weight:800;font-size:14px;margin:14px 2px 2px}
+.tq-label span{color:#8fa58f;font-weight:600;font-size:12.5px}
+.tq-err{color:#ff9c9c;font-size:13px;margin:2px 4px 4px;text-align:left;min-height:0;line-height:1.5}
+.tq-err.ok{color:#7ee2a8}
+.tq-fieldwrap{position:relative}.tq-fieldwrap .ic{position:absolute;left:15px;top:50%;transform:translateY(-50%);opacity:.75;font-size:16px;pointer-events:none}
+.tq-fieldwrap .tq-field{padding-left:44px}
+.tq-avpick{position:relative;width:104px;height:104px;margin:6px auto 2px;cursor:pointer;display:block}
+.tq-avpick .tq-ava{width:104px;height:104px;font-size:36px}
+.tq-avpick .cam{position:absolute;right:0;bottom:0;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;display:grid;place-items:center;font-size:16px;border:3px solid #0b2b20;box-shadow:0 6px 16px #0009}
+.tq-toast{top:calc(14px + env(safe-area-inset-top));bottom:auto!important}
+.tq-auth{place-items:start center;padding-top:18px}
+@media(max-height:640px){.tq-auth{place-items:start center}}
 `;document.head.appendChild(st);}
 function shell(html){injectCss();$('reader').innerHTML=`<div class="tqapp" dir="ltr" lang="en">${html}</div>`;}
 let chatOpenFlag=false;
@@ -218,35 +231,55 @@ window.tqMaybeChannelLink=()=>{const u=new URLSearchParams(location.search);
  if(u.get('channel')!==null||u.get('post'))setTimeout(()=>{if(me)tqChannelOpen(+u.get('post')||null);},450);};
 function startHeart(){clearInterval(heartT);const beat=()=>api('heartbeat').catch(()=>{});beat();heartT=setInterval(beat,20000);}
 let authMode='register';
-function authView(){clearInterval(pollT);clearInterval(listT);
+function authView(){clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);
+ const reg=authMode==='register';
  shell(`<div class="tq-auth"><div class="tq-card">
  <button class="tq-icon" onclick="tqClose()" aria-label="Back">←</button>
- <div style="font-size:46px;text-align:center">🕌</div>
- <h1 style="text-align:center">Tafhimul Quran Chat</h1>
- <p style="text-align:center">Group messaging for sharing thoughts and learning together. Write in Dari, Pashto, English — any language.</p>
- <div class="tq-tabs"><button class="${authMode==='register'?'on':''}" onclick="tqAuthMode('register')">Create account</button>
- <button class="${authMode==='login'?'on':''}" onclick="tqAuthMode('login')">Sign in</button></div>
- ${authMode==='register'?`<input class="tq-field" id="cName" placeholder="Your name (shown to people)" autocomplete="name">
- <input class="tq-field" id="cUser" placeholder="@username — your public name" autocomplete="username" autocapitalize="none" spellcheck="false" oninput="tqCheckUser(this.value)">
- <div class="tq-sugg" id="cUserSugg"></div><div class="tq-hint" id="cUserHint">People find you by @username, like @tafhimulquran. English letters, numbers and _ only.</div>
- <div class="tq-hint">Only 3 things. Photo and bio later, in your profile 👤</div>`
- :'<input class="tq-field" id="cIdent" placeholder="@username or email" autocomplete="username" autocapitalize="none" spellcheck="false">'}
- <input class="tq-field" id="cPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="${authMode==='register'?'new-password':'current-password'}">
- <button class="tq-btn" id="cGo" onclick="tqAuth()">${authMode==='register'?'Create my account':'Sign in'}</button>
- <p style="font-size:13px">🔒 Your email and phone are never shown to anyone. People only see your name and @username. Keep your password safe — it is your only key.</p>
+ <div style="text-align:center"><img src="assets/logo.png" alt="" style="width:84px;height:84px;border-radius:50%;border:2px solid #c9a45c88;object-fit:cover;background:#fff">
+ <h1 style="margin:10px 0 2px">دارالحفاظ تفهیم القرآن</h1>
+ <p style="margin:0;color:#a9bfa9">گفتگوی مدرسه · Madrasa Chat<br>به دری، پشتو یا انگلیسی بنویسید</p></div>
+ <div class="tq-tabs" style="margin-top:18px"><button class="${reg?'on':''}" onclick="tqAuthMode('register')">حساب تازه<br><small>Create account</small></button>
+ <button class="${!reg?'on':''}" onclick="tqAuthMode('login')">ورود<br><small>Sign in</small></button></div>
+ ${reg?`
+ <label class="tq-label" for="cName">نام شما <span>· Your name</span></label>
+ <div class="tq-fieldwrap"><span class="ic">👤</span><input class="tq-field" id="cName" placeholder="مثال: عزت الله متواضع" autocomplete="name" dir="auto" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-err" id="cNameErr"></div>
+ <label class="tq-label" for="cUser">نام کاربری <span>· @username — مردم شما را با این پیدا می‌کنند</span></label>
+ <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cUser" placeholder="ezatullah" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" oninput="tqCheckUser(this.value)" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-hint">مثال: <b dir="ltr">@ezatullah</b> — فقط حرف انگلیسی، عدد و _ (ایمیل نیست)</div>
+ <div class="tq-sugg" id="cUserSugg"></div><div class="tq-err" id="cUserHint"></div>`
+ :`
+ <label class="tq-label" for="cIdent">نام کاربری <span>· @username</span></label>
+ <div class="tq-fieldwrap"><span class="ic">@</span><input class="tq-field" id="cIdent" placeholder="ezatullah" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-err" id="cIdentErr"></div>`}
+ <label class="tq-label" for="cPass">رمز عبور <span>· Password — حداقل ۸ حرف</span></label>
+ <div class="tq-fieldwrap"><span class="ic">🔒</span><input class="tq-field" id="cPass" type="password" placeholder="••••••••" autocomplete="${reg?'new-password':'current-password'}" dir="ltr" onfocus="tqFieldFocus(this)"></div>
+ <div class="tq-err" id="cPassErr"></div>
+ <button class="tq-btn" id="cGo" onclick="tqAuth()">${reg?'ساختن حساب من ✓':'ورود ✓'}</button>
+ <p style="font-size:13px;color:#8fa58f;text-align:center">🔒 ایمیل و شمارهٔ شما به هیچ‌کس نشان داده نمی‌شود.<br>فقط نام و @username شما دیده می‌شود.</p>
  </div></div>`);}
+window.tqFieldFocus=el=>{setTimeout(()=>{try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},250);};
+function tqInlineErr(id,msg,ok){const e=$(id);if(e){e.textContent=msg||'';e.className='tq-err'+(ok?' ok':'');}}
 window.tqClose=closeChat;
 window.tqAuthMode=m=>{authMode=m;authView();};
 let checkT=null;
 window.tqCheckUser=v=>{clearTimeout(checkT);const h=$('cUserHint');if(!h)return;
- const u=String(v||'').trim().replace(/^@/,'').toLowerCase();
- if(u.length<3){h.textContent='@username: at least 3 characters, starting with a letter.';return;}
- h.textContent='Checking @'+u+'…';
+ const raw=String(v||'').trim();
+ const sg=$('cUserSugg');
+ if(raw.includes('@')&&raw.indexOf('@')>0){ // email typed in username field
+  const local=raw.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'_').replace(/^[^a-z]+/,'').slice(0,20);
+  tqInlineErr('cUserHint','این ایمیل است — نام کاربری ایمیل نیست. این را بگیرید:');
+  if(sg&&local.length>=3)sg.innerHTML=`<button type="button" onclick="document.getElementById('cUser').value='${local}';tqCheckUser('${local}')">@${local} ✓ استفاده کن</button>`;
+  return;}
+ const u=raw.replace(/^@/,'').toLowerCase();
+ if(!u){tqInlineErr('cUserHint','');if(sg)sg.innerHTML='';return;}
+ if(u.length<3){tqInlineErr('cUserHint','حداقل ۳ حرف، با حرف انگلیسی شروع شود. مثال: @ezatullah');return;}
+ if(!/^[a-z][a-z0-9_]{2,19}$/.test(u)){tqInlineErr('cUserHint','فقط حرف انگلیسی، عدد و _ — مثال: @ezatullah');return;}
+ tqInlineErr('cUserHint','در حال بررسی @'+u+'…',true);
  checkT=setTimeout(async()=>{try{const j=await api('check_username',{username:u});
-  h.textContent=j.ok?'✓ @'+u+' is free — it will be yours':({'username-exists':'✕ @'+u+' is taken — choose another','username-reserved':'✕ That @username is reserved for the madrasa','bad-username':'✕ English letters, numbers and _ only, starting with a letter'}[j.reason]||'✕ Not available');
-  h.style.color=j.ok?'#7ee2a8':'#ff9c9c';
-  const sg=$('cUserSugg');if(sg)sg.innerHTML=(j.suggestions||[]).map(x=>`<button type="button" onclick="document.getElementById('cUser').value='${x}';tqCheckUser('${x}')">@${x}</button>`).join('');
- }catch(e){h.textContent='';}},400);};
+  tqInlineErr('cUserHint',j.ok?'✓ @'+u+' آزاد است — مال شما می‌شود':({'username-exists':'✕ @'+u+' گرفته شده — یکی دیگر انتخاب کنید','username-reserved':'✕ این نام کاربری برای مدرسه است','bad-username':'✕ فقط حرف انگلیسی، عدد و _'}[j.reason]||'✕ آزاد نیست'),j.ok);
+  if(sg)sg.innerHTML=(j.suggestions||[]).map(x=>`<button type="button" onclick="document.getElementById('cUser').value='${x}';tqCheckUser('${x}')">@${x}</button>`).join('');
+ }catch(e){tqInlineErr('cUserHint','');}},400);};
 function shrinkImage(file,maxPx,quality){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{const s=Math.min(1,maxPx/Math.max(img.width,img.height));const c=document.createElement('canvas');
   c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
@@ -256,13 +289,33 @@ async function shrinkAvatar(file){for(const q of [.82,.68,.52,.38]){const d=awai
   if(d.length*3/4<=60000||q===.38)return d;} }
 function fileData(f,max){return new Promise((res,rej)=>{if(!f)return res('');if(f.size>max)return rej(new Error('big'));
  const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
-window.tqAuth=async function(){const btn=$('cGo');btn.disabled=true;btn.textContent='Please wait…';
- try{let avatar='';const f=$('cAvatar')?.files[0];if(f)avatar=await shrinkAvatar(f).catch(()=> '');
-  const j=await api(authMode,authMode==='register'?{name:$('cName').value,username:$('cUser').value,password:$('cPass').value}:{identifier:$('cIdent').value,password:$('cPass').value});
-  token=j.token;me=j.user;localStorage.setItem('tq-token',token);dispatchEvent(new Event('tq-auth'));startHeart();toast('Welcome, '+me.name+' 🌙');groupList();
+window.tqAuth=async function(){const btn=$('cGo');const reg=authMode==='register';
+ // inline validation first — errors under the field, never a covering popup
+ if(reg){
+  if(!$('cName').value.trim()){tqInlineErr('cNameErr','نام خود را بنویسید');$('cName').focus();return;}tqInlineErr('cNameErr','');
+  const rawU=$('cUser').value.trim();
+  if(rawU.includes('@')&&rawU.indexOf('@')>0){tqCheckUser(rawU);$('cUser').focus();return;}
+  const u=rawU.replace(/^@/,'').toLowerCase();
+  if(!/^[a-z][a-z0-9_]{2,19}$/.test(u)){tqInlineErr('cUserHint','فقط حرف انگلیسی، عدد و _ — مثال: @ezatullah');$('cUser').focus();return;}
+ }else{
+  if(!$('cIdent').value.trim()){tqInlineErr('cIdentErr','نام کاربری خود را بنویسید — مثال: @ezatullah');$('cIdent').focus();return;}tqInlineErr('cIdentErr','');
+ }
+ if($('cPass').value.length<8){tqInlineErr('cPassErr','رمز عبور حداقل ۸ حرف باشد');$('cPass').focus();return;}tqInlineErr('cPassErr','');
+ btn.disabled=true;btn.textContent='لطفاً صبر کنید…';
+ try{
+  const j=await api(authMode,reg?{name:$('cName').value,username:$('cUser').value,password:$('cPass').value}:{identifier:$('cIdent').value,password:$('cPass').value});
+  token=j.token;me=j.user;localStorage.setItem('tq-token',token);dispatchEvent(new Event('tq-auth'));startHeart();toast('خوش آمدید، '+me.name+' 🌙');groupList();
   const inv=new URLSearchParams(location.search).get('join');if(inv)setTimeout(()=>joinSheet(inv),350);}
- catch(e){btn.disabled=false;btn.textContent=authMode==='register'?'Create my account':'Sign in';
-  toast({'username-exists':'That @username is taken — choose another','username-reserved':'That @username is reserved for the madrasa','email-exists':'That email already has an account — sign in','bad-username':'@username: 3–20 English letters/numbers/_, starting with a letter','bad-email':'That email does not look correct','bad-pass':'Password must be at least 8 characters',wrong:'Username/email or password is wrong',bad:'Write your @username and password',name:'Write your name',slow:'Too many tries — wait a little',server:'Server problem — try again soon'}[e.message]||'No connection — try again');}};
+ catch(e){btn.disabled=false;btn.textContent=reg?'ساختن حساب من ✓':'ورود ✓';
+  const m=e.message;
+  if(m==='username-exists'||m==='username-reserved'||m==='bad-username'){tqInlineErr('cUserHint',m==='username-exists'?'✕ این نام کاربری گرفته شده — یکی دیگر انتخاب کنید':m==='username-reserved'?'✕ این نام کاربری برای مدرسه است':'✕ فقط حرف انگلیسی، عدد و _ — مثال: @ezatullah');
+   const sg=$('cUserSugg');const sug=(e.j&&e.j.suggestions)||[];if(sg&&sug.length)sg.innerHTML=sug.map(x=>`<button type="button" onclick="document.getElementById('cUser').value='${x}';tqCheckUser('${x}')">@${x}</button>`).join('');
+   $('cUser').focus();}
+  else if(m==='bad-pass'){tqInlineErr('cPassErr','رمز عبور حداقل ۸ حرف باشد');$('cPass').focus();}
+  else if(m==='wrong'){tqInlineErr('cPassErr','نام کاربری یا رمز عبور اشتباه است');$('cPass').focus();}
+  else if(m==='name'){tqInlineErr('cNameErr','نام خود را بنویسید');$('cName').focus();}
+  else if(m==='slow')tqInlineErr('cPassErr','کوشش زیاد شد — کمی صبر کنید');
+  else tqInlineErr('cPassErr','انترنت نیست یا سرور مشکل دارد — دوباره کوشش کنید');}};
 function emojiRecent(){try{return JSON.parse(localStorage.getItem('tq-emoji-recent')||'[]');}catch(e){return [];}}
 function emojiPanelHtml(){return `<div class="tq-emoji" id="tqEmoji" dir="ltr">
  <input class="tq-emoji-search" id="tqEmojiSearch" placeholder="Search emoji — smile, heart, dua…" oninput="tqEmojiSearch(this.value)" autocomplete="off">
@@ -411,7 +464,11 @@ window.tqCreate=async()=>{try{const g=(await api('create_group',{name:$('gName')
 window.tqJoin=async()=>{try{const j=await api('join',{invite:$('gInvite').value});const g=j.group;closeSheet();
  groups=(await api('list_groups')).groups;toast(j.joined===false?'You are already in '+g.name:'Welcome to '+g.name+' 🌙');tqOpen(g.id);}
  catch(e){toast(e.message==='invite'?'Invite code is not correct':'Could not join — try again');}};
-window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${avatar(me.name,me.avatar,92,true)}</div>
+window.tqProfile=()=>sheet(`<h2 style="text-align:center">پروفایل من · My profile</h2><label class="tq-avpick" for="pAvatar" title="Change photo"><span id="pAvPreview">${avatar(me.name,me.avatar,104,true)}</span><span class="cam">📷</span></label>
+ <div class="tq-hint" style="text-align:center">عکس پروفایل · Profile photo — برای بدل کردن بزنید</div>
+ <input id="pAvatar" type="file" accept="image/*" hidden onchange="tqAvatarPreview(this)">
+ 
+ <label class="tq-label" for="pName">نام شما <span>· Your name</span></label>
  <input class="tq-field" id="pName" value="${esc(me.name)}" placeholder="Your name">
  <input class="tq-field" id="pUser" value="${esc(me.username||'')}" placeholder="@username — people find you by this" autocapitalize="none" spellcheck="false" oninput="tqCheckUser(this.value)" ${ownerInfo&&ownerInfo.is_owner?'disabled':''}>
  <div class="tq-sugg" id="cUserSugg"></div><div class="tq-hint" id="cUserHint"></div>
@@ -420,14 +477,14 @@ window.tqProfile=()=>sheet(`<h2>My profile</h2><div style="text-align:center">${
  <div class="tq-hint" id="pBioN">${(me.bio||'').length}/160</div>
  <input class="tq-field" id="pEmail" type="email" value="${esc(me.email||'')}" placeholder="Email (optional, private — never shown)">
  <div class="tq-hint">🔒 Only you see your email. It is never shown to other people.</div>
- <label style="color:#a9bfa9;font-size:14px">Profile photo<input class="tq-field" id="pAvatar" type="file" accept="image/*"></label>
  <button class="tq-btn" onclick="tqSaveProfile()">Save profile</button>
  <div id="tqStatsSlot"></div>
- <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">Sign out</button>
+ <p class="tq-hint">🔔 Notifications work while the app is open. Closed-app push is the next stage — not promised yet.</p><button class="tq-btn danger" onclick="tqLogout()">خروج از حساب · Sign out</button>
  <button class="tq-ownerlink" onclick="tqOwnerSheet()">مدیر مدرسه</button>`),tqStatsInProfile();
 window.tqStatsInProfile=async()=>{try{const _h={Authorization:'Bearer '+token};const _u=localStorage.getItem('tq-stats-token');if(_u)_h['x-tq-stats-token']=_u;const r=await fetch('api/stats?probe=1',{headers:_h});
 if(!r.ok)return;const d=await r.json();const slot=$('tqStatsSlot');if(!slot||!d.is_zain)return;
 slot.innerHTML='<button class="tq-btn" onclick="tqSheetClose();openStats();document.getElementById(\'statsPanel\').scrollIntoView({behavior:\'smooth\'})">📊 آمار خصوصی</button>';}catch(e){}};
+window.tqAvatarPreview=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;try{const d=await shrinkAvatar(f);const p=$('pAvPreview');if(p)p.innerHTML=`<img class="tq-ava" style="width:104px;height:104px" src="${d}">`;}catch(e){toast('عکس خوانده نشد');}};
 window.tqSaveProfile=async()=>{try{let avatar=me.avatar;const f=$('pAvatar').files[0];
  if(f)avatar=await shrinkAvatar(f);
   const j=await api('profile',{name:$('pName').value,username:$('pUser').value,bio:$('pBio').value,email:$('pEmail').value,avatar});me=j.user;closeSheet();toast('Profile saved ✓');groupList(true);}
@@ -462,7 +519,17 @@ window.tqOwnerSheet=()=>{if(ownerInfo&&ownerInfo.is_owner)
  <p style="color:#a9bfa9;font-size:14px">فقط برای مدیر مدرسه. کد یک‌بارمصرف را وارد کنید. Wrong tries lock this for one hour.</p>
  <input class="tq-field" id="ownCode" placeholder="کد مدیر مدرسه" autocomplete="off" autocapitalize="characters" spellcheck="false">
  <button class="tq-btn" onclick="tqOwnerClaim()">Continue</button>`);};
-window.tqLogout=async()=>{try{await api('logout');}catch(e){}token='';me=null;localStorage.removeItem('tq-token');dispatchEvent(new Event('tq-auth'));closeSheet();authView();};
+window.tqLogout=()=>{popup({icon:'👋',title:'خروج از حساب؟',msg:'از حساب '+(me?me.name:'')+' خارج می‌شوید. بعد می‌توانید حساب تازه بسازید یا با حساب دیگر وارد شوید.',ok:'بلی، خروج',cancel:'نه، بمانم',danger:true,onOk:tqDoLogout});};
+async function tqDoLogout(){
+ try{await api('logout');}catch(e){}
+ clearInterval(pollT);clearInterval(listT);clearInterval(heartT);clearInterval(dmPollT);clearInterval(chPollT);
+ token='';me=null;groups=[];directs=[];people=[];channel=null;ownerInfo=null;cur=null;dmThreadId=null;chOpenFlag=false;searchQ='';
+ try{localStorage.removeItem('tq-token');localStorage.removeItem('tq-home');}catch(e){}
+ dispatchEvent(new Event('tq-auth'));
+ closeSheetDom();
+ if(window.tqNavClose)tqNavClose('sheet');
+ authMode='register';authView();
+ toast('خارج شدید ✓ حالا حساب تازه بسازید');}
 window.tqOpen=async function(id){if(window.tqNavPush)tqNavPush('thread',()=>groupList());clearInterval(listT);cur=groups.find(g=>g.id==id)||{id,name:'Group'};groupUnreadAtOpen=+cur.unread||0;msgs=[];lastId=0;replyTo=null;editId=null;since=new Date().toISOString();
  shell(`<div class="tq-top"><button class="tq-icon" onclick="tqBack()" aria-label="Back">←</button>
  <button style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;flex:1;min-width:0;cursor:pointer" onclick="tqGroupInfo()">
