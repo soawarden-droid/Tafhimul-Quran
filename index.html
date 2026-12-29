@@ -107,14 +107,14 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 
 
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۴۲ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۴۳ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><div id="installBody"></div><button class="btn ghost" onclick="dismissInstall()">فعلاً نه</button></div>
 <section class="sections" aria-label="بخش‌ها"><h2>🌙 بخش‌ها</h2><div class="secgrid" id="secgrid"></div></section>
 <section class="libcard" onclick="openLibrary()" aria-label="کتابخانهٔ دارالحفاظ"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۴۲ (tq-v42)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر از IP تقریبی، VPN ممکن است شهر را بدل کند، موقعیت دقیق گرفته نمی‌شود؛ مدیرها دستگاه‌ها را می‌بینند.</div><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>عزت الله متواضع<br>نسخه ۴۳ (tq-v43)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر از IP تقریبی، VPN ممکن است شهر را بدل کند، موقعیت دقیق گرفته نمی‌شود؛ مدیرها دستگاه‌ها را می‌بینند.</div><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null;
@@ -329,7 +329,7 @@ else{el.innerHTML='📴 انترنت نیست — آخرین درس ذخیره�
 // checked on open/focus/online/every 60s; a newer server version clears
 // Cache Storage, updates the SW and reloads to ?v=<server> by itself.
 // localStorage (chat sign-in, stats unlock, progress) is NEVER cleared.
-const TQ_VERSION=42;let tqUpdating=false,tqLastVerCheck=0;
+const TQ_VERSION=43;let tqUpdating=false,tqLastVerCheck=0;
 async function tqServerVersion(){const ctl=('AbortController' in window)?new AbortController():null;
 const t=ctl?setTimeout(()=>ctl.abort(),8000):null;
 try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});
@@ -570,7 +570,7 @@ p.innerHTML='<div style="text-align:center;padding:4px 0 2px">'
 p.scrollIntoView({behavior:'smooth',block:'center'});}
 if('serviceWorker' in navigator){let swReg=null;
 function tqSwCheck(){if(swReg&&navigator.onLine)swReg.update().catch(()=>{});}
-navigator.serviceWorker.register('sw.js?v=42').then(r=>{swReg=r;tqSwCheck();
+navigator.serviceWorker.register('sw.js?v=43').then(r=>{swReg=r;tqSwCheck();
 r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{
 if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'tq-skip-waiting'});});});}).catch(()=>{});
 setInterval(tqSwCheck,180000);
@@ -601,11 +601,11 @@ window.__tqChatPending=false;window.__tqChatLoading=false;
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">Opening Chat…</h2><p class="muted">One moment — connecting 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">Back to lessons</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=42&retry='+Date.now();
+ const sc=document.createElement('script');sc.src='js/chat.js?v=43&retry='+Date.now();
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='Chat could not load — check internet, then tap Chat again.';};
  document.body.appendChild(sc);
  setTimeout(()=>{const w=document.getElementById('tqChatWait');
   if(w&&window.__tqChatPending)w.textContent='Still loading… weak internet. Please wait a little.';},6000);};
-</script><script src="js/chat.js?v=42"></script></body></html>
+</script><script src="js/chat.js?v=43"></script></body></html>
