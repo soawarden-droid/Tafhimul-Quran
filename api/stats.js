@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — private device statistics (tq-v38).
+// دارالحفاظ تفهیم القرآن — private device statistics (tq-v39).
 // Readable ONLY with the shared manager code (Zain + his brother, whoever
 // has the code) or Zain's own chat account (@zain / his email / pinned id).
 // Students without the code get 401/403 and no numbers.
@@ -57,7 +57,7 @@ function uaLabels(ua) {
   return { platform: idf.platform !== 'other' ? idf.platform : platform, device: idf.name, browser, identify: idf };
 }
 
-// ---- Exact phone identification (tq-v38) ----
+// ---- Exact phone identification (tq-v39) ----
 // Client Hints model (Android Chrome high-entropy) wins; UA parse is the
 // fallback. Codes map to marketing names; unknown code = brand + code,
 // never a fake name. Apple exposes no iPhone model: iPhone + iOS version.
@@ -99,7 +99,7 @@ const MODEL_NAMES = {
   'TA-1029':'Nokia 2','TA-1032':'Nokia 3','TA-1046':'Nokia 1',
   'TA-1165':'Nokia 4.2','TA-1157':'Nokia 3.2','TA-1204':'Nokia 2.3',
   // Xiaomi / Redmi / Poco (numeric codes)
-  '2201117':'Redmi Note 11','2201116':'Redmi Note 11 Pro','22101316':'Redmi Note 12 Pro',
+  '21091116AC':'Redmi Note 11 5G','2201117':'Redmi Note 11','2201116':'Redmi Note 11 Pro','22101316':'Redmi Note 12 Pro',
   '23021RAA2Y':'Redmi Note 12','23129RAA4G':'Redmi Note 13','2311DRK48G':'Redmi Note 13 Pro',
   '23117RA68G':'Redmi 13C','23049PCD8G':'Poco X5 Pro','22101320':'Poco X5',
   '22021211':'Poco F4','23013PC75G':'Poco F5','23113RKC6G':'Poco X6',
@@ -116,7 +116,7 @@ const MODEL_NAMES = {
   'DRA':'Huawei Y5','CDY':'Huawei Y7a','PPA':'Huawei Y7a','DNN':'Huawei Y6p',
   'REA':'Honor 50','ANY':'Honor 90','ELI':'Honor 90 Lite','RKY':'Honor X9a',
   // Oppo / OnePlus (CPH codes)
-  'CPH2173':'Oppo Reno5','CPH2211':'Oppo Reno6','CPH2371':'Oppo Reno7',
+  'CPH2321':'Oppo A53s 5G','CPH2173':'Oppo Reno5','CPH2211':'Oppo Reno6','CPH2371':'Oppo Reno7',
   'CPH2385':'Oppo Reno8','CPH2447':'Oppo Reno9','CPH2581':'Oppo Reno11',
   'CPH2207':'Oppo A54','CPH2239':'Oppo A16','CPH2269':'Oppo A76',
   'CPH2375':'Oppo A57','CPH2477':'Oppo A78','CPH2579':'Oppo A58',
@@ -130,7 +130,7 @@ const MODEL_NAMES = {
   'V2207':'Vivo V25','V2247':'Vivo V27','V2312':'Vivo V29','V2029':'Vivo V20',
   'V2123':'Vivo V21','V2307':'Vivo Y36','V2332':'Vivo Y100',
   // Realme (RMX codes)
-  'RMX3261':'Realme C25Y','RMX3471':'Realme 9i','RMX3511':'Realme C31',
+  'RMX2040':'Realme 6i','RMX3261':'Realme C25Y','RMX3471':'Realme 9i','RMX3511':'Realme C31',
   'RMX3581':'Realme C33','RMX3630':'Realme C55','RMX3710':'Realme C53',
   'RMX3760':'Realme 11','RMX3842':'Realme C67','RMX3241':'Realme C21Y',
   'RMX3195':'Realme C20','RMX3430':'Realme 9','RMX3561':'Realme 9 Pro',
@@ -138,7 +138,7 @@ const MODEL_NAMES = {
   // Tecno / Infinix common codes
   'KI5':'Tecno Spark 10','KI7':'Tecno Spark 10 Pro','BF7':'Tecno Spark 8C',
   'KG5':'Tecno Spark 9','CK6':'Tecno Camon 19','CI6':'Tecno Camon 20',
-  'X665':'Infinix Hot 30i','X683':'Infinix Hot 30','X671':'Infinix Note 30',
+  'X6525':'Infinix Smart 8','X665':'Infinix Hot 30i','X683':'Infinix Hot 30','X671':'Infinix Note 30',
   'X652':'Infinix Hot 20','X663':'Infinix Hot 20s','X681':'Infinix Hot 11',
 };
 const BRAND_WORDS = [
@@ -156,7 +156,7 @@ function brandOf(name) {
 }
 function lookupModel(code) {
   if (!code) return null;
-  const c = String(code).trim().toUpperCase();
+  const c = String(code).trim().toUpperCase().replace(/^(INFINIX|TECNO|SAMSUNG|SONY|NOKIA|OPPO|REALME|XIAOMI|REDMI|POCO|VIVO|HUAWEI|HONOR)\s+/, '');
   if (MODEL_NAMES[c]) return MODEL_NAMES[c];
   // Samsung region suffix: SM-S901B -> SM-S901, SM-A145F -> SM-A145
   const base = c.replace(/^((?:SM|GT)-[A-Z]\d{3})[A-Z0-9]*$/, '$1');
@@ -180,6 +180,7 @@ function brandFromCode(code) {
   if (/^CPH/.test(c)) return 'Oppo';
   if (/^RMX/.test(c)) return 'Realme';
   if (/^V\d{4}/.test(c)) return 'Vivo';
+  if (/^X6\d{2}/.test(c)) return 'Infinix';
   if (/^\d{6}/.test(c) || /^M\d{4}/.test(c)) return 'Xiaomi';
   return null;
 }
@@ -213,6 +214,7 @@ function identifyDevice(ua, hints) {
       if (!raw || /^(linux|android|mobile)$/i.test(raw) || raw.length > 40) raw = '';
       code = raw || null;
     }
+    if (code && (code.length < 3 || /^k$/i.test(code))) code = null; // reduced UA 'K' is not a model
     if (!code) return { platform:'android', brand:null, model_code:null,
       model_name:null, os, name:/mobile/i.test(ua) ? 'Android phone' : 'Android tablet' };
     const named = lookupModel(code);
@@ -454,6 +456,9 @@ module.exports = async (req, res) => {
       const byCode = validUnlockToken((req.headers || {})['x-tq-stats-token']);
       if (!me && !byCode) return res.status(401).json({ error: 'login-required' });
       const zain = byCode || await isZain(me);
+      // v39: already-unlocked phone opening stats = manager device.
+      // (Zain unlocked before manager table existed; flag on stats-open.)
+      if (byCode) await markManager(String((req.headers || {})['x-tq-device'] || ''));
       if (String((req.query && req.query.probe) || '') === '1')
         return res.status(200).json({ ok: true, probe: true, is_zain: zain, by_code: byCode, username: (me && me.username) || null });
       if (!zain) return res.status(403).json({ error: 'private' });
@@ -495,6 +500,13 @@ module.exports = async (req, res) => {
             rest.model_name = old.model_name; rest.device_label = old.name;
           }
         }
+        // v39: remap stored codes to names; reduced-UA 'K' is not a model.
+        const storedCode = rest.model_code || rest.device_label;
+        const remapped = storedCode ? lookupModel(storedCode) : null;
+        if (remapped) { const id2 = identifyDevice('Mozilla/5.0 (Linux; Android 14; ' + storedCode + ') Mobile');
+          rest.brand = rest.brand || id2.brand; rest.model_name = id2.model_name; rest.device_label = id2.name; }
+        if (/^k$/i.test(String(rest.model_name || '')) || /^k$/i.test(String(rest.device_label || ''))) {
+          rest.model_name = null; rest.model_code = null; rest.device_label = 'Android phone'; }
         rest.name = rest.model_name || rest.device_label;
         return { ...rest, code: deviceCode(device_hash),
           sections: (d.sections || []).filter(x => x !== 'app' && x !== 'today'),
