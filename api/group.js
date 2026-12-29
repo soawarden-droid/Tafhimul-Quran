@@ -10,7 +10,7 @@ async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='27'){ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='28'){ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -65,7 +65,14 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_channel_reactions(post_id BIGINT NOT NULL,user_id BIGINT NOT NULL,emoji TEXT NOT NULL,PRIMARY KEY(post_id,user_id))`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_channel_views(post_id BIGINT NOT NULL,user_id BIGINT NOT NULL,PRIMARY KEY(post_id,user_id))`);
  await sql(`INSERT INTO tq_channel(id,handle,name,bio) VALUES(1,'tafhimul_quran','دارالحفاظ تفهیم القرآن','کانال رسمی دارالحفاظ تفهیم القرآن — اعلان‌ها و درس‌های کوتاه') ON CONFLICT(id) DO NOTHING`);
- await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','27') ON CONFLICT(k) DO UPDATE SET v='27'`);
+ // v55 speed indexes: thread/group/channel message lookups + sessions
+ await sql(`CREATE INDEX IF NOT EXISTS tq_p2p_msg_thread ON tq_p2p_messages(thread_id,id)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_msg_group ON tq_messages(group_id,id)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_dm_msg_thread ON tq_dm_messages(thread_id,id)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_chpost_id ON tq_channel_posts(id) WHERE NOT deleted`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_sessions_user ON tq_sessions(user_id)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_users_email ON tq_users(lower(email)) WHERE email IS NOT NULL`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','28') ON CONFLICT(k) DO UPDATE SET v='28'`);
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -145,20 +152,20 @@ async function directsFor(me){const rows=await sql(`SELECT t.id,t.updated_at,
     (SELECT sender FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_sender,
     (SELECT created_at FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
     (SELECT count(*)::int FROM tq_p2p_messages m WHERE m.thread_id=t.id AND m.sender<>$1 AND m.id>COALESCE((SELECT last_id FROM tq_p2p_seen WHERE thread_id=t.id AND user_id=$1),0)) unread,
-    u.id ou_id,u.name ou_name,u.username ou_username,u.avatar ou_avatar,u.bio ou_bio,u.last_seen ou_last_seen
+    u.id ou_id,u.name ou_name,u.username ou_username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END ou_avatar,u.bio ou_bio,u.last_seen ou_last_seen
     FROM tq_p2p_threads t JOIN tq_users u ON u.id=(CASE WHEN t.user_a=$1 THEN t.user_b ELSE t.user_a END)
     WHERE (t.user_a=$1 OR t.user_b=$1)
     AND EXISTS(SELECT 1 FROM tq_p2p_messages WHERE thread_id=t.id) ORDER BY last_at DESC NULLS LAST`,[me.id]);
  return rows.map(t=>({id:t.id,updated_at:t.updated_at,other_id:t.other_id,last_body:t.last_body,last_kind:t.last_kind,last_sender:t.last_sender,last_at:t.last_at,unread:t.unread,
   other:{id:t.ou_id,name:t.ou_name,username:t.ou_username,avatar:t.ou_avatar,bio:t.ou_bio||'',last_seen:t.ou_last_seen}}));}
 async function ownerInfoFor(me){const oid=await ownerId(me),isOwner=!!(oid&&+oid===+me.id);
- let owner=null;
- if(oid)owner=(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]||null;
- let unread=0;
- if(isOwner)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`))[0].c;
- else{const t=(await sql(`SELECT id FROM tq_dm_threads WHERE user_id=$1`,[me.id]))[0];
-  if(t)unread=(await sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE m.thread_id=$1 AND m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=$1 AND who='user'),0)`,[t.id]))[0].c;}
- return{handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:isOwner,is_admin:await isAdminId(me.id),role:isOwner?'manager':(await isAdminId(me.id)?'admin':'member'),owner,unread};}
+ const unreadQ=isOwner
+  ?sql(`SELECT count(*)::int c FROM tq_dm_messages m WHERE NOT m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='owner'),0)`)
+  :sql(`SELECT count(*)::int c FROM tq_dm_messages m JOIN tq_dm_threads t ON t.id=m.thread_id WHERE t.user_id=$1 AND m.from_owner AND m.id>COALESCE((SELECT last_id FROM tq_dm_seen WHERE thread_id=m.thread_id AND who='user'),0)`,[me.id]);
+ const[ownerRows,unreadRows,admin]=await Promise.all([
+  oid?sql(`SELECT id,name,username,CASE WHEN length(COALESCE(avatar,''))<24000 THEN avatar ELSE NULL END avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]):Promise.resolve([]),
+  unreadQ,isAdminId(me.id)]);
+ return{handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:isOwner,is_admin:admin,role:isOwner?'manager':(admin?'admin':'member'),owner:ownerRows[0]||null,unread:unreadRows[0].c};}
 
 // ---- Stage B channel helpers ----
 const CH_REACT=['🤲','❤️','👍'];
@@ -172,13 +179,17 @@ async function channelInfoFor(me){
  if(oid){const n=(await sql(`SELECT count(*)::int c FROM tq_channel_posts`))[0].c;
   if(!n)await sql(`INSERT INTO tq_channel_posts(author,body,cid,pinned) VALUES($1,$2,'welcome-1',true) ON CONFLICT(author,cid) WHERE cid IS NOT NULL DO NOTHING`,
    [oid,'السلام علیکم و رحمت الله 🌙\nبه کانال رسمی دارالحفاظ تفهیم القرآن خوش آمدید.\nاعلان‌ها و درس‌های کوتاه این‌جا نشر می‌شود.']).catch(()=>{});}
- const sub=(await sql(`SELECT * FROM tq_channel_subs WHERE user_id=$1`,[me.id]))[0]||null;
- const subs=(await sql(`SELECT count(*)::int c FROM tq_channel_subs`))[0].c;
- const last=(await sql(`SELECT id,body,photo,created_at FROM tq_channel_posts WHERE NOT deleted ORDER BY id DESC LIMIT 1`))[0]||null;
+ const[subRows,subsRows,lastRows,admin]=await Promise.all([
+  sql(`SELECT * FROM tq_channel_subs WHERE user_id=$1`,[me.id]),
+  sql(`SELECT count(*)::int c FROM tq_channel_subs`),
+  sql(`SELECT id,body,photo,created_at FROM tq_channel_posts WHERE NOT deleted ORDER BY id DESC LIMIT 1`),
+  isAdminId(me.id)]);
+ const sub=subRows[0]||null,subs=subsRows[0].c,last=lastRows[0]||null;
  const unread=sub?(await sql(`SELECT count(*)::int c FROM tq_channel_posts WHERE NOT deleted AND id>$1`,[sub.last_read||0]))[0].c:0;
+ const isOwner=!!(oid&&+oid===+me.id);
  return{id:1,handle:ch.handle,name:ch.name,bio:ch.bio||'',photo:ch.photo||null,subscribers:subs,
-  joined:!!sub,muted:!!(sub&&sub.muted),unread,can_post:await channelCanPost(me),
-  is_owner:!!(oid&&+oid===+me.id),is_admin:await isAdminId(me.id),owner_claimed:!!oid,
+  joined:!!sub,muted:!!(sub&&sub.muted),unread,can_post:isOwner||admin,
+  is_owner:isOwner,is_admin:admin,owner_claimed:!!oid,
   last_body:last?(last.body||'📷 Photo'):'',last_at:last?last.created_at:null,last_post_id:last?last.id:null};}
 async function channelPosts(me,limit){
  const posts=await sql(`SELECT p.id,p.author,p.body,p.photo,p.pinned,p.edited,p.created_at,p.updated_at,
@@ -206,12 +217,10 @@ module.exports=async(req,res)=>{
     if(RESERVED.has(username))return res.status(409).json({error:'username-reserved'});
     const email=String(b.email||'').trim().toLowerCase()||null;
     if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return res.status(400).json({error:'bad-email'});
-    if((await sql(`SELECT 1 FROM tq_users WHERE lower(username)=$1`,[username])).length)return res.status(409).json({error:'username-exists',suggestions:await usernameSuggestions(username)});
-    if(email&&(await sql(`SELECT 1 FROM tq_users WHERE email=$1`,[email])).length)return res.status(409).json({error:'email-exists'});
     const salt=crypto.randomBytes(16).toString('hex');
     if(!validAvatar(b.avatar))return res.status(413).json({error:'avatar-big'});
     try{u=(await sql(`INSERT INTO tq_users(email,username,pass,salt,name,avatar,bio) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,email,username,name,avatar,bio`,[email,username,passHash(pw,salt),salt,name,b.avatar||null,esc(b.bio).slice(0,160)]))[0];}
-    catch(e){if(/duplicate|unique/i.test(e.message||''))return res.status(409).json({error:'username-exists'});throw e;}}
+    catch(e){if(/duplicate|unique/i.test(e.message||''))return res.status(409).json({error:/email/i.test(e.message||'')?'email-exists':'username-exists',suggestions:await usernameSuggestions(username).catch(()=>[])});throw e;}}
    else{
     const ident=String(b.identifier||b.username||b.email||'').trim().toLowerCase().replace(/^@/,'');
     if(!ident)return res.status(400).json({error:'bad'});
@@ -219,7 +228,7 @@ module.exports=async(req,res)=>{
       ?await sql(`SELECT * FROM tq_users WHERE email=$1`,[ident])
       :await sql(`SELECT * FROM tq_users WHERE lower(username)=$1`,[ident]);
     const row=r[0];
-    if(!row||row.pass.length!==passHash(pw,row.salt).length||!crypto.timingSafeEqual(Buffer.from(passHash(pw,row.salt)),Buffer.from(row.pass)))return res.status(401).json({error:'wrong'});
+    const _h=row?passHash(pw,row.salt):'';if(!row||row.pass.length!==_h.length||!crypto.timingSafeEqual(Buffer.from(_h),Buffer.from(row.pass)))return res.status(401).json({error:'wrong'});
     u={id:row.id,email:row.email,username:row.username||null,name:row.name,avatar:row.avatar,bio:row.bio||''};}
    const token=crypto.randomBytes(32).toString('hex');
    await sql(`INSERT INTO tq_sessions(th,user_id,expires) VALUES($1,$2,now()+interval '60 days')`,[hash(token),u.id]);

@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v54).
+// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v55).
 // One small file: auth, private chat, مدیر مدرسه inbox, channel, groups.
 // Backend: api/group.js (unchanged). Token key 'tq-token' (existing
 // accounts like @snow keep working). No inline onclick, no alert().
@@ -228,10 +228,18 @@ function stopTimers() {
   if (S.pollT) clearInterval(S.pollT); if (S.heartT) clearInterval(S.heartT);
   S.pollT = S.heartT = null;
 }
+let pollTickN = 0;
 function startTimers() {
   stopTimers();
-  S.pollT = setInterval(tick, 3000);
-  S.heartT = setInterval(() => { if (S.me) api('heartbeat').catch(() => {}); }, 30000);
+  // v55 speed: thread/channel poll 3s (messages feel live); list/inbox
+  // every 3rd tick (~9s) — far fewer requests on weak internet.
+  S.pollT = setInterval(() => {
+    pollTickN++;
+    const v = currentView().name;
+    if ((v === 'list' || v === 'inbox') && pollTickN % 3 !== 0) return;
+    tick();
+  }, 3000);
+  S.heartT = setInterval(() => { if (S.me && !document.hidden) api('heartbeat').catch(() => {}); }, 45000);
 }
 async function tick() {
   if (!S.root || !S.me || document.hidden) return;
@@ -1376,5 +1384,6 @@ window.tqMessageManager = function () {
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
 window.__tc = { S, signOut, api, openThread, loadHome };
+if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => window.openChat(), 0); }
 })();
