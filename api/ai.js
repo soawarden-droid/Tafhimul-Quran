@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — پرسش AI sidebar (v66, Zain order).
+// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v71: lessons + Shamela sources).
 // Gemini key pasted INSIDE app by مدیر مدرسه/admin only, AES-256-GCM
 // encrypted server-side (key derived from server secret material, never
 // returned/logged/in URL). Students never see key. Account required,
@@ -43,6 +43,8 @@ const SYSTEM=[
  'For Qur\'an: cite surah name + ayah number. For hadith: cite book + number and grade (صحیح/حسن/ضعیف) when known. If unsure of number or grade, say honestly you are not sure — NEVER invent a verse, hadith, number, or grade.',
  'You are NOT a mufti. This is learning help, not fatwa. For personal fatwa, divorce, inheritance shares, or private cases, kindly say ask مدیر مدرسه / a trusted scholar.',
  'Where scholars differ, say they differ in one simple line. Do not attack any madhab or person.',
+ 'SOURCE PRIORITY: Qur\'an first, then Sahih al-Bukhari and Sahih Muslim before other hadith books. When Shamela evidence is given below, answer from it and end source lines with its citation links exactly as given; never invent a link.',
+ 'LESSONS: today + archive madrasa lessons are given below. If the question touches a lesson, connect the answer to that lesson by its exact title and date. If asked what today/previous lesson was, answer from that list only.',
  'Structure: simple answer first, then 📖 منبع source line. Keep under ~250 words unless asked more.'
 ].join(' ');
 async function gemini(key,prompt,history,test){
@@ -67,6 +69,55 @@ async function gemini(key,prompt,history,test){
   finally{clearTimeout(to);}
  }
  return{error:last||{status:502,error:'upstream'}};}
+
+// ---- Lesson awareness: today + archive (own site data, cached 10 min) ----
+let lessonCache={at:0,daily:null,archive:null};
+async function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
+ try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)return null;return await r.json();}catch(e){return null;}finally{clearTimeout(to);}}
+async function lessons(){
+ if(Date.now()-lessonCache.at<600000&&lessonCache.daily)return lessonCache;
+ const base=process.env.TAFHIM_SITE_URL||'https://tafhimul-quran.vercel.app';
+ const [daily,archive]=await Promise.all([fetchJson(base+'/data/daily.json'),fetchJson(base+'/data/archive.json')]);
+ if(daily)lessonCache={at:Date.now(),daily,archive:archive||lessonCache.archive};
+ return lessonCache;}
+const norm=s=>String(s||'').toLowerCase().replace(/[ً-ٰٟ]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
+function relevantLessons(q,daily,archive){
+ const words=[...new Set(norm(q).split(/[^a-z0-9\u0600-\u06FF]+/).filter(w=>w.length>2))];
+ const all=[];
+ const push=(items,date,label)=>{(items||[]).forEach(x=>all.push({...x,_date:date,_label:label}));};
+ if(daily)push(daily.items,daily.date,daily.label);
+ const days=Array.isArray(archive)?archive:(archive&&archive.days)||[];
+ days.forEach(d=>push(d.items,d.date,d.label));
+ const scored=all.map(x=>{const hay=norm([x.title,x.subtitle,x.sectionName,x.point,x.source].join(' '));
+  return{x,score:words.reduce((n,w)=>n+(hay.includes(w)?1:0),0)};})
+  .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(r=>r.x);
+ return{today:daily?{date:daily.date,label:daily.label,items:(daily.items||[]).map(x=>({section:x.sectionName,title:x.title,subtitle:x.subtitle,point:x.point,source:x.source}))}:null,
+  relevant:scored.map(x=>({date:x._date,label:x._label,section:x.sectionName,title:x.title,subtitle:x.subtitle,point:x.point,source:x.source,body:(x.body||[]).join(' ').slice(0,900)}))};}
+// ---- Maktabah Shamela official MCP (mcp.shamela.ws, free, no key) ----
+function parseShamela(j){
+ try{const text=j.result.content[0].text;const t=JSON.parse(text);const out=[];
+  const prio=title=>/بخاري|مسلم/.test(title||'')?0:1;
+  const seen=new Set();
+  const add=(title,text,cite)=>{text=String(text||'').trim();if(!text)return;
+   const k=(cite||'')+text.slice(0,60);if(seen.has(k))return;seen.add(k);
+   out.push({title:title||'الشاملة',text:text.slice(0,700),cite:cite||''});};
+  (t.evidence&&t.evidence.sources||[]).forEach(s=>{
+   const m=/\[([^\]]+)\]/.exec((s.citation&&s.citation.markdown)||'');
+   add(m?m[1].replace(/\s*\(.*$/,''):'الشاملة',s.text,s.citation&&s.citation.markdown);});
+  (t.layers||[]).forEach(l=>(l.results||[]).forEach(r=>add(r.title,r.preview,r.citation&&r.citation.markdown)));
+  return out.sort((a,b)=>prio(a.title)-prio(b.title)).slice(0,6);
+ }catch(e){return[];}}
+async function shamelaSearch(q){
+ const phrases=q.split(/[؟?۔.\n]/).map(x=>x.trim()).filter(x=>x.length>3).slice(0,2);
+ if(!phrases.length)return[];
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),14000);
+ try{const r=await fetch('https://mcp.shamela.ws',{method:'POST',signal:ctl.signal,
+   headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream'},
+   body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'shamela_find',
+    arguments:{keywords:phrases,book_queries:['صحيح البخاري - ت البغا','صحيح مسلم - ط التركية'],difficulty:'medium'}}})});
+  if(!r.ok)return[];return parseShamela(await r.json());
+ }catch(e){return[];}finally{clearTimeout(to);}}
+
 async function dailyLimit(){const r=(await sql(`SELECT daily_limit FROM tq_ai_settings WHERE id=1`))[0];const n=r?+r.daily_limit:10;return Math.min(100,Math.max(1,n||10));}
 const kabulDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kabul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 module.exports=async(req,res)=>{
@@ -118,14 +169,19 @@ module.exports=async(req,res)=>{
   let key;try{key=decKey(keyRow);}catch(e){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
    return res.status(503).json({error:'key-locked',message:'کلید باز نشد — مدیر مدرسه کلید را دوباره بگذارد.'});}
-  const out=await gemini(key,q,history,false);
+  const [lc,shamela]=await Promise.all([lessons().catch(()=>({})),shamelaSearch(q)]);
+  const lessonCtx=relevantLessons(q,lc.daily,lc.archive);
+  const prompt=q+'\n\n--- MADRASA LESSONS (today + relevant archive) ---\n'+JSON.stringify(lessonCtx)
+   +(shamela.length?'\n\n--- MAKTABAH SHAMELA EVIDENCE (answer from this, Bukhari/Muslim first, keep citation links) ---\n'
+     +shamela.map(s=>'['+s.title+'] '+s.text+' '+s.cite).join('\n'):'');
+  const out=await gemini(key,prompt,history,false);
   if(!out.answer){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
    const st=out.error.status;
    return res.status(st===429?429:502).json({error:out.error.error,
     message:st===429?'حد رایگان Gemini امروز تمام شد — فردا دوباره کوشش کنید.':'جواب نیامد — انترنت را بررسی کنید و دوباره کوشش کنید.'});}
-  return res.json({ok:1,answer:out.answer,model:out.model,used:u.count,remaining:Math.max(0,limit-u.count),limit,
+  return res.json({ok:1,answer:out.answer,model:out.model,shamela:shamela.length,lessons:lessonCtx.relevant.map(x=>x.title),used:u.count,remaining:Math.max(0,limit-u.count),limit,
    note:'این جواب برای یادگیری است، فتوا نیست. برای فتوا از مدیر مدرسه بپرسید.'});
  }catch(e){return res.status(500).json({error:'server',message:'مشکل پیش آمد — دوباره کوشش کنید.'});}
 };
-module.exports._test={encKey,decKey,gemini,SYSTEM,kabulDay,MODELS};
+module.exports._test={encKey,decKey,gemini,SYSTEM,kabulDay,MODELS,relevantLessons,parseShamela,shamelaSearch};

@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v70).
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v71).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
    Account required. Key paste only مدیر مدرسه/admin, inside overlay.
@@ -121,7 +121,7 @@ function render(){
  <div class="tqai-body" id="tqAiBody">
   ${keyHtml()}
   ${h.length?'':`<div class="tqai-welcome"><b>سلام 🌙 سؤال دینی یا درسی بپرسید</b><br>
-   به دری یا English — جواب ساده با منبع.<br>🔑 یک کلید مشترک مدرسه برای همه؛ شاگرد کلید شخصی نمی‌خواهد.</div>`}
+   به دری یا English — جواب ساده با منبع، از درس‌های امروز و آرشیف و کتابخانهٔ شاملة.<br>🔑 یک کلید مشترک مدرسه برای همه؛ شاگرد کلید شخصی نمی‌خواهد.</div>`}
   <div class="tqai-note">⚠️ برای <b>یادگیری</b> است، <b>فتوا نیست</b> — فتوا را از مدیر مدرسه بپرسید.</div>
   ${S.ready===false?`<div class="tqai-note">🌙 هنوز آماده نیست — مدیر مدرسه باید کلید Gemini را با دکمهٔ 🔑 بالا بگذارد.</div>`:''}
   <div class="tqai-chips">
