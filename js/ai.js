@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v74 clean student view).
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v75 clean student view).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
    Account required. Key paste only مدیر مدرسه/admin, inside overlay.
@@ -8,7 +8,7 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function token(){try{return localStorage.getItem('tq-token')||'';}catch(e){return'';}}
-let S={ready:null,role:'member',remaining:null,limit:10,busy:false,loaded:false,open:false,keyOpen:false,uid:0,pending:null,error:null,ctl:null};
+let S={ready:null,role:'member',remaining:null,limit:15,busy:false,loaded:false,open:false,keyOpen:false,uid:0,pending:null,error:null,ctl:null};
 /* v72: AI history belongs to ONE account on this phone. No uid yet =
    show nothing; legacy unkeyed history is deleted, never shown to next account. */
 function histKey(){return S.uid?'tq-ai-hist-u'+S.uid:null;} /* only server-confirmed uid this session */
@@ -194,7 +194,7 @@ function render(opts){
   }catch(e){toast('انترنت ضعیف است — دوباره کوشش کنید');}
   render();};
  const slim=ov.querySelector('#tqAiSaveLimit');
- if(slim)slim.onclick=async()=>{const n=Math.min(100,Math.max(1,parseInt(ov.querySelector('#tqAiLimit').value,10)||10));
+ if(slim)slim.onclick=async()=>{const n=Math.min(100,Math.max(1,parseInt(ov.querySelector('#tqAiLimit').value,10)||15));
   try{const{status,j}=await api({action:'set_limit',limit:n});
    if(status===200){S.limit=j.limit;toast('حد روزانه ذخیره شد ✓');}else toast(j.message||'ذخیره نشد');
   }catch(e){toast('انترنت ضعیف است');}render();};

@@ -1,9 +1,9 @@
-// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v74: settings مدیر/ادمین only, clean student view).
+// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v75: settings مدیر/ادمین only, clean student view).
 // Gemini key pasted INSIDE app by مدیر مدرسه/admin only, AES-256-GCM
 // encrypted server-side (key derived from server secret material, never
 // returned/logged/in URL). Students never see key. Account required,
 // Shared madrasa key: one Gemini key for everyone, no personal keys.
-// Fair limit per student/day (Asia/Kabul), manager-configurable 1-100, default 10. No names/chat/profile sent to Gemini —
+// Fair limit per student/day (Asia/Kabul), manager-configurable 1-100, default 15. No names/chat/profile sent to Gemini —
 // only the question + own recent پرسش history from that phone.
 const crypto=require('crypto');
 const DB=()=> (process.env.TAFHIM_DB_URL||process.env.DATABASE_URL||process.env.POSTGRES_URL||process.env.POSTGRES_PRISMA_URL||process.env.NEON_DATABASE_URL||'').replace(/^psql\s+/,'').replace(/^['"]|['"]$/g,'');
@@ -15,8 +15,13 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 let ready=false;
 async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_ai_key(id INT PRIMARY KEY,salt TEXT NOT NULL,iv TEXT NOT NULL,tag TEXT NOT NULL,ct TEXT NOT NULL,updated_by BIGINT,updated_at TIMESTAMPTZ DEFAULT now())`);
- await sql(`CREATE TABLE IF NOT EXISTS tq_ai_settings(id INT PRIMARY KEY,daily_limit INT DEFAULT 10)`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_ai_settings(id INT PRIMARY KEY,daily_limit INT DEFAULT 15)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_ai_usage(user_id BIGINT NOT NULL,day DATE NOT NULL,count INT DEFAULT 0,PRIMARY KEY(user_id,day))`);
+ // v75 one-time: Zain raised student limit 10 -> 15. Marker row id=2 so a
+ // later manager change (even back to 10) is never overwritten.
+ const mig=(await sql(`SELECT id FROM tq_ai_settings WHERE id=2`))[0];
+ if(!mig){await sql(`INSERT INTO tq_ai_settings(id,daily_limit) VALUES(1,15) ON CONFLICT(id) DO UPDATE SET daily_limit=15`);
+  await sql(`INSERT INTO tq_ai_settings(id,daily_limit) VALUES(2,15) ON CONFLICT(id) DO NOTHING`);}
  ready=true;}
 async function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
  const r=await sql(`SELECT u.id,u.username,u.name FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`,[hash(t)]);return r[0]||null;}
@@ -43,9 +48,10 @@ const SYSTEM=[
  'For Qur\'an: cite surah name + ayah number. For hadith: cite book + number and grade (صحیح/حسن/ضعیف) when known. If unsure of number or grade, say honestly you are not sure — NEVER invent a verse, hadith, number, or grade.',
  'You are NOT a mufti. This is learning help, not fatwa. For personal fatwa, divorce, inheritance shares, or private cases, kindly say ask مدیر مدرسه / a trusted scholar.',
  'Where scholars differ, say they differ in one simple line. Do not attack any madhab or person.',
- 'SOURCE PRIORITY: Qur\'an first, then the Sihah Sitta (six authentic books) in this order: Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Sunan al-Tirmidhi, Sunan al-Nasa\'i, Sunan Ibn Majah — Bukhari and Muslim always first, then the other four, then other books. Shamela evidence below is already searched for every question: answer from it when it is related, cite book + number in words, and NEVER write raw URLs or markdown links in the answer — the app shows clean source chips with links under your answer. Never invent a link, number, or grade.',
- 'LESSONS: today + archive madrasa lessons are given below. If the question touches a lesson, connect the answer to that lesson by its exact title and date. If asked what today/previous lesson was, answer from that list only.',
- 'Structure: simple answer first, then 📖 منبع source line. Keep under ~250 words unless asked more.'
+ 'SOURCE PRIORITY: Qur\'an first, then the Sihah Sitta (six authentic books) in this order: Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Sunan al-Tirmidhi, Sunan al-Nasa\'i, Sunan Ibn Majah — Bukhari and Muslim always first, then the other four, then other books. Shamela evidence below may or may not be related: use it ONLY when it directly answers the exact question, cite book + number in words, and NEVER write raw URLs or markdown links in the answer — the app shows clean source chips with links under your answer. Never invent a link, number, or grade.',
+ 'NOT CLINGY: answer the exact question first and directly. Do NOT mention madrasa lessons, today\'s lesson, Shamela, or related topics unless the question asks about them or the connection is direct and clear. If there is a direct lesson connection, add at most ONE short final line naming that lesson. No reminders, no tangents, no extra related lessons.',
+ 'LESSONS: lesson context below is optional background. If asked what today/previous lesson was, answer from that list only. Otherwise ignore it unless directly related.',
+ 'Structure: direct simple answer first. Add a 📖 منبع source line only when a source was actually used. Keep under ~250 words unless asked more.'
 ].join(' ');
 async function gemini(key,prompt,history,test){
  let last=null;
@@ -90,7 +96,7 @@ function relevantLessons(q,daily,archive){
  days.forEach(d=>push(d.items,d.date,d.label));
  const scored=all.map(x=>{const hay=norm([x.title,x.subtitle,x.sectionName,x.point,x.source].join(' '));
   return{x,score:words.reduce((n,w)=>n+(hay.includes(w)?1:0),0)};})
-  .filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(r=>r.x);
+  .filter(r=>r.score>=2).sort((a,b)=>b.score-a.score).slice(0,2).map(r=>r.x);
  return{today:daily?{date:daily.date,label:daily.label,items:(daily.items||[]).map(x=>({section:x.sectionName,title:x.title,subtitle:x.subtitle,point:x.point,source:x.source}))}:null,
   relevant:scored.map(x=>({date:x._date,label:x._label,section:x.sectionName,title:x.title,subtitle:x.subtitle,point:x.point,source:x.source,body:(x.body||[]).join(' ').slice(0,900)}))};}
 // ---- Maktabah Shamela official MCP (mcp.shamela.ws, free, no key) ----
@@ -132,7 +138,7 @@ async function shamelaSearch(q){
   if(!r.ok)return[];return parseShamela(await r.json());
  }catch(e){return[];}finally{clearTimeout(to);}}
 
-async function dailyLimit(){const r=(await sql(`SELECT daily_limit FROM tq_ai_settings WHERE id=1`))[0];const n=r?+r.daily_limit:10;return Math.min(100,Math.max(1,n||10));}
+async function dailyLimit(){const r=(await sql(`SELECT daily_limit FROM tq_ai_settings WHERE id=1`))[0];const n=r?+r.daily_limit:15;return Math.min(100,Math.max(1,n||15));}
 const kabulDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kabul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
@@ -152,7 +158,7 @@ module.exports=async(req,res)=>{
   if(a==='set_key'||a==='remove_key'||a==='set_limit'){
    if(role!=='manager'&&role!=='admin')
     return res.status(403).json({error:'manager-only',message:'فقط مدیر مدرسه یا ادمین می‌تواند کلید را بگذارد.'});
-   if(a==='set_limit'){const n=Math.min(100,Math.max(1,parseInt(b.limit,10)||10));
+   if(a==='set_limit'){const n=Math.min(100,Math.max(1,parseInt(b.limit,10)||15));
     await sql(`INSERT INTO tq_ai_settings(id,daily_limit) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET daily_limit=$1`,[n]);
     return res.json({ok:1,limit:n});}
    if(a==='remove_key'){await sql(`DELETE FROM tq_ai_key WHERE id=1`);return res.json({ok:1,ready:false});}
@@ -185,9 +191,11 @@ module.exports=async(req,res)=>{
    return res.status(503).json({error:'key-locked',message:'پرسش هنوز آماده نیست.'});}
   const [lc,shamela]=await Promise.all([lessons().catch(()=>({})),shamelaSearch(q)]);
   const lessonCtx=relevantLessons(q,lc.daily,lc.archive);
-  const prompt=q+'\n\n--- MADRASA LESSONS (today + relevant archive) ---\n'+JSON.stringify(lessonCtx)
-   +(shamela.length?'\n\n--- MAKTABAH SHAMELA EVIDENCE (answer from this, Bukhari/Muslim first, keep citation links) ---\n'
-     +shamela.map(s=>'['+s.title+' | '+s.dari+'] '+s.text).join('\n'):'');
+  const lessonIntent=/درس|lesson|امروز.*(چی|چه|خواند)|دیروز/.test(q);
+  const prompt=q
+   +((lessonIntent||lessonCtx.relevant.length)?'\n\n--- OPTIONAL MADRASA LESSON BACKGROUND (ignore unless directly related or asked) ---\n'+JSON.stringify(lessonIntent?lessonCtx:{relevant:lessonCtx.relevant}):'')
+   +(shamela.length?'\n\n--- MAKTABAH SHAMELA EVIDENCE (use ONLY if it directly answers this exact question; Bukhari/Muslim first; ignore unrelated evidence silently) ---\n'
+     +shamela.slice(0,4).map(s=>'['+s.title+' | '+s.dari+'] '+s.text).join('\n'):'');
   const out=await gemini(key,prompt,history,false);
   if(!out.answer){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
@@ -195,8 +203,8 @@ module.exports=async(req,res)=>{
    return res.status(st===429?429:502).json({error:out.error.error,
     message:st===429?'حد رایگان Gemini امروز تمام شد — فردا دوباره کوشش کنید.':'جواب نیامد — انترنت را بررسی کنید و دوباره کوشش کنید.'});}
   return res.json({ok:1,answer:cleanAnswer(out.answer),model:out.model,shamela:shamela.length,
-   sources:shamela.map(s=>({title:s.title,dari:s.dari,rank:s.rank,url:s.url})),
-   lessons:lessonCtx.relevant.map(x=>({title:x.title,date:x.date,section:x.section})),used:u.count,remaining:Math.max(0,limit-u.count),limit,
+   sources:shamela.slice(0,3).map(s=>({title:s.title,dari:s.dari,rank:s.rank,url:s.url})),
+   lessons:(lessonIntent?lessonCtx.relevant:lessonCtx.relevant.slice(0,1)).map(x=>({title:x.title,date:x.date,section:x.section})),used:u.count,remaining:Math.max(0,limit-u.count),limit,
    note:'این جواب برای یادگیری است، فتوا نیست. برای فتوا از مدیر مدرسه بپرسید.'});
  }catch(e){return res.status(500).json({error:'server',message:'مشکل پیش آمد — دوباره کوشش کنید.'});}
 };
