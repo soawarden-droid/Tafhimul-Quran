@@ -1,4 +1,4 @@
-/* حفظ قرآن — دارالحفاظ تفهیم القرآن (tq-v60)
+/* حفظ قرآن — دارالحفاظ تفهیم القرآن (tq-v61)
    Student suggestion: daily hifz tracker (سبق جدید / سبقی / منزل),
    604-page / 30-juz map, revision plan, parents guide, student guide.
    v60: account sync + private family code + parent dashboard + manager class.
@@ -13,7 +13,7 @@ const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);r
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');
   return {days:s.days||{},pages:Array.isArray(s.pages)?s.pages:[],name:s.name||''};}catch(e){return{days:{},pages:[],name:''};}}
 function save(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
-let S=load(),tab='today',juzOpen=0;
+let S=load(),tab='easy',juzOpen=0,FAMCODE='',easySaved=false;
 function day(date){date=date||todayStr();
   if(!S.days[date])S.days[date]={sabaq:{from:'',to:'',done:false},sabqi:{from:'',to:'',done:false},
     manzil:{from:'',to:'',done:false},mistakes:'',teacher:''};
@@ -67,6 +67,29 @@ const CSS=`<style>
 .hf-code{direction:ltr;text-align:center;font-size:24px;font-weight:900;letter-spacing:2px;color:#f6e7bd;background:#071f16;border:1px dashed #c9a45c77;border-radius:14px;padding:13px;margin:10px 0}
 .hf-note{background:#071f16;border:1px solid #c9a45c2e;border-radius:12px;padding:9px 12px;margin:7px 0;font-size:14px;line-height:1.8}
 .hf-sync{font-size:12.5px;color:#9fc3a8;text-align:center;margin:2px 0 8px}
+.hf-role{display:flex;align-items:center;gap:14px;width:100%;text-align:right;background:linear-gradient(160deg,#0e3527,#08231a);border:1px solid #c9a45c44;border-radius:20px;padding:18px 16px;margin:10px 0;color:#eef3e6;font:inherit;cursor:pointer;box-shadow:0 12px 30px #0007}
+.hf-role:active{transform:scale(.99)}
+.hf-role .ic{flex:0 0 58px;height:58px;border-radius:17px;background:#071f16;border:1px solid #c9a45c55;display:flex;align-items:center;justify-content:center;font-size:29px}
+.hf-role b{display:block;font-size:18.5px;color:#f6e7bd}
+.hf-role span{display:block;font-size:13px;color:#a9bfa9;line-height:1.8;margin-top:2px}
+.hf-role .chev{margin-inline-start:auto;color:#c9a45c;font-size:22px}
+.hf-big{width:100%;display:flex;align-items:center;gap:12px;text-align:right;background:#071f16;border:1.5px solid #ffffff22;border-radius:17px;padding:15px;margin:9px 0;color:#eef3e6;font:inherit;cursor:pointer}
+.hf-big.on{border-color:#c9a45c;background:linear-gradient(160deg,#14402f,#0a2a1f)}
+.hf-big .box{flex:0 0 46px;height:46px;border-radius:14px;border:1.5px solid #c9a45c66;display:flex;align-items:center;justify-content:center;font-size:23px;color:#a9bfa9}
+.hf-big.on .box{background:#c9a45c;color:#07201a;font-weight:900}
+.hf-big b{display:block;font-size:16.5px}.hf-big span{font-size:12.5px;color:#a9bfa9;line-height:1.7}
+.hf-dots{display:flex;gap:7px;justify-content:center;margin:10px 0;direction:ltr}
+.hf-dots i{width:15px;height:15px;border-radius:50%;background:#ffffff1c;border:1px solid #c9a45c33}
+.hf-dots i.on{background:#c9a45c;box-shadow:0 0 10px #c9a45c66}
+.hf-dots i.part{background:#2e7d4f}
+.hf-hero{text-align:center;padding:8px 4px 2px}
+.hf-hero .big{font-size:44px;line-height:1.2}
+.hf-hero h2{margin:4px 0;font-size:20px;color:#f6e7bd}
+.hf-codein{width:100%;box-sizing:border-box;background:#071f16;border:1.5px solid #c9a45c66;color:#fff;font:inherit;font-size:21px;font-weight:800;letter-spacing:2px;text-align:center;padding:15px;border-radius:16px;outline:none;direction:ltr}
+.hf-chips{display:flex;gap:8px;margin:10px 0}
+.hf-chips button{flex:1;background:#0d2d21;border:1px solid #c9a45c44;color:#cfe0d2;font:inherit;font-size:15px;padding:11px;border-radius:13px;cursor:pointer}
+.hf-chips button.on{background:#c9a45c;color:#07201a;font-weight:800}
+.hf-back{background:none;border:0;color:#c9a45c;font:inherit;font-size:14px;font-weight:800;cursor:pointer;padding:6px 2px}
 </style>`;
 
 /* ---- v60 account sync / family / class ---- */
@@ -175,7 +198,7 @@ function classHtml(){
 async function loadFamily(el){
   if(!token())return;
   try{const j=await api('hifz_children');CHILDREN=j.children;}catch(e){CHILDREN=[];}
-  if(tab==='family')render(el);}
+  if(tab==='family'||tab==='easy-parent')render(el);}
 async function loadClass(el){
   try{CLASSD=await api('hifz_class');}catch(e){CLASSD={students:[],total:0,reported:0};}
   if(tab==='class')render(el);}
@@ -273,6 +296,96 @@ function studentHtml(){
   <li>پیش از خواب، سبق فردا را یک بار نگاه کن.</li>
   <li>دعا کن: «رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي» — پروردگارا سینه‌ام را بگشا و کارم را آسان کن.</li></ul>
   </div>`;}
+
+/* ---- v61 Easy Mode: 3 doors, wizards, dots ---- */
+function weekDotsLocal(){
+  let out='';
+  for(let i=6;i>=0;i--){const n=doneCount(S.days[addDays(todayStr(),-i)]);
+    out+=`<i class="${n===3?'on':n?'part':''}"></i>`;}
+  return `<div class="hf-dots">${out}</div><div class="hf-muted" style="text-align:center">هفتهٔ شما — هر نقطه یک روز، طلایی = هر سه کار تمام</div>`;}
+function weekDots(week){
+  return `<div class="hf-dots">${(week||[]).map(w=>
+    `<i class="${w.done===3?'on':w.done?'part':''}"></i>`).join('')}</div>
+  <div class="hf-muted" style="text-align:center">هفتهٔ فرزندتان — هر نقطه یک روز</div>`;}
+function easyHome(isMgr){
+  const d=day();
+  return `<div class="hf-hero"><div class="big">🌿</div><h2>حفظ قرآن — آسان</h2>
+  <div class="hf-muted">شما کی هستید؟ یک دکمه را بزنید، تمام.</div></div>
+  <button class="hf-role" data-role="student"><span class="ic">🎓</span>
+    <span><b>من شاگرد هستم</b><span>امروز چی حفظ کردم؟ سه دکمه، ذخیره، تمام ${doneCount(d)?'· امروز '+fa(doneCount(d))+'/۳ ✓':''}</span></span>
+    <span class="chev">‹</span></button>
+  <button class="hf-role" data-role="parent"><span class="ic">👨‍👩‍👧</span>
+    <span><b>من والدین هستم</b><span>کد فرزندم را می‌نویسم و پیشرفت او را می‌بینم</span></span>
+    <span class="chev">‹</span></button>
+  ${isMgr?`<button class="hf-role" data-role="manager"><span class="ic">🕌</span>
+    <span><b>مدیر مدرسه</b><span>همهٔ شاگردان — کی گزارش داده، کی مانده</span></span>
+    <span class="chev">‹</span></button>`:''}
+  ${weekDotsLocal()}
+  <button class="hf-btn ghost big" data-role="details">جزئیات بیشتر — نقشهٔ ۶۰۴، راهنما، گزارش روزها</button>`;}
+function easyBig(key,icon,title,hint){
+  const d=day()[key];
+  return `<button class="hf-big ${d.done?'on':''}" data-easytick="${key}">
+    <span class="box">${d.done?'✓':'○'}</span>
+    <span><b>${icon} ${title}</b><span>${hint}${d.from||d.to?' · '+esc(d.from)+' تا '+esc(d.to):''}</span></span></button>`;}
+function shareMsg(){
+  return 'سلام! کد خصوصی خانواده برای دیدن گزارش حفظ من در برنامهٔ دارالحفاظ تفهیم القرآن: '+FAMCODE+
+    '\nبرنامه را باز کنید، بخش 🌿 حفظ، دکمهٔ «من والدین هستم» را بزنید و این کد را بنویسید.'+
+    '\nhttps://tafhimul-quran.vercel.app';}
+function easyStudent(){
+  const d=day(),n=doneCount(d);
+  return `<button class="hf-back" data-role="home">› برگشت</button>
+  <div class="hf-hero"><div class="big">${n===3?'🌟':'🎓'}</div>
+  <h2>امروز چی حفظ کردی؟</h2>
+  <div class="hf-muted">${n===3?'آفرین! هر سه کار امروز تمام شد 🎉':'هر کاری را که تمام کردی، دکمه‌اش را بزن.'} · ${fa(streak())} 🔥 روز پی‌درپی</div></div>
+  ${easyBig('sabaq','🌱','سبق جدید','درس تازهٔ امروز')}
+  ${easyBig('sabqi','🔁','سبقی','درس‌های ۷ روز گذشته')}
+  ${easyBig('manzil','🏠','منزل','حفظ قدیمی')}
+  ${weekDotsLocal()}
+  <button class="hf-btn big" data-easysave="1">${easySaved?'ذخیره شد ✓':'💾 ذخیره کن'}</button>
+  <div class="hf-card"><h3>👨‍👩‍👧 کد برای پدر و مادر</h3>
+  ${token()?`<div class="hf-muted">این کد را فقط به والدین بده تا گزارشت را ببینند.</div>
+    ${FAMCODE?`<div class="hf-code">${esc(FAMCODE)}</div>
+    <div class="hf-row"><a class="hf-btn" style="flex:1;text-align:center;text-decoration:none" target="_blank" rel="noopener"
+      href="https://wa.me/?text=${encodeURIComponent(shareMsg())}">💬 فرستادن با واتساپ</a>
+    <button class="hf-btn ghost" data-sharecopy="1">📋 کاپی پیام</button></div>`
+    :`<button class="hf-btn big" data-newcode="1">🔑 ساختن کد خانواده</button>`}`
+  :`<div class="hf-muted">برای کد خانواده و دیدن والدین، اول حساب بساز — یک دقیقه.</div>
+    <button class="hf-btn big" data-gochat="1">💬 ساختن حساب</button>`}
+  </div>
+  <button class="hf-btn ghost big" data-role="details">جزئیات بیشتر — سوره و آیه، اشتباه‌ها، نقشه</button>`;}
+function easyChild(c){
+  const u=c.user||{};
+  return `<div class="hf-card" style="text-align:center">
+  <div style="font-size:40px">${c.reported_today?'✅':'⏳'}</div>
+  <h3 style="font-size:18px">${esc(u.name||'فرزند شما')}</h3>
+  <div class="hf-muted">${c.reported_today
+    ?'امروز گزارش داده است — '+fa(c.today_done)+'/۳ کار تمام ✓'
+    :'امروز هنوز گزارش نداده است'}</div>
+  ${weekDots(c.week)}
+  <div class="hf-muted">${fa(c.streak)} 🔥 روز پی‌درپی · ${fa(c.pages_done)} صفحه · ${fa(c.pct)}٪ قرآن</div>
+  <button class="hf-btn big" data-ack="${u.id}" ${c.acked_today?'disabled':''}>${c.acked_today?'✓ آفرین شما رسید':'💌 آفرین بگو'}</button>
+  </div>`;}
+function easyParent(){
+  if(!token())return `<button class="hf-back" data-role="home">› برگشت</button>
+  <div class="hf-hero"><div class="big">👨‍👩‍👧</div><h2>پیشرفت فرزندتان</h2>
+  <div class="hf-muted">اول حساب خودتان را بسازید — یک دقیقه. بعد کد فرزندتان را می‌نویسید.</div></div>
+  <button class="hf-btn big" data-gochat="1">💬 ساختن حساب</button>
+  <button class="hf-btn ghost big" data-role="details">جزئیات بیشتر — راهنمای والدین</button>`;
+  const kids=CHILDREN;
+  return `<button class="hf-back" data-role="home">› برگشت</button>
+  <div class="hf-hero"><div class="big">👨‍👩‍👧</div><h2>پیشرفت فرزندتان</h2>
+  <div class="hf-muted">${kids&&kids.length?'امروز چی شد؟ همین‌جا ببینید.':'کد خصوصی را از فرزندتان بگیرید و این‌جا بنویسید.'}</div></div>
+  ${kids===null?'<div class="hf-card"><div class="hf-muted">⏳ بار می‌شود…</div></div>'
+    :kids.map(easyChild).join('')}
+  <div class="hf-card"><h3>🔑 ${kids&&kids.length?'فرزند دیگر هم دارید؟':'کد خانواده'}</h3>
+  <input id="hfLinkCode" class="hf-codein" placeholder="HF-XXXXXX" autocomplete="off" autocapitalize="characters">
+  <div class="hf-chips"><button data-rel="پدر" class="on">پدر</button><button data-rel="مادر">مادر</button></div>
+  <input id="hfRelation" type="hidden" value="پدر">
+  <div class="hf-row"><button class="hf-btn ghost" data-paste="1" style="flex:1">📋 چسپاندن کد</button>
+  <button class="hf-btn" data-link="1" style="flex:2">🔗 وصل شدن</button></div>
+  <div id="hfLinkMsg" class="hf-muted"></div></div>
+  <button class="hf-btn ghost big" data-role="details">جزئیات بیشتر — گزارش روزها و راهنما</button>`;}
+
 function render(el){
   S=load();
   if(token()&&!ME&&!loadingMe)loadMe(el);
@@ -280,10 +393,42 @@ function render(el){
   const tabs=[['today','🌱 امروز حفظ'],['map','🗺️ نقشهٔ ۶۰۴'],['family','👨‍👩‍👧 خانواده'],
     ...(isMgr?[['class','🕌 صنف']]:[]),['parents','📖 راهنمای والدین'],['student','🎓 شاگرد']];
   if(tab==='class'&&!isMgr)tab='today';
-  el.innerHTML=CSS+`<div class="hf-tabs">${tabs.map(t=>
-    `<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`
-    +(tab==='today'?todayHtml():tab==='map'?mapHtml():tab==='family'?familyHtml()
+  const easyTabs=['easy','easy-student','easy-parent'];
+  el.innerHTML=CSS+(easyTabs.includes(tab)?'':`<div class="hf-tabs">${tabs.map(t=>
+    `<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`)
+    +(tab==='easy'?easyHome(isMgr):tab==='easy-student'?easyStudent()
+      :tab==='easy-parent'?easyParent()
+      :tab==='today'?todayHtml():tab==='map'?mapHtml():tab==='family'?familyHtml()
       :tab==='class'?classHtml():tab==='parents'?parentsHtml():studentHtml());
+  el.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{
+    const r=b.dataset.role;easySaved=false;
+    if(r==='home')tab='easy';
+    else if(r==='student')tab='easy-student';
+    else if(r==='parent'){tab='easy-parent';if(CHILDREN===null)loadFamily(el);}
+    else if(r==='manager'){tab='class';if(!CLASSD)loadClass(el);}
+    else if(r==='details')tab='today';
+    render(el);});
+  el.querySelectorAll('[data-easytick]').forEach(b=>b.onclick=()=>{
+    const d=day()[b.dataset.easytick];d.done=!d.done;easySaved=false;
+    save(S);syncDay();render(el);
+    if(d.done&&window.tqToast)tqToast('آفرین! تمام شد ✓','🌿');});
+  const es=el.querySelector('[data-easysave]');
+  if(es)es.onclick=()=>{save(S);syncDay();easySaved=true;render(el);
+    if(window.tqToast)tqToast(token()?'گزارش امروز ذخیره شد — والدین می‌بینند ✓'
+      :'در تلفون ذخیره شد ✓ حساب بسازی، والدین هم می‌بینند','💾');};
+  el.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{
+    el.querySelectorAll('[data-rel]').forEach(x=>x.classList.toggle('on',x===b));
+    const h=document.getElementById('hfRelation');if(h)h.value=b.dataset.rel;});
+  const pa=el.querySelector('[data-paste]');
+  if(pa)pa.onclick=async()=>{try{const t=await navigator.clipboard.readText();
+    const inp=document.getElementById('hfLinkCode');
+    const m=String(t).toUpperCase().match(/HF-[A-Z0-9]{6}/);
+    if(inp)inp.value=m?m[0]:String(t).trim();
+    if(window.tqToast)tqToast('کد چسپانده شد ✓','📋');
+  }catch(e){if(window.tqToast)tqToast('کد را با دست بنویسید','🔑');}};
+  const sc2=el.querySelector('[data-sharecopy]');
+  if(sc2)sc2.onclick=async()=>{try{await navigator.clipboard.writeText(shareMsg());
+    if(window.tqToast)tqToast('پیام کاپی شد ✓','📋');}catch(e){}};
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;
     if(tab==='family'&&CHILDREN===null)loadFamily(el);
     if(tab==='class'&&!CLASSD)loadClass(el);
@@ -307,7 +452,7 @@ function render(el){
   if(nc)nc.onclick=async()=>{nc.disabled=true;nc.textContent='⏳…';
     try{const j=await api('hifz_code_new');
       const box=document.getElementById('hfCode');if(box)box.textContent=j.code;
-      el.dataset.code=j.code;if(ME)ME.has_code=true;
+      el.dataset.code=j.code;FAMCODE=j.code;if(ME)ME.has_code=true;if(tab==='easy-student')render(el);
       if(window.tqToast)tqToast('کد خصوصی ساخته شد — فقط به والدین بدهید','🔑');
     }catch(e){if(window.tqToast)tqToast('کد ساخته نشد — انترنت را بررسی کنید','⚠️');}
     nc.disabled=false;nc.textContent='🔑 ساختن کد تازه';};
@@ -355,5 +500,5 @@ function render(el){
       if(window.tqToast)tqToast('پیام فرستاده نشد','⚠️');}});
 }
 window.tqHifzRender=render;
-globalThis.HIFZ60={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ59=globalThis.HIFZ60;
+globalThis.HIFZ61={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ60={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ59=globalThis.HIFZ60;
 })();
