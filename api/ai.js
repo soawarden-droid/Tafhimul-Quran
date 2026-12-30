@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v75: settings مدیر/ادمین only, clean student view).
+// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v76: Hanafi fiqh answers for Afghanistan; v75 settings مدیر/ادمین only).
 // Gemini key pasted INSIDE app by مدیر مدرسه/admin only, AES-256-GCM
 // encrypted server-side (key derived from server secret material, never
 // returned/logged/in URL). Students never see key. Account required,
@@ -47,7 +47,8 @@ const SYSTEM=[
  'Answer in the language of the question: Afghan Dari (simple, not Iranian Persian) or simple English. Short clear sentences, hard words explained simply.',
  'For Qur\'an: cite surah name + ayah number. For hadith: cite book + number and grade (صحیح/حسن/ضعیف) when known. If unsure of number or grade, say honestly you are not sure — NEVER invent a verse, hadith, number, or grade.',
  'You are NOT a mufti. This is learning help, not fatwa. For personal fatwa, divorce, inheritance shares, or private cases, kindly say ask مدیر مدرسه / a trusted scholar.',
- 'Where scholars differ, say they differ in one simple line. Do not attack any madhab or person.',
+ 'HANAFI FIQH (Zain order, Afghanistan): for every fiqh/ruling question — halal/haram, prayer, fasting, zakat, hajj, wudu/ghusl, marriage, divorce, inheritance, buying/selling, interest — answer according to the Hanafi madhab, and state it plainly in the answer language (Dari: «به مذهب حنفی …», English: "In the Hanafi madhab …"). Do NOT give another madhab\'s ruling as the answer. Evidence order: Qur\'an first, then Sihah Sitta (Bukhari/Muslim first), then Hanafi fiqh books: al-Hidaya, Fatawa Alamgiri (al-Hindiyya), Radd al-Muhtar, Nur al-Idah, Mukhtasar al-Quduri. Cite the Hanafi book name when Shamela evidence from it is used; never invent its words.',
+ 'Where scholars differ, mention it ONLY if needed to avoid confusion, in one simple line — the Hanafi ruling stays the answer. Do not attack any madhab or person.',
  'SOURCE PRIORITY: Qur\'an first, then the Sihah Sitta (six authentic books) in this order: Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Sunan al-Tirmidhi, Sunan al-Nasa\'i, Sunan Ibn Majah — Bukhari and Muslim always first, then the other four, then other books. Shamela evidence below may or may not be related: use it ONLY when it directly answers the exact question, cite book + number in words, and NEVER write raw URLs or markdown links in the answer — the app shows clean source chips with links under your answer. Never invent a link, number, or grade.',
  'NOT CLINGY: answer the exact question first and directly. Do NOT mention madrasa lessons, today\'s lesson, Shamela, or related topics unless the question asks about them or the connection is direct and clear. If there is a direct lesson connection, add at most ONE short final line naming that lesson. No reminders, no tangents, no extra related lessons.',
  'LESSONS: lesson context below is optional background. If asked what today/previous lesson was, answer from that list only. Otherwise ignore it unless directly related.',
@@ -105,9 +106,34 @@ const SITTA=[
  [/أبي داود|ابي داود|أبو داود|ابوداود|ابو داود/,'سنن ابوداود'],
  [/ترمذي|ترمذی/,'سنن ترمذی'],[/نسائي|نسائی/,'سنن نسائی'],
  [/ابن ماجه|ابن ماجہ/,'سنن ابن ماجه']];
+const HANAFI=[
+ [/البناية شرح الهداية|العناية شرح الهداية/,'شرح الهدایه (فقه حنفی)'],
+ [/الهداية|هدایه/,'الهدایه (فقه حنفی)'],
+ [/العالمكيرية|الهندية|عالمگیری/,'فتاوای عالمگیری (فقه حنفی)'],
+ [/رد المحتار|ابن عابدين/,'رد المحتار (فقه حنفی)'],
+ [/نور الإيضاح|مراقي الفلاح/,'نورالایضاح (فقه حنفی)'],
+ [/القدوري|قدوری/,'مختصر قدوری (فقه حنفی)']];
+const HANAFI_QUERIES=['الهداية في شرح بداية المبتدي','الفتاوى العالمكيرية = الفتاوى الهندية','حاشية ابن عابدين = رد المحتار - ط الحلبي','نور الإيضاح ونجاة الأرواح في الفقه الحنفي','مختصر القدوري'];
+const SITTA_QUERIES=['صحيح البخاري - ت البغا','صحيح مسلم - ط التركية','سنن أبي داود','سنن الترمذي','سنن النسائي','سنن ابن ماجه'];
+function isHanafiBook(title){const t=String(title||'');return HANAFI.some(h=>h[0].test(t));}
 function bookRank(title){const t=String(title||'');
- for(let i=0;i<SITTA.length;i++)if(SITTA[i][0].test(t))return i;return 6;}
-function dariBook(title){const r=bookRank(title);return r<6?SITTA[r][1]:String(title||'الشاملة');}
+ if(/منار القاري|شرح مختصر صحيح|شرح صحيح/.test(t))return 7;
+ for(let i=0;i<SITTA.length;i++)if(SITTA[i][0].test(t))return i;
+ return isHanafiBook(t)?6:7;}
+function dariBook(title){const t=String(title||'');const r=bookRank(t);
+ if(r<6)return SITTA[r][1];
+ const h=HANAFI.find(x=>x[0].test(t));return h?h[1]:String(title||'الشاملة');}
+// Fiqh/ruling question? Dari/Arabic/English words. Then Shamela searches
+// Hanafi books first (plus Sihah Sitta evidence), answer = Hanafi madhab.
+const FIQH_RE=/فقه|حنفی|حنفي|حلال|حرام|حکم|حكم|جایز|جائز|نماز|روزه|زکات|زكاة|حج|وضو|غسل|تیمم|نکاح|طلاق|میراث|ارث|سود|ربا|قرض|خرید|فروش|معامله|قنوت|وتر|تراویح|جمعه|جنازه|قربانی|عقیقه|مهر|خلع|عدت|حیض|نفاس|استحاضه|مسح|اذان|اقامت|سجده|رکوع|تشهد|سلام.*نماز|prayer|fasting|zakat|hajj|wudu|ghusl|tayammum|halal|haram|ruling|fiqh|hanafi|madhab|marriage|divorce|inheritance|interest|riba|witr|qunut|taraweeh|jumu|janazah|qurbani/i;
+const isFiqh=q=>FIQH_RE.test(String(q||''));
+function pickSources(list,fiqh,n){
+ if(!fiqh)return list.slice(0,n);
+ const sitta=list.filter(s=>s.rank<6),hanafi=list.filter(s=>s.rank===6),rest=list.filter(s=>s.rank>6);
+ const out=[];const push=x=>{if(x&&out.length<n&&!out.includes(x))out.push(x);};
+ sitta.slice(0,2).forEach(push);hanafi.slice(0,2).forEach(push);
+ [...sitta.slice(2),...hanafi.slice(2),...rest].forEach(push);
+ return out;}
 function citeUrl(cite){const m=/\((https?:\/\/[^)\s]+)\)/.exec(String(cite||''))
  ||/(https?:\/\/[^\s)]+)/.exec(String(cite||''));return m?m[1]:'';}
 function parseShamela(j){
@@ -127,14 +153,14 @@ function cleanAnswer(a){return String(a||'')
  .replace(/\[([^\]]+)\]\(https?:\/\/[^)\s]+\)/g,'$1')
  .replace(/\(?https?:\/\/shamela\.ws[^\s)]*\)?/g,'')
  .replace(/[ \t]{2,}/g,' ').trim();}
-async function shamelaSearch(q){
+async function shamelaSearch(q,fiqh){
  const phrases=q.split(/[؟?۔.\n]/).map(x=>x.trim()).filter(x=>x.length>3).slice(0,2);
  if(!phrases.length)return[];
  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),14000);
  try{const r=await fetch('https://mcp.shamela.ws',{method:'POST',signal:ctl.signal,
    headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream'},
    body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'shamela_find',
-    arguments:{keywords:phrases,book_queries:['صحيح البخاري - ت البغا','صحيح مسلم - ط التركية','سنن أبي داود','سنن الترمذي','سنن النسائي','سنن ابن ماجه'],difficulty:'medium'}}})});
+    arguments:{keywords:phrases,book_queries:fiqh?[...HANAFI_QUERIES,...SITTA_QUERIES]:SITTA_QUERIES,difficulty:'medium'}}})});
   if(!r.ok)return[];return parseShamela(await r.json());
  }catch(e){return[];}finally{clearTimeout(to);}}
 
@@ -189,13 +215,16 @@ module.exports=async(req,res)=>{
   let key;try{key=decKey(keyRow);}catch(e){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
    return res.status(503).json({error:'key-locked',message:'پرسش هنوز آماده نیست.'});}
-  const [lc,shamela]=await Promise.all([lessons().catch(()=>({})),shamelaSearch(q)]);
+  const fiqh=isFiqh(q);
+  const [lc,shamela]=await Promise.all([lessons().catch(()=>({})),shamelaSearch(q,fiqh)]);
+  const picked=pickSources(shamela,fiqh,4);
   const lessonCtx=relevantLessons(q,lc.daily,lc.archive);
   const lessonIntent=/درس|lesson|امروز.*(چی|چه|خواند)|دیروز/.test(q);
   const prompt=q
    +((lessonIntent||lessonCtx.relevant.length)?'\n\n--- OPTIONAL MADRASA LESSON BACKGROUND (ignore unless directly related or asked) ---\n'+JSON.stringify(lessonIntent?lessonCtx:{relevant:lessonCtx.relevant}):'')
-   +(shamela.length?'\n\n--- MAKTABAH SHAMELA EVIDENCE (use ONLY if it directly answers this exact question; Bukhari/Muslim first; ignore unrelated evidence silently) ---\n'
-     +shamela.slice(0,4).map(s=>'['+s.title+' | '+s.dari+'] '+s.text).join('\n'):'');
+   +(picked.length?'\n\n--- MAKTABAH SHAMELA EVIDENCE (use ONLY if it directly answers this exact question; Qur\'an/Sihah Sitta evidence first, Hanafi fiqh books for the ruling; ignore unrelated evidence silently) ---\n'
+     +picked.map(s=>'['+s.title+' | '+s.dari+'] '+s.text).join('\n'):'')
+   +(fiqh?'\n\n(This is a fiqh question: answer by the Hanafi madhab and say so plainly.)':'');
   const out=await gemini(key,prompt,history,false);
   if(!out.answer){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
@@ -203,9 +232,9 @@ module.exports=async(req,res)=>{
    return res.status(st===429?429:502).json({error:out.error.error,
     message:st===429?'حد رایگان Gemini امروز تمام شد — فردا دوباره کوشش کنید.':'جواب نیامد — انترنت را بررسی کنید و دوباره کوشش کنید.'});}
   return res.json({ok:1,answer:cleanAnswer(out.answer),model:out.model,shamela:shamela.length,
-   sources:shamela.slice(0,3).map(s=>({title:s.title,dari:s.dari,rank:s.rank,url:s.url})),
+   sources:pickSources(shamela,fiqh,4).map(s=>({title:s.title,dari:s.dari,rank:s.rank,url:s.url})),
    lessons:(lessonIntent?lessonCtx.relevant:lessonCtx.relevant.slice(0,1)).map(x=>({title:x.title,date:x.date,section:x.section})),used:u.count,remaining:Math.max(0,limit-u.count),limit,
    note:'این جواب برای یادگیری است، فتوا نیست. برای فتوا از مدیر مدرسه بپرسید.'});
  }catch(e){return res.status(500).json({error:'server',message:'مشکل پیش آمد — دوباره کوشش کنید.'});}
 };
-module.exports._test={encKey,decKey,gemini,SYSTEM,kabulDay,MODELS,relevantLessons,parseShamela,shamelaSearch,bookRank,dariBook,citeUrl,cleanAnswer,SITTA};
+module.exports._test={encKey,decKey,gemini,SYSTEM,kabulDay,MODELS,relevantLessons,parseShamela,shamelaSearch,bookRank,dariBook,citeUrl,cleanAnswer,SITTA,HANAFI,HANAFI_QUERIES,isFiqh,isHanafiBook,pickSources};

@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v75 clean student view).
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v76 Hanafi fiqh; v75 clean student view).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
    Account required. Key paste only مدیر مدرسه/admin, inside overlay.
