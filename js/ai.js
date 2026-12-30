@@ -8,9 +8,12 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function token(){try{return localStorage.getItem('tq-token')||'';}catch(e){return'';}}
-let S={ready:null,role:'member',remaining:null,limit:10,busy:false,loaded:false,open:false,keyOpen:false};
-function hist(){try{return JSON.parse(localStorage.getItem('tq-ai-hist')||'[]');}catch(e){return[];}}
-function saveHist(h){try{localStorage.setItem('tq-ai-hist',JSON.stringify(h.slice(-30)));}catch(e){}}
+let S={ready:null,role:'member',remaining:null,limit:10,busy:false,loaded:false,open:false,keyOpen:false,uid:0};
+/* v72: AI history belongs to ONE account on this phone. No uid yet =
+   show nothing; legacy unkeyed history is deleted, never shown to next account. */
+function histKey(){return S.uid?'tq-ai-hist-u'+S.uid:null;} /* only server-confirmed uid this session */
+function hist(){try{localStorage.removeItem('tq-ai-hist');const k=histKey();return k?JSON.parse(localStorage.getItem(k)||'[]'):[];}catch(e){return[];}}
+function saveHist(h){try{const k=histKey();if(k)localStorage.setItem(k,JSON.stringify(h.slice(-30)));}catch(e){}}
 async function api(body,timeout){
  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),timeout||45000);
  try{const r=await fetch('api/ai',{method:'POST',signal:ctl.signal,
@@ -218,7 +221,7 @@ async function openAi(){
  render();
  if(!token()){S.ready=null;S.loaded=true;S.keyOpen=true;render();return;}
  try{const{status,j}=await api({action:'status'},15000);
-  if(status===200){S.ready=!!j.ready;S.role=j.role||'member';S.remaining=j.remaining;if(j.limit)S.limit=j.limit;S.loaded=true;
+  if(status===200){S.ready=!!j.ready;S.role=j.role||'member';if(j.uid){S.uid=j.uid;try{localStorage.setItem('tq-uid',String(j.uid));}catch(e){}}S.remaining=j.remaining;if(j.limit)S.limit=j.limit;S.loaded=true;
    if(!S.ready)S.keyOpen=true; /* key not set yet: show paste/claim road at once */}
   else if(status===401){S.loaded=true;S.keyOpen=true;}
  }catch(e){S.loaded=true;S.keyOpen=true;}

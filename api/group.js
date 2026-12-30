@@ -390,18 +390,9 @@ module.exports=async(req,res)=>{
    const TABLES=['tq_users','tq_sessions','tq_groups','tq_members','tq_messages','tq_reactions','tq_seen','tq_reports','tq_blocks','tq_hidden','tq_calls','tq_call_members','tq_call_signals','tq_dm_threads','tq_dm_messages','tq_dm_seen','tq_dm_reactions','tq_claim_attempts','tq_p2p_threads','tq_p2p_messages','tq_p2p_reactions','tq_p2p_seen','tq_channel_subs','tq_channel_admins','tq_channel_posts','tq_channel_reactions','tq_channel_views','tq_device_stats'];
    const counts={};for(const t of TABLES){try{counts[t]=(await sql(`SELECT count(*)::int c FROM ${t}`))[0].c;}catch(e){counts[t]=null;}}
    if(a==='chat_backup_export'){
-    const q=async(sqlText)=>{try{return await sql(sqlText);}catch(e){return[];}};
-    return res.json({ok:1,exported_at:new Date().toISOString(),counts,
-     users:await q(`SELECT id,email,username,name,bio,created_at,last_seen,(avatar IS NOT NULL) has_avatar FROM tq_users ORDER BY id`),
-     groups:await q(`SELECT id,name,owner,description,created_at FROM tq_groups ORDER BY id`),
-     members:await q(`SELECT * FROM tq_members ORDER BY group_id,user_id`),
-     messages:await q(`SELECT id,group_id,sender,CASE WHEN kind='text' THEN body ELSE '' END body,kind,reply_to,edited,deleted,created_at FROM tq_messages ORDER BY id`),
-     dm_threads:await q(`SELECT * FROM tq_dm_threads ORDER BY id`),
-     dm_messages:await q(`SELECT id,thread_id,sender,from_owner,CASE WHEN kind='text' THEN body ELSE '' END body,kind,created_at FROM tq_dm_messages ORDER BY id`),
-     p2p_threads:await q(`SELECT * FROM tq_p2p_threads ORDER BY id`),
-     p2p_messages:await q(`SELECT id,thread_id,sender,CASE WHEN kind='text' THEN body ELSE '' END body,kind,reply_to,edited,deleted,created_at FROM tq_p2p_messages ORDER BY id`),
-     channel_posts:await q(`SELECT id,author,body,pinned,deleted,created_at FROM tq_channel_posts ORDER BY id`),
-     settings:await q(`SELECT k,v FROM tq_settings WHERE k IN ('owner_user_id','schema_v')`)});}
+    // v72 privacy (Zain): manager code must NEVER read other people's chats.
+    // Counts only — no message text, no user list, no thread map.
+    return res.json({ok:1,exported_at:new Date().toISOString(),counts,privacy:'counts-only'});}
    const done=(await sql(`SELECT v FROM tq_settings WHERE k='chat_reset_v48_done'`))[0];
    if(done)return res.status(410).json({error:'reset-already-done'});
    if(b.confirm!=='RESET-TQ-CHAT-48')return res.status(400).json({error:'confirm-required'});
@@ -600,6 +591,14 @@ module.exports=async(req,res)=>{
    await sql(`DELETE FROM tq_dm_hidden WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_voice_signals WHERE from_user=$1 OR to_user=$1`,[uid]);
    await sql(`DELETE FROM tq_voice_calls WHERE caller=$1 OR callee=$1`,[uid]);
+   for(const q of [
+    `DELETE FROM tq_reports WHERE reporter=$1 OR reported=$1`,
+    `DELETE FROM tq_claim_attempts WHERE user_id=$1`,
+    `DELETE FROM tq_ai_usage WHERE user_id=$1`,
+    `DELETE FROM tq_call_signals WHERE from_user=$1`,
+    `DELETE FROM tq_call_members WHERE user_id=$1`,
+    `DELETE FROM tq_p2p_hidden WHERE user_id=$1`,
+   ]){try{await sql(q,[uid]);}catch(e){}}
    await sql(`DELETE FROM tq_sessions WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_users WHERE id=$1`,[uid]);
    return res.json({ok:1,deleted:true});}

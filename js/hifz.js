@@ -5,14 +5,19 @@
    Local notebook still works offline; signed-in reports save to own account only. */
 (function(){
 'use strict';
-const KEY='tq-hifz-v2',TOTAL=604;
+const TOTAL=604;
+/* v72: local notebook belongs to ONE account. Signed-in = per-uid key;
+   guest legacy key imports once to first account then is deleted, so a
+   second account on same phone never sees/imports the first student's. */
+let curKey=(()=>{try{const u=+localStorage.getItem('tq-uid')||0;return u?'tq-hifz-v2-u'+u:'tq-hifz-v2';}catch(e){return 'tq-hifz-v2';}})();
+const KEY=curKey;
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const todayStr=(d)=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return todayStr(d);};
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');
+function load(k){try{const s=JSON.parse(localStorage.getItem(k||curKey)||'{}');
   return {days:s.days||{},pages:Array.isArray(s.pages)?s.pages:[],name:s.name||''};}catch(e){return{days:{},pages:[],name:''};}}
-function save(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+function save(s){try{localStorage.setItem(curKey,JSON.stringify(s));}catch(e){}}
 let S=load(),tab='easy',juzOpen=0,FAMCODE='',easySaved=false;
 function day(date){date=date||todayStr();
   if(!S.days[date])S.days[date]={sabaq:{from:'',to:'',done:false},sabqi:{from:'',to:'',done:false},
@@ -121,13 +126,22 @@ async function loadMe(el){
   try{
     ME=await api('hifz_me');
     const uid=ME.summary&&ME.summary.user?ME.summary.user.id:'me';
-    const impKey='tq-hifz-imported-'+uid;
-    if(!localStorage.getItem(impKey)){
-      const localDays=Object.keys(S.days).length,localPages=pagesDone();
-      if(localDays||localPages){
-        await api('hifz_import',{days:S.days,pages:S.pages.map(x=>x?'1':'0').join('')});
-        ME=await api('hifz_me');}
-      localStorage.setItem(impKey,'1');}
+    try{localStorage.setItem('tq-uid',String(uid));}catch(e){}
+    const myKey='tq-hifz-v2-u'+uid;
+    if(curKey!==myKey){ // switch notebook to THIS account only
+      const mine=load(myKey);
+      const guest=(curKey==='tq-hifz-v2')?S:{days:{},pages:[],name:''};
+      S=mine;curKey=myKey;
+      const impKey='tq-hifz-imported-'+uid;
+      if(!localStorage.getItem(impKey)){
+        const localDays=Object.keys(guest.days).length,localPages=(guest.pages||[]).filter(Boolean).length;
+        if(localDays||localPages){
+          await api('hifz_import',{days:guest.days,pages:guest.pages.map(x=>x?'1':'0').join('')});
+          ME=await api('hifz_me');}
+        localStorage.setItem(impKey,'1');
+        try{localStorage.removeItem('tq-hifz-v2');}catch(e){} // guest notebook consumed, never for next account
+      }
+    }
     // server -> local merge (done flags union, text server fills blanks)
     (ME.days||[]).forEach(r=>{const d=day(r.day);
       const map=[['sabaq','sabaq'],['sabqi','sabqi'],['manzil','manzil']];
@@ -248,7 +262,7 @@ function mapHtml(){
   <div class="hf-muted">صفحهٔ سبز = حفظ شده. دوباره بزنی، نشان برداشته می‌شود.</div></div>`;}
 const PARENT_CHECKS=['سبق جدید امروز شنیده شد','سبقی (۷ روز گذشته) شنیده شد','منزل (حفظ قدیمی) شنیده شد','اشتباه‌ها با مهربانی اصلاح شد','خواب و غذای امروز خوب بود','تلفون و بازی محدود بود','یک آفرین و دعا برای طفل'];
 function parentsHtml(){
-  const key='parents-'+todayStr();let checks=[];
+  const key='parents-'+(localStorage.getItem('tq-uid')||'guest')+'-'+todayStr();let checks=[];
   try{checks=JSON.parse(localStorage.getItem('tq-hifz-'+key)||'[]');}catch(e){}
   return `<div class="hf-card hf-guide"><h3>👨‍👩‍👧 راهنمای والدین</h3>
   <p>حفظ قرآن کار یک روز نیست؛ کار هر روزِ کم و پیوسته است. نقش شما: <b>محیط آرام، وقت ثابت، گوش دادن و تشویق</b>.</p>
@@ -443,7 +457,7 @@ function render(el){
   el.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.page;S.pages[i]=!S.pages[i];save(S);syncPages();render(el);});
   el.querySelectorAll('[data-pcheck]').forEach(c=>c.onchange=()=>{
-    const key='tq-hifz-parents-'+todayStr();let a=[];
+    const key='tq-hifz-parents-'+(localStorage.getItem('tq-uid')||'guest')+'-'+todayStr();let a=[];
     try{a=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
     a[+c.dataset.pcheck]=c.checked;localStorage.setItem(key,JSON.stringify(a));});
   const go=el.querySelector('[data-gochat]');

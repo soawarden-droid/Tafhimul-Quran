@@ -134,7 +134,7 @@ module.exports=async(req,res)=>{
   if(a==='status'){
    const day=kabulDay();
    const u=(await sql(`SELECT count FROM tq_ai_usage WHERE user_id=$1 AND day=$2`,[me.id,day]))[0];
-   return res.json({ok:1,ready:!!keyRow,shared:true,role,used:u?u.count:0,limit,remaining:Math.max(0,limit-(u?u.count:0))});}
+   return res.json({ok:1,ready:!!keyRow,shared:true,role,uid:me.id,used:u?u.count:0,limit,remaining:Math.max(0,limit-(u?u.count:0))});}
   if(a==='set_key'||a==='remove_key'||a==='set_limit'){
    if(role!=='manager'&&role!=='admin')
     return res.status(403).json({error:'manager-only',message:'فقط مدیر مدرسه یا ادمین می‌تواند کلید را بگذارد.'});
