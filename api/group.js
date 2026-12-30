@@ -10,7 +10,7 @@ async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='28'){ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='29'){ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -72,7 +72,19 @@ async function ensure(){if(ready)return;
  await sql(`CREATE INDEX IF NOT EXISTS tq_chpost_id ON tq_channel_posts(id) WHERE NOT deleted`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_sessions_user ON tq_sessions(user_id)`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_users_email ON tq_users(lower(email)) WHERE email IS NOT NULL`);
- await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','28') ON CONFLICT(k) DO UPDATE SET v='28'`);
+ // v60 Hifz student/parent reporting (schema 29): private per-student
+ // records, family link codes (hash only), parent read-only + encouragement,
+ // manager class overview. Privacy enforced in every hifz_* action.
+ await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_profiles(user_id BIGINT PRIMARY KEY,kind TEXT DEFAULT 'student',class_name TEXT DEFAULT '',updated_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_days(user_id BIGINT NOT NULL,day TEXT NOT NULL,sabaq_from TEXT DEFAULT '',sabaq_to TEXT DEFAULT '',sabaq_done BOOLEAN DEFAULT false,sabqi_from TEXT DEFAULT '',sabqi_to TEXT DEFAULT '',sabqi_done BOOLEAN DEFAULT false,manzil_from TEXT DEFAULT '',manzil_to TEXT DEFAULT '',manzil_done BOOLEAN DEFAULT false,mistakes TEXT DEFAULT '',teacher TEXT DEFAULT '',updated_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(user_id,day))`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_pages(user_id BIGINT PRIMARY KEY,pages TEXT DEFAULT '',updated_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_family_codes(student_id BIGINT PRIMARY KEY,code_hash TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_family_links(parent_id BIGINT NOT NULL,student_id BIGINT NOT NULL,relation TEXT DEFAULT '',created_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(parent_id,student_id))`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_notes(id BIGSERIAL PRIMARY KEY,student_id BIGINT NOT NULL,author_id BIGINT NOT NULL,author_role TEXT DEFAULT 'parent',body TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_acks(parent_id BIGINT NOT NULL,student_id BIGINT NOT NULL,day TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(parent_id,student_id,day))`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_days_user ON tq_hifz_days(user_id,day DESC)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_family_student ON tq_family_links(student_id)`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','29') ON CONFLICT(k) DO UPDATE SET v='29'`);
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -198,6 +210,48 @@ async function channelPosts(me,limit){
   COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_channel_reactions WHERE post_id=p.id),'[]') reactions
   FROM tq_channel_posts p JOIN tq_users u ON u.id=p.author WHERE NOT p.deleted ORDER BY p.id DESC LIMIT $1`,[limit||50]);
  return posts.reverse();}
+
+// ---- v60 Hifz reporting helpers ----
+const HIFZ_DAY=/^\d{4}-\d{2}-\d{2}$/;
+const hifzToday=()=>new Date(Date.now()+4.5*3600e3).toISOString().slice(0,10); // Asia/Kabul
+function hifzDone(d){return d?['sabaq_done','sabqi_done','manzil_done'].filter(k=>d[k]).length:0;}
+function hifzStreak(days){const m={};days.forEach(d=>m[d.day]=hifzDone(d));
+ let s=0,cur=new Date(hifzToday()+'T12:00:00Z');
+ if(!m[cur.toISOString().slice(0,10)])cur.setUTCDate(cur.getUTCDate()-1);
+ while(m[cur.toISOString().slice(0,10)]){s++;cur.setUTCDate(cur.getUTCDate()-1);}return s;}
+async function hifzSummary(uid){
+ const[days,pagesRows,userRows]=await Promise.all([
+  sql(`SELECT * FROM tq_hifz_days WHERE user_id=$1 ORDER BY day DESC LIMIT 90`,[uid]),
+  sql(`SELECT pages,updated_at FROM tq_hifz_pages WHERE user_id=$1`,[uid]),
+  sql(`SELECT id,name,username,avatar,last_seen FROM tq_users WHERE id=$1`,[uid])]);
+ const pages=pagesRows[0]?pagesRows[0].pages:'';
+ const pagesDone=(pages.match(/1/g)||[]).length;
+ const today=hifzToday(),td=days.find(d=>d.day===today)||null;
+ const week=[];for(let i=6;i>=0;i--){const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-i);
+  const ds=d.toISOString().slice(0,10);const row=days.find(x=>x.day===ds);
+  week.push({day:ds,done:hifzDone(row),reported:!!row});}
+ return{user:userRows[0]?pubUser(userRows[0]):null,today:td,today_done:hifzDone(td),
+  reported_today:!!td,streak:hifzStreak(days),pages_done:pagesDone,
+  pct:Math.round(pagesDone/604*1000)/10,juz:Math.floor(pagesDone/20),
+  week,last_day:days[0]?days[0].day:null,
+  last_activity:days[0]?days[0].updated_at:(pagesRows[0]?pagesRows[0].updated_at:null)};}
+async function hifzCanView(me,studentId){
+ if(+me.id===+studentId)return 'self';
+ const role=await roleFor(me);if(role==='manager'||role==='admin')return role;
+ const link=await sql(`SELECT 1 FROM tq_family_links WHERE parent_id=$1 AND student_id=$2`,[me.id,studentId]);
+ return link.length?'parent':null;}
+function cleanPages(v){let s='';
+ if(Array.isArray(v))s=v.slice(0,604).map(x=>x?'1':'0').join('');
+ else s=String(v||'').replace(/[^01]/g,'').slice(0,604);
+ return s.padEnd(604,'0');}
+async function hifzSaveDay(uid,day,d){
+ await sql(`INSERT INTO tq_hifz_days(user_id,day,sabaq_from,sabaq_to,sabaq_done,sabqi_from,sabqi_to,sabqi_done,manzil_from,manzil_to,manzil_done,mistakes,teacher,updated_at)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now())
+  ON CONFLICT(user_id,day) DO UPDATE SET sabaq_from=$3,sabaq_to=$4,sabaq_done=$5,sabqi_from=$6,sabqi_to=$7,sabqi_done=$8,manzil_from=$9,manzil_to=$10,manzil_done=$11,mistakes=$12,teacher=$13,updated_at=now()`,
+  [uid,day,esc(d.sabaq_from).slice(0,80),esc(d.sabaq_to).slice(0,80),!!d.sabaq_done,
+   esc(d.sabqi_from).slice(0,80),esc(d.sabqi_to).slice(0,80),!!d.sabqi_done,
+   esc(d.manzil_from).slice(0,80),esc(d.manzil_to).slice(0,80),!!d.manzil_done,
+   esc(d.mistakes).slice(0,300),esc(d.teacher).slice(0,80)]);}
 module.exports=async(req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');
  if(req.method==='OPTIONS')return res.status(200).end();
@@ -293,6 +347,125 @@ module.exports=async(req,res)=>{
    me.role=owner.role;return res.json({user:me,groups,owner,directs,channel});}
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
 
+
+  // ---- v60 Hifz student/parent reporting ----
+  if(a.startsWith('hifz_')){
+   const role=await roleFor(me);
+   if(a==='hifz_me'){
+    const[summary,days,pagesRows,profile,codeRows,parents,children,notes]=await Promise.all([
+     hifzSummary(me.id),
+     sql(`SELECT * FROM tq_hifz_days WHERE user_id=$1 ORDER BY day DESC LIMIT 60`,[me.id]),
+     sql(`SELECT pages FROM tq_hifz_pages WHERE user_id=$1`,[me.id]),
+     sql(`SELECT kind,class_name FROM tq_hifz_profiles WHERE user_id=$1`,[me.id]),
+     sql(`SELECT created_at FROM tq_family_codes WHERE student_id=$1`,[me.id]),
+     sql(`SELECT u.id,u.name,u.username,u.avatar,l.relation,l.created_at FROM tq_family_links l JOIN tq_users u ON u.id=l.parent_id WHERE l.student_id=$1 ORDER BY l.created_at`,[me.id]),
+     sql(`SELECT student_id,relation FROM tq_family_links WHERE parent_id=$1`,[me.id]),
+     sql(`SELECT n.id,n.body,n.author_role,n.created_at,u.name author_name FROM tq_hifz_notes n JOIN tq_users u ON u.id=n.author_id WHERE n.student_id=$1 ORDER BY n.id DESC LIMIT 20`,[me.id])]);
+    return res.json({ok:1,role,summary,days,pages:pagesRows[0]?pagesRows[0].pages:'',
+     profile:profile[0]||{kind:'student',class_name:''},has_code:!!codeRows[0],
+     parents:parents.map(x=>({id:x.id,name:x.name,username:x.username,avatar:x.avatar,relation:x.relation})),
+     children_count:children.length,notes});}
+   if(a==='hifz_profile'){const kind=b.kind==='parent'?'parent':'student';
+    await sql(`INSERT INTO tq_hifz_profiles(user_id,kind,class_name,updated_at) VALUES($1,$2,$3,now())
+     ON CONFLICT(user_id) DO UPDATE SET kind=$2,class_name=$3,updated_at=now()`,
+     [me.id,kind,esc(b.class_name).slice(0,60)]);
+    return res.json({ok:1,kind});}
+   if(a==='hifz_save_day'){const day=String(b.day||hifzToday());
+    if(!HIFZ_DAY.test(day)||day>hifzToday())return res.status(400).json({error:'bad-day'});
+    await hifzSaveDay(me.id,day,b);
+    await sql(`INSERT INTO tq_hifz_profiles(user_id,kind) VALUES($1,'student') ON CONFLICT(user_id) DO NOTHING`,[me.id]);
+    return res.json({ok:1,summary:await hifzSummary(me.id)});}
+   if(a==='hifz_save_pages'){const pages=cleanPages(b.pages);
+    await sql(`INSERT INTO tq_hifz_pages(user_id,pages,updated_at) VALUES($1,$2,now())
+     ON CONFLICT(user_id) DO UPDATE SET pages=$2,updated_at=now()`,[me.id,pages]);
+    await sql(`INSERT INTO tq_hifz_profiles(user_id,kind) VALUES($1,'student') ON CONFLICT(user_id) DO NOTHING`,[me.id]);
+    return res.json({ok:1,pages_done:(pages.match(/1/g)||[]).length});}
+   if(a==='hifz_import'){ // first sign-in: merge phone notebook, never shrink
+    const daysIn=(b.days&&typeof b.days==='object')?b.days:{};
+    let imported=0;
+    for(const[day,d]of Object.entries(daysIn).slice(0,400)){
+     if(!HIFZ_DAY.test(day)||day>hifzToday()||!d)continue;
+     const ex=(await sql(`SELECT * FROM tq_hifz_days WHERE user_id=$1 AND day=$2`,[me.id,day]))[0];
+     const merged={sabaq_from:(d.sabaq&&d.sabaq.from)||'',sabaq_to:(d.sabaq&&d.sabaq.to)||'',sabaq_done:!!(d.sabaq&&d.sabaq.done),
+      sabqi_from:(d.sabqi&&d.sabqi.from)||'',sabqi_to:(d.sabqi&&d.sabqi.to)||'',sabqi_done:!!(d.sabqi&&d.sabqi.done),
+      manzil_from:(d.manzil&&d.manzil.from)||'',manzil_to:(d.manzil&&d.manzil.to)||'',manzil_done:!!(d.manzil&&d.manzil.done),
+      mistakes:d.mistakes||'',teacher:d.teacher||''};
+     if(ex){for(const k of['sabaq_done','sabqi_done','manzil_done'])merged[k]=merged[k]||ex[k];
+      for(const k of['sabaq_from','sabaq_to','sabqi_from','sabqi_to','manzil_from','manzil_to','mistakes','teacher'])
+       if(!merged[k])merged[k]=ex[k]||'';}
+     await hifzSaveDay(me.id,day,merged);imported++;}
+    if(b.pages){const cur=(await sql(`SELECT pages FROM tq_hifz_pages WHERE user_id=$1`,[me.id]))[0];
+     const incoming=cleanPages(b.pages),old=cur?cleanPages(cur.pages):'0'.repeat(604);
+     const merged=old.split('').map((c,i)=>(c==='1'||incoming[i]==='1')?'1':'0').join('');
+     await sql(`INSERT INTO tq_hifz_pages(user_id,pages,updated_at) VALUES($1,$2,now())
+      ON CONFLICT(user_id) DO UPDATE SET pages=$2,updated_at=now()`,[me.id,merged]);}
+    await sql(`INSERT INTO tq_hifz_profiles(user_id,kind) VALUES($1,'student') ON CONFLICT(user_id) DO NOTHING`,[me.id]);
+    return res.json({ok:1,imported,summary:await hifzSummary(me.id)});}
+   if(a==='hifz_code_new'){if(!rate('hfcode'+me.id,10,3600000))return res.status(429).json({error:'slow'});
+    const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='HF-';
+    for(let i=0;i<6;i++)code+=ABC[crypto.randomInt(ABC.length)];
+    await sql(`INSERT INTO tq_family_codes(student_id,code_hash,created_at) VALUES($1,$2,now())
+     ON CONFLICT(student_id) DO UPDATE SET code_hash=$2,created_at=now()`,[me.id,hash(code)]);
+    await sql(`INSERT INTO tq_hifz_profiles(user_id,kind) VALUES($1,'student') ON CONFLICT(user_id) DO NOTHING`,[me.id]);
+    return res.json({ok:1,code});} // plain code shown once; only hash stored
+   if(a==='hifz_link'){if(!rate('hflink'+me.id,20,3600000)||!rate('hflinkip'+ip,20,3600000))
+     return res.status(429).json({error:'slow'});
+    const code=String(b.code||'').trim().toUpperCase().replace(/\s+/g,'');
+    const row=(await sql(`SELECT student_id FROM tq_family_codes WHERE code_hash=$1`,[hash(code)]))[0];
+    if(!row)return res.status(404).json({error:'bad-family-code'});
+    if(+row.student_id===+me.id)return res.status(400).json({error:'self'});
+    await sql(`INSERT INTO tq_family_links(parent_id,student_id,relation) VALUES($1,$2,$3)
+     ON CONFLICT(parent_id,student_id) DO UPDATE SET relation=$3`,
+     [me.id,row.student_id,esc(b.relation).slice(0,40)]);
+    await sql(`INSERT INTO tq_hifz_profiles(user_id,kind) VALUES($1,'parent') ON CONFLICT(user_id) DO UPDATE SET kind='parent',updated_at=now()`,[me.id]);
+    return res.json({ok:1,child:await hifzSummary(row.student_id)});}
+   if(a==='hifz_children'){
+    const links=await sql(`SELECT student_id,relation,created_at FROM tq_family_links WHERE parent_id=$1 ORDER BY created_at`,[me.id]);
+    const children=[];
+    for(const l of links){const sum=await hifzSummary(l.student_id);
+     const ack=await sql(`SELECT 1 FROM tq_hifz_acks WHERE parent_id=$1 AND student_id=$2 AND day=$3`,[me.id,l.student_id,hifzToday()]);
+     children.push({...sum,relation:l.relation,acked_today:!!ack.length});}
+    return res.json({ok:1,children});}
+   if(a==='hifz_child'){const sid=+b.student_id;
+    const via=await hifzCanView(me,sid);
+    if(!via)return res.status(403).json({error:'private'});
+    const[summary,days,notes]=await Promise.all([hifzSummary(sid),
+     sql(`SELECT * FROM tq_hifz_days WHERE user_id=$1 ORDER BY day DESC LIMIT 30`,[sid]),
+     sql(`SELECT n.id,n.body,n.author_role,n.created_at,u.name author_name FROM tq_hifz_notes n JOIN tq_users u ON u.id=n.author_id WHERE n.student_id=$1 ORDER BY n.id DESC LIMIT 20`,[sid])]);
+    return res.json({ok:1,via,summary,days,notes});}
+   if(a==='hifz_unlink'){await sql(`DELETE FROM tq_family_links WHERE parent_id=$1 AND student_id=$2`,[me.id,+b.student_id]);
+    return res.json({ok:1});}
+   if(a==='hifz_remove_parent'){await sql(`DELETE FROM tq_family_links WHERE parent_id=$1 AND student_id=$2`,[+b.parent_id,me.id]);
+    return res.json({ok:1});}
+   if(a==='hifz_note'){const sid=+b.student_id,body=esc(b.body).trim().slice(0,500);
+    if(!body)return res.status(400).json({error:'empty'});
+    const via=await hifzCanView(me,sid);
+    if(!via||via==='self')return res.status(403).json({error:'private'});
+    const n=(await sql(`INSERT INTO tq_hifz_notes(student_id,author_id,author_role,body) VALUES($1,$2,$3,$4) RETURNING id,body,author_role,created_at`,
+     [sid,me.id,via==='parent'?'parent':'teacher',body]))[0];
+    return res.json({ok:1,note:{...n,author_name:me.name}});}
+   if(a==='hifz_ack'){const sid=+b.student_id;
+    const via=await hifzCanView(me,sid);
+    if(via!=='parent')return res.status(403).json({error:'private'});
+    await sql(`INSERT INTO tq_hifz_acks(parent_id,student_id,day) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,
+     [me.id,sid,hifzToday()]);
+    return res.json({ok:1});}
+   if(a==='hifz_class'){if(role!=='manager'&&role!=='admin')
+     return res.status(403).json({error:'manager-only'});
+    const rows=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.last_seen,
+      COALESCE(p.kind,'student') kind,COALESCE(p.class_name,'') class_name,
+      (SELECT count(*)::int FROM tq_family_links l WHERE l.student_id=u.id) parents
+     FROM tq_users u LEFT JOIN tq_hifz_profiles p ON p.user_id=u.id
+     WHERE COALESCE(p.kind,'student')='student'
+       AND (p.user_id IS NOT NULL OR EXISTS(SELECT 1 FROM tq_hifz_days d WHERE d.user_id=u.id))
+     ORDER BY u.name LIMIT 300`);
+    const students=[];
+    for(const r of rows){const sum=await hifzSummary(r.id);
+     students.push({...sum,class_name:r.class_name,parents:r.parents});}
+    students.sort((x,y)=>(x.reported_today===y.reported_today?0:x.reported_today?1:-1));
+    return res.json({ok:1,students,
+     reported:students.filter(x=>x.reported_today).length,total:students.length});}
+   return res.status(400).json({error:'action'});}
   if(a==='manager_claim'){
    const curRole=await roleFor(me);
    if(curRole!=='member')return res.json({ok:1,role:curRole,already:true});
@@ -342,6 +515,13 @@ module.exports=async(req,res)=>{
    await sql(`DELETE FROM tq_blocks WHERE user_id=$1 OR blocked=$1`,[uid]);
    await sql(`DELETE FROM tq_members WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_messages WHERE sender=$1`,[uid]);
+   await sql(`DELETE FROM tq_hifz_notes WHERE student_id=$1 OR author_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_hifz_acks WHERE parent_id=$1 OR student_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_family_links WHERE parent_id=$1 OR student_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_family_codes WHERE student_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_hifz_days WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_hifz_pages WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_hifz_profiles WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_sessions WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_users WHERE id=$1`,[uid]);
    return res.json({ok:1,deleted:true});}

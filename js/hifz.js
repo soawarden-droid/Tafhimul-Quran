@@ -1,8 +1,8 @@
-/* حفظ قرآن — دارالحفاظ تفهیم القرآن (tq-v59)
+/* حفظ قرآن — دارالحفاظ تفهیم القرآن (tq-v60)
    Student suggestion: daily hifz tracker (سبق جدید / سبقی / منزل),
    604-page / 30-juz map, revision plan, parents guide, student guide.
-   Data stays on this phone (localStorage tq-hifz-v2), works offline.
-   Account optional: no account needed; device is the notebook. */
+   v60: account sync + private family code + parent dashboard + manager class.
+   Local notebook still works offline; signed-in reports save to own account only. */
 (function(){
 'use strict';
 const KEY='tq-hifz-v2',TOTAL=604;
@@ -60,7 +60,125 @@ const CSS=`<style>
 .hf-guide ul{padding-right:20px;margin:6px 0}
 .hf-check{display:flex;gap:9px;align-items:flex-start;background:#071f16;border:1px solid #c9a45c26;border-radius:13px;padding:10px 12px;margin:7px 0;font-size:14px;line-height:1.8;cursor:pointer}
 .hf-check input{width:20px;height:20px;accent-color:#c9a45c;flex:0 0 20px;margin-top:2px}
+.hf-btn{background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;font:inherit;font-size:14px;font-weight:800;padding:10px 16px;border-radius:13px;cursor:pointer}
+.hf-btn.ghost{background:#0d2d21;color:#cfe0d2;border:1px solid #c9a45c44}
+.hf-btn.big{width:100%;padding:13px;font-size:15.5px;margin-top:8px}
+.hf-btn:disabled{opacity:.55}
+.hf-code{direction:ltr;text-align:center;font-size:24px;font-weight:900;letter-spacing:2px;color:#f6e7bd;background:#071f16;border:1px dashed #c9a45c77;border-radius:14px;padding:13px;margin:10px 0}
+.hf-note{background:#071f16;border:1px solid #c9a45c2e;border-radius:12px;padding:9px 12px;margin:7px 0;font-size:14px;line-height:1.8}
+.hf-sync{font-size:12.5px;color:#9fc3a8;text-align:center;margin:2px 0 8px}
 </style>`;
+
+/* ---- v60 account sync / family / class ---- */
+let ME=null,CHILDREN=null,CLASSD=null,DETAIL={},syncMsg='',loadingMe=false,saveT=null,pageT=null;
+function token(){try{return localStorage.getItem('tq-token')||((document.cookie.match(/(?:^|; )tq-token=([^;]*)/)||[])[1]?decodeURIComponent(document.cookie.match(/(?:^|; )tq-token=([^;]*)/)[1]):'');}catch(e){return '';}}
+async function api(action,body){
+  const r=await fetch('api/group',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},
+    body:JSON.stringify({action,...(body||{})})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.error||'server'),{code:j.error,status:r.status});
+  return j;}
+function dayPayload(date){const d=S.days[date]||day(date);return{day:date,
+  sabaq_from:d.sabaq.from,sabaq_to:d.sabaq.to,sabaq_done:d.sabaq.done,
+  sabqi_from:d.sabqi.from,sabqi_to:d.sabqi.to,sabqi_done:d.sabqi.done,
+  manzil_from:d.manzil.from,manzil_to:d.manzil.to,manzil_done:d.manzil.done,
+  mistakes:d.mistakes,teacher:d.teacher};}
+function syncDay(){if(!token())return;syncMsg='⏳ در حال ذخیره…';
+  clearTimeout(saveT);saveT=setTimeout(async()=>{
+    try{await api('hifz_save_day',dayPayload(todayStr()));syncMsg='☁️ در حساب شما ذخیره شد ✓';}
+    catch(e){syncMsg='📴 ذخیره نشد — در تلفون هست، انترنت که آمد دوباره کوشش می‌شود';}
+    const el=document.getElementById('hfSync');if(el)el.textContent=syncMsg;},700);}
+function syncPages(){if(!token())return;
+  clearTimeout(pageT);pageT=setTimeout(async()=>{
+    try{await api('hifz_save_pages',{pages:S.pages.map(x=>x?'1':'0').join('')});syncMsg='☁️ نقشه در حساب ذخیره شد ✓';}
+    catch(e){syncMsg='📴 نقشه در تلفون ذخیره است';}
+    const el=document.getElementById('hfSync');if(el)el.textContent=syncMsg;},700);}
+async function loadMe(el){
+  if(!token()||loadingMe)return;loadingMe=true;
+  try{
+    ME=await api('hifz_me');
+    const uid=ME.summary&&ME.summary.user?ME.summary.user.id:'me';
+    const impKey='tq-hifz-imported-'+uid;
+    if(!localStorage.getItem(impKey)){
+      const localDays=Object.keys(S.days).length,localPages=pagesDone();
+      if(localDays||localPages){
+        await api('hifz_import',{days:S.days,pages:S.pages.map(x=>x?'1':'0').join('')});
+        ME=await api('hifz_me');}
+      localStorage.setItem(impKey,'1');}
+    // server -> local merge (done flags union, text server fills blanks)
+    (ME.days||[]).forEach(r=>{const d=day(r.day);
+      const map=[['sabaq','sabaq'],['sabqi','sabqi'],['manzil','manzil']];
+      map.forEach(([k])=>{d[k].done=d[k].done||!!r[k+'_done'];
+        if(!d[k].from)d[k].from=r[k+'_from']||'';if(!d[k].to)d[k].to=r[k+'_to']||'';});
+      if(!d.mistakes)d.mistakes=r.mistakes||'';if(!d.teacher)d.teacher=r.teacher||'';});
+    if(ME.pages){ME.pages.split('').forEach((c,i)=>{if(c==='1')S.pages[i]=true;});}
+    save(S);syncMsg='☁️ گزارش شما در حساب‌تان ذخیره می‌شود — فقط شما، والدین و مدیر می‌بینند 🔒';
+  }catch(e){syncMsg='📴 انترنت ضعیف است — دفتر تلفون کار می‌کند';}
+  loadingMe=false;render(el);}
+function weekBars(week){
+  const names=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+  return `<div class="hf-week">${(week||[]).map(w=>`<div><i style="height:${8+w.done*18}px;${w.reported?'':'opacity:.25'}"></i>${names[new Date(w.day+'T12:00:00').getDay()].slice(0,3)}<br>${fa(w.done)}/۳</div>`).join('')}</div>`;}
+function childCard(c,mode){
+  const u=c.user||{};const det=DETAIL[u.id];
+  return `<div class="hf-card"><h3>${c.reported_today?'✅':'⏳'} ${esc(u.name||'شاگرد')} <span class="hf-muted">@${esc(u.username||'')}</span></h3>
+  <div class="hf-stats">
+    <div class="hf-stat"><b>${fa(c.today_done)}/۳</b><span>کار امروز</span></div>
+    <div class="hf-stat"><b>${fa(c.streak)} 🔥</b><span>روز پی‌درپی</span></div>
+    <div class="hf-stat"><b>${fa(c.pct)}٪</b><span>${fa(c.pages_done)} صفحه · ${fa(c.juz)} جزء</span></div>
+  </div><div class="hf-bar"><i style="width:${c.pct}%"></i></div>
+  ${weekBars(c.week)}
+  <div class="hf-muted">${c.reported_today?'امروز گزارش داده است ✓':'امروز هنوز گزارش نداده است'}${c.last_day?' · آخرین گزارش: '+esc(c.last_day):''}${c.class_name?' · صنف: '+esc(c.class_name):''}${c.parents!=null?' · والدین وصل: '+fa(c.parents):''}</div>
+  ${c.today?`<div class="hf-muted">🌱 سبق: ${esc(c.today.sabaq_from)} تا ${esc(c.today.sabaq_to)} ${c.today.sabaq_done?'✓':''}<br>
+  🔁 سبقی: ${esc(c.today.sabqi_from)} تا ${esc(c.today.sabqi_to)} ${c.today.sabqi_done?'✓':''}<br>
+  🏠 منزل: ${esc(c.today.manzil_from)} تا ${esc(c.today.manzil_to)} ${c.today.manzil_done?'✓':''}
+  ${c.today.mistakes?'<br>✍️ اشتباه‌ها: '+esc(c.today.mistakes):''}${c.today.teacher?'<br>🖊️ استاد: '+esc(c.today.teacher):''}</div>`:''}
+  <div class="hf-row"><button class="hf-btn" data-detail="${u.id}">${det?'بستن':'📋 گزارش روزها'}</button>
+  ${mode==='parent'?`<button class="hf-btn" data-ack="${u.id}" ${c.acked_today?'disabled':''}>${c.acked_today?'✓ دیده شد':'👀 دیدم، آفرین'}</button>
+  <button class="hf-btn ghost" data-unlink="${u.id}">قطع وصل</button>`:''}</div>
+  ${det?`<div class="hf-muted">${(det.days||[]).slice(0,14).map(d=>`📅 ${esc(d.day)} — ${fa(['sabaq_done','sabqi_done','manzil_done'].filter(k=>d[k]).length)}/۳ · سبق ${esc(d.sabaq_from)} تا ${esc(d.sabaq_to)}${d.mistakes?' · اشتباه: '+esc(d.mistakes):''}`).join('<br>')||'هنوز گزارشی نیست'}</div>
+  ${(det.notes||[]).map(n=>`<div class="hf-note">${n.author_role==='teacher'?'🕌':'💌'} <b>${esc(n.author_name)}</b>: ${esc(n.body)}</div>`).join('')}`:''}
+  <div class="hf-row"><input data-note="${u.id}" placeholder="${mode==='parent'?'💌 پیام تشویقی برای فرزندتان…':'🕌 یادداشت استاد برای شاگرد و والدین…'}">
+  <button class="hf-btn" data-sendnote="${u.id}">فرستادن</button></div></div>`;}
+function familyHtml(){
+  if(!token())return `<div class="hf-card"><h3>👨‍👩‍👧 خانواده و والدین</h3>
+  <p class="hf-guide">برای این‌که والدین گزارش حفظ فرزندشان را ببینند، <b>حساب لازم است</b> — شاگرد و والدین هر کدام حساب خودشان را می‌سازند و با یک کد خصوصی وصل می‌شوند. هیچ شاگردی گزارش شاگرد دیگر را نمی‌بیند 🔒</p>
+  <button class="hf-btn big" data-gochat="1">💬 ساختن حساب در Chat</button></div>`;
+  const parents=(ME&&ME.parents)||[];
+  return `<div class="hf-card"><h3>🔑 کد خصوصی خانواده</h3>
+  <div class="hf-muted">شاگرد این کد را فقط به پدر و مادرش می‌دهد. والدین با این کد وصل می‌شوند و گزارش او را می‌بینند. کد تازه بسازید، کد قبلی باطل می‌شود.</div>
+  <div id="hfCode" class="hf-code">${ME&&ME.has_code?'کد ساخته شده است ✓ — برای دیدن دوباره، کد تازه بسازید':'هنوز کدی نیست'}</div>
+  <div class="hf-row"><button class="hf-btn" data-newcode="1">🔑 ساختن کد تازه</button>
+  <button class="hf-btn ghost" data-copycode="1">📋 کاپی کد</button></div>
+  ${parents.length?`<h3 style="margin-top:12px">👨‍👩‍👧 والدین وصل‌شده</h3>`+parents.map(p=>
+    `<div class="hf-row"><span style="flex:1">✅ ${esc(p.name)} <span class="hf-muted">@${esc(p.username||'')} ${esc(p.relation||'')}</span></span>
+     <button class="hf-btn ghost" data-removeparent="${p.id}">قطع</button></div>`).join('')
+    :'<div class="hf-muted">هنوز والدینی وصل نشده است.</div>'}</div>
+  <div class="hf-card"><h3>👨‍👩‍👧 من والدین هستم — وصل شدن به فرزندم</h3>
+  <div class="hf-muted">کد خصوصی را از فرزندتان بگیرید و این‌جا بنویسید. چند فرزند دارید؟ برای هر کدام جدا وصل شوید.</div>
+  <div class="hf-row"><input id="hfLinkCode" placeholder="کد خانواده، مثال HF-ABC123" dir="ltr" style="text-align:left">
+  <input id="hfRelation" placeholder="نسبت: پدر / مادر"></div>
+  <button class="hf-btn big" data-link="1">🔗 وصل شدن</button>
+  <div id="hfLinkMsg" class="hf-muted"></div></div>
+  <div id="hfChildren">${CHILDREN===null?'<div class="hf-card"><div class="hf-muted">⏳ گزارش فرزندان بار می‌شود…</div></div>'
+    :CHILDREN.length?CHILDREN.map(c=>childCard(c,'parent')).join('')
+    :'<div class="hf-card"><div class="hf-muted">هنوز فرزندی وصل نیست. با کد خصوصی وصل شوید تا گزارش روزانه، هفته، اشتباه‌ها و پیشرفت او را همین‌جا ببینید.</div></div>'}</div>
+  ${parentsHtml()}`;}
+function classHtml(){
+  if(!CLASSD)return `<div class="hf-card"><div class="hf-muted">⏳ گزارش صنف بار می‌شود…</div></div>`;
+  return `<div class="hf-card"><h3>🕌 گزارش صنف — مدیر مدرسه</h3>
+  <div class="hf-stats">
+    <div class="hf-stat"><b>${fa(CLASSD.total)}</b><span>شاگرد</span></div>
+    <div class="hf-stat"><b>${fa(CLASSD.reported)} ✅</b><span>امروز گزارش داده</span></div>
+    <div class="hf-stat"><b>${fa(CLASSD.total-CLASSD.reported)} ⏳</b><span>امروز مانده</span></div>
+  </div><div class="hf-muted">شاگرد خودش گزارش روزانه را می‌نویسد؛ استاد لازم نیست برای همه بنویسد. مانده‌ها اول نشان داده می‌شوند.</div></div>
+  ${CLASSD.students.map(c=>childCard(c,'manager')).join('')||'<div class="hf-card"><div class="hf-muted">هنوز شاگردی گزارش نداده است.</div></div>'}`;}
+async function loadFamily(el){
+  if(!token())return;
+  try{const j=await api('hifz_children');CHILDREN=j.children;}catch(e){CHILDREN=[];}
+  if(tab==='family')render(el);}
+async function loadClass(el){
+  try{CLASSD=await api('hifz_class');}catch(e){CLASSD={students:[],total:0,reported:0};}
+  if(tab==='class')render(el);}
 function block(key,icon,title,hint){
   const d=day()[key];
   return `<div class="hf-card"><h3>${icon} ${title}</h3><div class="hf-muted">${hint}</div>
@@ -91,7 +209,7 @@ function todayHtml(){
   <div class="hf-row"><input data-hf="mistakes" placeholder="کجا اشتباه شد؟ مثال: بقره ۳، کلمهٔ …" value="${esc(d.mistakes)}"></div>
   <h3 style="margin-top:12px">🖊️ امضای استاد</h3>
   <div class="hf-row"><input data-hf="teacher" placeholder="نام استاد / نشان تأیید" value="${esc(d.teacher)}"></div>
-  <div class="hf-muted">همه‌چیز در همین تلفون ذخیره می‌شود و بدون انترنت هم کار می‌کند. حساب لازم نیست.</div></div>`;}
+  <div class="hf-muted">گزارش روزانه را خودت بنویس؛ والدین و مدیر مدرسه آن را می‌بینند، شاگردان دیگر نمی‌بینند 🔒</div></div>`;}
 function mapHtml(){
   let juz='';
   for(let j=0;j<30;j++){const start=j*20,end=Math.min(TOTAL,start+20);
@@ -157,25 +275,85 @@ function studentHtml(){
   </div>`;}
 function render(el){
   S=load();
-  const tabs=[['today','🌱 امروز حفظ'],['map','🗺️ نقشهٔ ۶۰۴'],['parents','👨‍👩‍👧 والدین'],['student','🎓 شاگرد']];
+  if(token()&&!ME&&!loadingMe)loadMe(el);
+  const isMgr=ME&&(ME.role==='manager'||ME.role==='admin');
+  const tabs=[['today','🌱 امروز حفظ'],['map','🗺️ نقشهٔ ۶۰۴'],['family','👨‍👩‍👧 خانواده'],
+    ...(isMgr?[['class','🕌 صنف']]:[]),['parents','📖 راهنمای والدین'],['student','🎓 شاگرد']];
+  if(tab==='class'&&!isMgr)tab='today';
   el.innerHTML=CSS+`<div class="hf-tabs">${tabs.map(t=>
     `<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`
-    +(tab==='today'?todayHtml():tab==='map'?mapHtml():tab==='parents'?parentsHtml():studentHtml());
-  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render(el);});
+    +(tab==='today'?todayHtml():tab==='map'?mapHtml():tab==='family'?familyHtml()
+      :tab==='class'?classHtml():tab==='parents'?parentsHtml():studentHtml());
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;
+    if(tab==='family'&&CHILDREN===null)loadFamily(el);
+    if(tab==='class'&&!CLASSD)loadClass(el);
+    render(el);});
   el.querySelectorAll('[data-hf]').forEach(inp=>inp.oninput=()=>{
     const[k,f]=inp.dataset.hf.split('.');const d=day();
-    if(f)d[k][f]=inp.value;else d[k]=inp.value;save(S);});
+    if(f)d[k][f]=inp.value;else d[k]=inp.value;save(S);syncDay();});
   el.querySelectorAll('[data-tick]').forEach(b=>b.onclick=()=>{
-    const d=day()[b.dataset.tick];d.done=!d.done;save(S);render(el);
+    const d=day()[b.dataset.tick];d.done=!d.done;save(S);syncDay();render(el);
     if(d.done&&window.tqToast)tqToast('آفرین! تمام شد ✓','🌿');});
   el.querySelectorAll('[data-juz]').forEach(b=>b.onclick=()=>{juzOpen=+b.dataset.juz;render(el);});
   el.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
-    const i=+b.dataset.page;S.pages[i]=!S.pages[i];save(S);render(el);});
+    const i=+b.dataset.page;S.pages[i]=!S.pages[i];save(S);syncPages();render(el);});
   el.querySelectorAll('[data-pcheck]').forEach(c=>c.onchange=()=>{
     const key='tq-hifz-parents-'+todayStr();let a=[];
     try{a=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
     a[+c.dataset.pcheck]=c.checked;localStorage.setItem(key,JSON.stringify(a));});
+  const go=el.querySelector('[data-gochat]');
+  if(go)go.onclick=()=>{if(window.setF)setF('chat');};
+  const nc=el.querySelector('[data-newcode]');
+  if(nc)nc.onclick=async()=>{nc.disabled=true;nc.textContent='⏳…';
+    try{const j=await api('hifz_code_new');
+      const box=document.getElementById('hfCode');if(box)box.textContent=j.code;
+      el.dataset.code=j.code;if(ME)ME.has_code=true;
+      if(window.tqToast)tqToast('کد خصوصی ساخته شد — فقط به والدین بدهید','🔑');
+    }catch(e){if(window.tqToast)tqToast('کد ساخته نشد — انترنت را بررسی کنید','⚠️');}
+    nc.disabled=false;nc.textContent='🔑 ساختن کد تازه';};
+  const cc=el.querySelector('[data-copycode]');
+  if(cc)cc.onclick=async()=>{const code=el.dataset.code||'';
+    if(!code){if(window.tqToast)tqToast('اول کد تازه بسازید','🔑');return;}
+    try{await navigator.clipboard.writeText(code);
+      if(window.tqToast)tqToast('کد کاپی شد ✓','📋');}catch(e){}};
+  const lk=el.querySelector('[data-link]');
+  if(lk)lk.onclick=async()=>{lk.disabled=true;lk.textContent='⏳ در حال وصل شدن…';
+    const msg=document.getElementById('hfLinkMsg');
+    try{const j=await api('hifz_link',{code:document.getElementById('hfLinkCode').value,
+      relation:document.getElementById('hfRelation').value});
+      CHILDREN=null;await loadFamily(el);
+      if(window.tqToast)tqToast('وصل شدید ✓ گزارش فرزندتان این‌جاست','👨‍👩‍👧');
+    }catch(e){if(msg)msg.textContent=e.code==='bad-family-code'
+      ?'⚠️ کد درست نیست — از فرزندتان کد تازه بگیرید':'⚠️ وصل نشد — انترنت را بررسی کنید';
+      lk.disabled=false;lk.textContent='🔗 وصل شدن';}};
+  el.querySelectorAll('[data-removeparent]').forEach(b=>b.onclick=async()=>{
+    try{await api('hifz_remove_parent',{parent_id:+b.dataset.removeparent});
+      ME=await api('hifz_me');render(el);}catch(e){}});
+  el.querySelectorAll('[data-unlink]').forEach(b=>b.onclick=async()=>{
+    try{await api('hifz_unlink',{student_id:+b.dataset.unlink});
+      CHILDREN=null;await loadFamily(el);}catch(e){}});
+  el.querySelectorAll('[data-ack]').forEach(b=>b.onclick=async()=>{
+    try{await api('hifz_ack',{student_id:+b.dataset.ack});
+      CHILDREN=null;await loadFamily(el);
+      if(window.tqToast)tqToast('آفرین شما رسید ✓','💌');}catch(e){}});
+  el.querySelectorAll('[data-detail]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.detail;
+    if(DETAIL[id]){delete DETAIL[id];render(el);return;}
+    b.textContent='⏳…';
+    try{DETAIL[id]=await api('hifz_child',{student_id:+id});}catch(e){}
+    render(el);});
+  el.querySelectorAll('[data-sendnote]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.sendnote;
+    const inp=el.querySelector(`[data-note="${id}"]`);
+    const body=inp?inp.value.trim():'';if(!body)return;
+    b.disabled=true;
+    try{await api('hifz_note',{student_id:+id,body});
+      if(inp)inp.value='';
+      if(DETAIL[id])DETAIL[id]=await api('hifz_child',{student_id:+id});
+      if(window.tqToast)tqToast('پیام فرستاده شد ✓','💌');render(el);
+    }catch(e){b.disabled=false;
+      if(window.tqToast)tqToast('پیام فرستاده نشد','⚠️');}});
 }
 window.tqHifzRender=render;
-globalThis.HIFZ59={TOTAL,todayStr,addDays,doneCount};
+globalThis.HIFZ60={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ59=globalThis.HIFZ60;
 })();
