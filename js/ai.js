@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI sidebar (v66). Lazy-loaded.
+/* دارالحفاظ تفهیم القرآن — پرسش AI sidebar (v69). Lazy-loaded.
    Account required. Key paste only for مدیر مدرسه/admin, inside app.
    History lives on this phone only. */
 (function(){
@@ -6,7 +6,7 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function token(){try{return localStorage.getItem('tq-token')||'';}catch(e){return'';}}
-let S={ready:null,role:'member',remaining:null,limit:10,busy:false};
+let S={ready:null,role:'member',remaining:null,limit:10,busy:false,loaded:false};
 function hist(){try{return JSON.parse(localStorage.getItem('tq-ai-hist')||'[]');}catch(e){return[];}}
 function saveHist(h){try{localStorage.setItem('tq-ai-hist',JSON.stringify(h.slice(-30)));}catch(e){}}
 async function api(body,timeout){
@@ -31,28 +31,38 @@ const CSS=`.tqai{max-width:560px;margin:0 auto}
 .tqai-send:disabled{opacity:.55}
 .tqai-chips{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
 .tqai-chips button{background:#0a2a21;border:1px solid #c9a45c55;color:#e8cf96;border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
-.tqai-key{background:#0a2a21;border:1px dashed #c9a45c88;border-radius:16px;padding:14px;margin:12px 0}
-.tqai-key input{width:100%;box-sizing:border-box;background:#07201a;border:1px solid #c9a45c55;border-radius:11px;color:#fff;font:inherit;padding:11px;direction:ltr;text-align:left}
-.tqai-key button{margin-top:9px;background:#c9a45c;border:0;color:#07201a;border-radius:11px;padding:10px 18px;font:inherit;font-weight:900;cursor:pointer}
+.tqai-key{background:linear-gradient(160deg,#123f2f,#0a2a21);border:2px solid #c9a45c;border-radius:18px;padding:16px;margin:0 0 12px;box-shadow:0 10px 30px #0007}
+.tqai-key input{width:100%;box-sizing:border-box;background:#07201a;border:1px solid #c9a45c88;border-radius:12px;color:#fff;font:inherit;font-size:16px;padding:15px;direction:ltr;text-align:left}
+.tqai-key button{margin-top:10px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:12px;padding:14px 22px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;width:100%}
 .tqai-key button.ghost{background:none;border:1px solid #c9a45c66;color:#e8cf96}`;
 function toast(m){if(window.tqToast)tqToast(m);}
 function render(el){
  const h=hist();
  const mgr=S.role==='manager'||S.role==='admin';
+ const signedIn=!!token();
  el.innerHTML=`<style>${CSS}</style><div class="tqai">
+ ${mgr?`<div class="tqai-key"><b style="font-size:17px;color:#f6e7bd">🔑 کلید Gemini را اینجا بچسپانید</b>
+  <p style="font-size:13.5px;line-height:1.9;color:#cfe0d2">فقط مدیر مدرسه / ادمین. کلید رمزگذاری می‌شود، هیچ شاگردی آن را نمی‌بیند. در چت نفرستید.</p>
+  <input id="tqAiKey" type="password" autocomplete="off" placeholder="AIza… کلید را بچسپانید">
+  <button id="tqAiSaveKey">ذخیرهٔ کلید ✓</button>
+  ${S.ready?'<button id="tqAiRemoveKey" class="ghost">حذف کلید</button>':''}
+  <p style="font-size:13px;line-height:1.9;color:#cfe0d2;margin:14px 0 0">حد عادلانهٔ هر شاگرد در روز (۱ تا ۱۰۰):</p>
+  <input id="tqAiLimit" type="number" min="1" max="100" value="${S.limit}" style="direction:ltr;text-align:center">
+  <button id="tqAiSaveLimit" class="ghost">ذخیرهٔ حد ✓</button></div>`
+ :!signedIn?`<div class="tqai-key"><b style="font-size:17px;color:#f6e7bd">🔑 کلید Gemini کجا گذاشته می‌شود؟</b>
+  <p style="font-size:14px;line-height:2;color:#cfe0d2">اول وارد حساب شوید. بعد اگر مدیر مدرسه یا ادمین باشید، جعبهٔ چسپاندن کلید همین‌جا در بالای صفحه دیده می‌شود.</p>
+  <button id="tqAiSignIn">ورود به حساب ✓</button></div>`
+ :S.loaded?`<div class="tqai-key"><b style="font-size:17px;color:#f6e7bd">🔑 شما ادمین نیستید</b>
+  <p style="font-size:14px;line-height:2;color:#cfe0d2">به همین دلیل جعبهٔ کلید Gemini دیده نمی‌شود — کلید را فقط مدیر مدرسه یا ادمین می‌گذارد.<br>
+  <b>راه ثبت نقش:</b> 💬 Chat ← عکس پروفایل شما (بالا) ← «من مدیر مدرسه هستم — کد مدیر» ← کد مدیر را بنویسید ← «ثبت نقش من».<br>
+  اولین نفر با کد = 🕌 مدیر مدرسه (برادر) · دومین نفر = ⭐ ادمین. بعد برگردید اینجا، جعبهٔ کلید در بالا دیده می‌شود.</p>
+  <button id="tqAiGoProfile">💬 رفتن به Chat و پروفایل</button></div>`
+ :`<div class="tqai-note">⏳ در حال بررسی نقش شما…</div>`}
  <div class="tqai-head"><h2>✨ پرسش</h2>
  <p>سؤال دینی و درسی خود را به دری یا English بپرسید.<br>جواب با منبع قرآن و حدیث، به زبان ساده.<br>🔑 یک کلید مشترک مدرسه برای همه — شاگرد کلید شخصی نمی‌خواهد.</p></div>
  <div class="tqai-note">⚠️ این جواب برای <b>یادگیری</b> است، <b>فتوا نیست</b>. برای فتوا و مسئلهٔ شخصی از مدیر مدرسه بپرسید.
  ${S.remaining!==null?`<br>پرسش ماندهٔ امروز: <b>${fa(S.remaining)}</b> از ${fa(S.limit)}`:''}</div>
  ${S.ready===false?`<div class="tqai-note">🌙 پرسش هنوز آماده نیست — مدیر مدرسه باید کلید Gemini را داخل برنامه بگذارد.</div>`:''}
- ${mgr?`<div class="tqai-key"><b>🔑 کلید Gemini — فقط مدیر مدرسه / ادمین</b>
-  <p style="font-size:13px;line-height:1.9;color:#cfe0d2">کلید را همین‌جا بچسپانید. کلید رمزگذاری می‌شود و هیچ شاگردی آن را نمی‌بیند. در چت نفرستید.</p>
-  <input id="tqAiKey" type="password" autocomplete="off" placeholder="AIza…">
-  <button id="tqAiSaveKey">ذخیرهٔ کلید ✓</button>
-  ${S.ready?'<button id="tqAiRemoveKey" class="ghost">حذف کلید</button>':''}
-  <p style="font-size:13px;line-height:1.9;color:#cfe0d2;margin:12px 0 0">حد عادلانهٔ هر شاگرد در روز (۱ تا ۱۰۰):</p>
-  <input id="tqAiLimit" type="number" min="1" max="100" value="${S.limit}" style="direction:ltr;text-align:center">
-  <button id="tqAiSaveLimit" class="ghost">ذخیرهٔ حد ✓</button></div>`:''}
  <div class="tqai-chips">
   <button data-q="معنای سورهٔ فاتحه به زبان ساده چیست؟">معنای فاتحه</button>
   <button data-q="فضیلت نماز جماعت با حدیث صحیح چیست؟">فضیلت نماز جماعت</button>
@@ -74,6 +84,8 @@ function render(el){
   try{await navigator.clipboard.writeText(text);toast('کاپی شد 📋');}catch(e){}});
  const clear=el.querySelector('#tqAiClear');
  if(clear)clear.onclick=()=>{saveHist([]);render(el);};
+ const goP=el.querySelector('#tqAiGoProfile');if(goP)goP.onclick=()=>{if(window.openChat)openChat();};
+ const goS=el.querySelector('#tqAiSignIn');if(goS)goS.onclick=()=>{if(window.openChat)openChat();};
  const save=el.querySelector('#tqAiSaveKey');
  if(save)save.onclick=async()=>{
   const key=el.querySelector('#tqAiKey').value.trim();
@@ -123,9 +135,10 @@ async function ask(el){
 }
 window.tqAiRender=async function(el){
  render(el);
- if(!token()){S.ready=null;return;}
+ if(!token()){S.ready=null;S.loaded=true;render(el);return;}
  try{const{status,j}=await api({action:'status'},15000);
-  if(status===200){S.ready=!!j.ready;S.role=j.role||'member';S.remaining=j.remaining;if(j.limit)S.limit=j.limit;render(el);}
- }catch(e){/* weak net: keep honest unknown state */}
+  if(status===200){S.ready=!!j.ready;S.role=j.role||'member';S.remaining=j.remaining;if(j.limit)S.limit=j.limit;S.loaded=true;render(el);}
+  else if(status===401){S.loaded=true;render(el);}
+ }catch(e){S.loaded=true;render(el);/* weak net: show claim road, not blank */}
 };
 })();
