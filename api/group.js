@@ -6,11 +6,22 @@ async function sql(q,p=[]){const u=DB();if(!u)throw Object.assign(new Error('db-
  const r=await fetch('https://'+host+'/sql',{method:'POST',headers:{'Neon-Connection-String':url.toString(),'Content-Type':'application/json'},body:JSON.stringify({query:q,params:p})});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('db '+r.status+' '+String(j.message||j.error||'').slice(0,200));return j.rows||[];}
 let ready=false;
+async function schema30(){
+ await sql(`CREATE TABLE IF NOT EXISTS tq_p2p_hidden(user_id BIGINT NOT NULL,msg_id BIGINT NOT NULL,PRIMARY KEY(user_id,msg_id))`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_dm_hidden(user_id BIGINT NOT NULL,msg_id BIGINT NOT NULL,PRIMARY KEY(user_id,msg_id))`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_voice_calls(id BIGSERIAL PRIMARY KEY,caller BIGINT NOT NULL,callee BIGINT NOT NULL,status TEXT DEFAULT 'ringing',created_at TIMESTAMPTZ DEFAULT now(),answered_at TIMESTAMPTZ,ended_at TIMESTAMPTZ)`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_voice_signals(id BIGSERIAL PRIMARY KEY,call_id BIGINT NOT NULL,from_user BIGINT NOT NULL,to_user BIGINT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_voice_callee ON tq_voice_calls(callee,status,created_at DESC)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_voice_sig ON tq_voice_signals(call_id,to_user,id)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_p2p_msg_upd ON tq_p2p_messages(thread_id,updated_at)`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_dm_msg_upd ON tq_dm_messages(thread_id,updated_at)`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','30') ON CONFLICT(k) DO UPDATE SET v='30'`);}
 async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='29'){ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='30'){ready=true;return;}
+  if(v[0]&&v[0].v==='29'){await schema30();ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -84,7 +95,7 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_acks(parent_id BIGINT NOT NULL,student_id BIGINT NOT NULL,day TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(parent_id,student_id,day))`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_days_user ON tq_hifz_days(user_id,day DESC)`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_family_student ON tq_family_links(student_id)`);
- await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','29') ON CONFLICT(k) DO UPDATE SET v='29'`);
+ await schema30();
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -115,25 +126,48 @@ const MANAGER_CODE_HASH='b1c8475c0587e6f8f6d6e4bb5de90eb6f4f5507e20a40da90be73a1
 const verifyManagerCode=c=>{c=String(c||'').trim().toUpperCase();return c.length>=8&&crypto.timingSafeEqual(Buffer.from(hash(c)),Buffer.from(MANAGER_CODE_HASH));};
 async function isAdminId(uid){return (await sql(`SELECT 1 FROM tq_channel_admins WHERE user_id=$1`,[uid])).length>0;}
 async function roleFor(me){const oid=await ownerId(me);if(oid&&+oid===+me.id)return'manager';return await isAdminId(me.id)?'admin':'member';}
+let _oidCache={v:null,at:0};
 async function ownerId(me){
+ if(Date.now()-_oidCache.at<30000)return _oidCache.v;
  const envEmail=(process.env.TAFHIM_OWNER_EMAIL||'').trim().toLowerCase();
  if(envEmail){const r=await sql(`SELECT id FROM tq_users WHERE email=$1`,[envEmail]);
   if(r[0]){await sql(`INSERT INTO tq_settings(k,v) VALUES('owner_user_id',$1) ON CONFLICT(k) DO UPDATE SET v=$1`,[String(r[0].id)]);return +r[0].id;}}
  const r=await sql(`SELECT v FROM tq_settings WHERE k='owner_user_id'`);
- return r[0]?+r[0].v:null;}
+ _oidCache={v:r[0]?+r[0].v:null,at:Date.now()};return _oidCache.v;}
 async function dmThreadFor(uid){let t=(await sql(`SELECT * FROM tq_dm_threads WHERE user_id=$1`,[uid]))[0];
  if(!t)t=(await sql(`INSERT INTO tq_dm_threads(user_id) VALUES($1) ON CONFLICT(user_id) DO UPDATE SET updated_at=tq_dm_threads.updated_at RETURNING *`,[uid]))[0];
  return t;}
-async function dmMessages(tid){return sql(`SELECT m.*,u.name sender_name,u.username sender_username,u.avatar sender_avatar,
- COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_dm_reactions WHERE msg_id=m.id),'[]') reactions
- FROM tq_dm_messages m JOIN tq_users u ON u.id=m.sender WHERE m.thread_id=$1 ORDER BY m.id LIMIT 200`,[tid]);}
+const MSG_COLS=`m.id,m.thread_id,m.sender,m.body,m.kind,m.meta,m.reply_to,m.edited,m.deleted,m.cid,m.created_at,m.updated_at,u.name sender_name`;
+async function dmMessages(tid,meId,after,since){
+ const base=`SELECT ${MSG_COLS},m.from_owner,
+  COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_dm_reactions WHERE msg_id=m.id),'[]') reactions
+  FROM tq_dm_messages m JOIN tq_users u ON u.id=m.sender
+  WHERE m.thread_id=$1 AND m.id NOT IN (SELECT msg_id FROM tq_dm_hidden WHERE user_id=$2)`;
+ if(after){const[messages,changes]=await Promise.all([
+   sql(base+` AND m.id>$3 ORDER BY m.id LIMIT 100`,[tid,meId,after]),
+   sql(base+` AND m.id<=$3 AND m.updated_at>$4 ORDER BY m.updated_at LIMIT 60`,[tid,meId,after,since||new Date(Date.now()-15000).toISOString()])]);
+  return{messages,changes};}
+ const rows=await sql(base+` ORDER BY m.id DESC LIMIT 60`,[tid,meId]);
+ return{messages:rows.reverse(),changes:[]};}
 async function p2pThread(meId,otherId){const a=Math.min(+meId,+otherId),b=Math.max(+meId,+otherId);
  let t=(await sql(`SELECT * FROM tq_p2p_threads WHERE user_a=$1 AND user_b=$2`,[a,b]))[0];
  if(!t)t=(await sql(`INSERT INTO tq_p2p_threads(user_a,user_b) VALUES($1,$2) ON CONFLICT(user_a,user_b) DO UPDATE SET updated_at=tq_p2p_threads.updated_at RETURNING *`,[a,b]))[0];
  return t;}
-async function p2pMessages(tid){return sql(`SELECT m.*,u.name sender_name,u.username sender_username,u.avatar sender_avatar,
- COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_p2p_reactions WHERE msg_id=m.id),'[]') reactions
- FROM tq_p2p_messages m JOIN tq_users u ON u.id=m.sender WHERE m.thread_id=$1 ORDER BY m.id LIMIT 200`,[tid]);}
+async function p2pMessages(tid,meId,after,since){
+ const base=`SELECT ${MSG_COLS},
+  COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_p2p_reactions WHERE msg_id=m.id),'[]') reactions
+  FROM tq_p2p_messages m JOIN tq_users u ON u.id=m.sender
+  WHERE m.thread_id=$1 AND m.id NOT IN (SELECT msg_id FROM tq_p2p_hidden WHERE user_id=$2)`;
+ if(after){const[messages,changes]=await Promise.all([
+   sql(base+` AND m.id>$3 ORDER BY m.id LIMIT 100`,[tid,meId,after]),
+   sql(base+` AND m.id<=$3 AND m.updated_at>$4 ORDER BY m.updated_at LIMIT 60`,[tid,meId,after,since||new Date(Date.now()-15000).toISOString()])]);
+  return{messages,changes};}
+ const rows=await sql(base+` ORDER BY m.id DESC LIMIT 60`,[tid,meId]);
+ return{messages:rows.reverse(),changes:[]};}
+async function incomingCallFor(me){try{const r=await sql(`SELECT c.id,c.caller,c.created_at,u.name caller_name,u.username caller_username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END caller_avatar
+ FROM tq_voice_calls c JOIN tq_users u ON u.id=c.caller
+ WHERE c.callee=$1 AND c.status='ringing' AND c.created_at>now()-interval '45 seconds' ORDER BY c.id DESC LIMIT 1`,[me.id]);
+ return r[0]||null;}catch(e){return null;}}
 async function verifyPassword(uid,pw){const r=(await sql(`SELECT pass,salt FROM tq_users WHERE id=$1`,[uid]))[0];
  if(!r||!pw)return false;const h=passHash(String(pw),r.salt);
  return h.length===r.pass.length&&crypto.timingSafeEqual(Buffer.from(h),Buffer.from(r.pass));}
@@ -148,7 +182,7 @@ async function verifyOwnerCode(code){code=String(code||'').trim().toUpperCase();
 
 // v25 speed: one 'home' request returns groups + owner + directs together,
 // queries in parallel, instead of 4 sequential phone round-trips.
-async function groupsFor(me){return sql(`SELECT g.id,g.name,g.owner,g.invite,g.description,g.photo,m.role,(SELECT count(*)::int FROM tq_members WHERE group_id=g.id) members,
+async function groupsFor(me){return sql(`SELECT g.id,g.name,g.owner,g.invite,g.description,CASE WHEN length(COALESCE(g.photo,''))<24000 THEN g.photo ELSE NULL END photo,m.role,(SELECT count(*)::int FROM tq_members WHERE group_id=g.id) members,
    (SELECT count(*)::int FROM tq_members mm JOIN tq_users uu ON uu.id=mm.user_id WHERE mm.group_id=g.id AND uu.last_seen>now()-interval '45 seconds') online_count,
    (SELECT body FROM tq_messages WHERE group_id=g.id AND NOT deleted AND kind IN ('text','system') ORDER BY id DESC LIMIT 1) last_body,
    (SELECT kind FROM tq_messages WHERE group_id=g.id AND NOT deleted ORDER BY id DESC LIMIT 1) last_kind,
@@ -185,19 +219,18 @@ async function channelRow(){return (await sql(`SELECT * FROM tq_channel WHERE id
 async function channelCanPost(me){const oid=await ownerId(me);
  if(oid&&+oid===+me.id)return true;
  return (await sql(`SELECT 1 FROM tq_channel_admins WHERE user_id=$1`,[me.id])).length>0;}
-async function channelInfoFor(me){
- const ch=await channelRow();const oid=await ownerId(me);
- // Seed welcome ONLY if owner account exists to author it; never fake posts.
- if(oid){const n=(await sql(`SELECT count(*)::int c FROM tq_channel_posts`))[0].c;
+async function channelInfoFor(me,light){
+ const[ch,oid]=await Promise.all([channelRow(),ownerId(me)]);
+ if(oid&&!light){const n=(await sql(`SELECT count(*)::int c FROM tq_channel_posts`))[0].c;
   if(!n)await sql(`INSERT INTO tq_channel_posts(author,body,cid,pinned) VALUES($1,$2,'welcome-1',true) ON CONFLICT(author,cid) WHERE cid IS NOT NULL DO NOTHING`,
    [oid,'السلام علیکم و رحمت الله 🌙\nبه کانال رسمی دارالحفاظ تفهیم القرآن خوش آمدید.\nاعلان‌ها و درس‌های کوتاه این‌جا نشر می‌شود.']).catch(()=>{});}
  const[subRows,subsRows,lastRows,admin]=await Promise.all([
-  sql(`SELECT * FROM tq_channel_subs WHERE user_id=$1`,[me.id]),
+  sql(`SELECT *,(SELECT count(*)::int FROM tq_channel_posts WHERE NOT deleted AND id>last_read) unread_c FROM tq_channel_subs WHERE user_id=$1`,[me.id]),
   sql(`SELECT count(*)::int c FROM tq_channel_subs`),
-  sql(`SELECT id,body,photo,created_at FROM tq_channel_posts WHERE NOT deleted ORDER BY id DESC LIMIT 1`),
+  sql(`SELECT id,body,created_at FROM tq_channel_posts WHERE NOT deleted ORDER BY id DESC LIMIT 1`),
   isAdminId(me.id)]);
  const sub=subRows[0]||null,subs=subsRows[0].c,last=lastRows[0]||null;
- const unread=sub?(await sql(`SELECT count(*)::int c FROM tq_channel_posts WHERE NOT deleted AND id>$1`,[sub.last_read||0]))[0].c:0;
+ const unread=sub?(sub.unread_c||0):0;
  const isOwner=!!(oid&&+oid===+me.id);
  return{id:1,handle:ch.handle,name:ch.name,bio:ch.bio||'',photo:ch.photo||null,subscribers:subs,
   joined:!!sub,muted:!!(sub&&sub.muted),unread,can_post:isOwner||admin,
@@ -205,7 +238,7 @@ async function channelInfoFor(me){
   last_body:last?(last.body||'📷 Photo'):'',last_at:last?last.created_at:null,last_post_id:last?last.id:null};}
 async function channelPosts(me,limit){
  const posts=await sql(`SELECT p.id,p.author,p.body,p.photo,p.pinned,p.edited,p.created_at,p.updated_at,
-  u.name author_name,u.avatar author_avatar,
+  u.name author_name,
   (SELECT count(*)::int FROM tq_channel_views WHERE post_id=p.id) views,
   COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_channel_reactions WHERE post_id=p.id),'[]') reactions
   FROM tq_channel_posts p JOIN tq_users u ON u.id=p.author WHERE NOT p.deleted ORDER BY p.id DESC LIMIT $1`,[limit||50]);
@@ -342,9 +375,9 @@ module.exports=async(req,res)=>{
   const me=await auth(req);if(!me)return res.status(401).json({error:'login'});
   if(a==='me')return res.json({user:me});
   if(a==='home'){sql(`UPDATE tq_sessions SET expires=now()+interval '60 days' WHERE th=$1 AND expires<now()+interval '30 days'`,[hash((req.headers.authorization||'').slice(7))]).catch(()=>{});
-   const[groups,owner,directs,channel]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me),channelInfoFor(me)]);
+   const[groups,owner,directs,channel,incoming_call]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me),channelInfoFor(me,true),incomingCallFor(me)]);
    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
-   me.role=owner.role;return res.json({user:me,groups,owner,directs,channel});}
+   me.role=owner.role;return res.json({user:me,groups,owner,directs,channel,incoming_call});}
   if(a==='logout'){await sql(`DELETE FROM tq_sessions WHERE th=$1`,[hash((req.headers.authorization||'').slice(7))]);return res.json({ok:1});}
 
 
@@ -522,6 +555,10 @@ module.exports=async(req,res)=>{
    await sql(`DELETE FROM tq_hifz_days WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_hifz_pages WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_hifz_profiles WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_p2p_hidden WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_dm_hidden WHERE user_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_voice_signals WHERE from_user=$1 OR to_user=$1`,[uid]);
+   await sql(`DELETE FROM tq_voice_calls WHERE caller=$1 OR callee=$1`,[uid]);
    await sql(`DELETE FROM tq_sessions WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_users WHERE id=$1`,[uid]);
    return res.json({ok:1,deleted:true});}
@@ -548,7 +585,7 @@ module.exports=async(req,res)=>{
    if(q.length<2)return res.json({users:[]});
    const oidS=await ownerId(me);
    const like=q.replace(/[\\%_]/g,'\\$&');
-   const users=await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users
+   const users=await sql(`SELECT id,name,username,CASE WHEN length(COALESCE(avatar,''))<24000 THEN avatar ELSE NULL END avatar,bio,last_seen FROM tq_users
     WHERE username IS NOT NULL AND id<>$3 AND (lower(username) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $2 ESCAPE '\\') ORDER BY (lower(username)=$4) DESC,username LIMIT 20`,[like+'%','%'+like+'%',me.id,q]);
    return res.json({users:users.map(u=>({...pubUser(u),is_owner:!!oidS&&+u.id===+oidS}))});}
   if(a==='get_profile'){const ident=cleanUsername(b.username||'');
@@ -674,13 +711,17 @@ module.exports=async(req,res)=>{
    else if(!isOwner)thread=await dmThreadFor(me.id);
    if(a==='dm_thread'){if(isOwner&&!thread)return res.status(400).json({error:'use-inbox'});
     if(!thread)return res.status(404).json({error:'thread'});
-    const messages=await dmMessages(thread.id);
-    const other=isOwner?(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[thread.user_id]))[0]
-      :(oid?(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[oid]))[0]:null);
-    const last=messages.at(-1)?.id||0;
-    await sql(`INSERT INTO tq_dm_seen(thread_id,who,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,who) DO UPDATE SET last_id=GREATEST(tq_dm_seen.last_id,$3)`,[thread.id,isOwner?'owner':'user',last]);
-    const seen=await sql(`SELECT who,last_id,typing_until FROM tq_dm_seen WHERE thread_id=$1`,[thread.id]);
-    return res.json({thread_id:thread.id,messages,other,seen,self_thread:+thread.user_id===+me.id,handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:!!isOwner});}
+    const after=+b.after||0;
+    const[{messages,changes},otherRows,incoming_call]=await Promise.all([
+      dmMessages(thread.id,me.id,after,b.since),
+      after?Promise.resolve(null):sql(`SELECT id,name,username,CASE WHEN length(COALESCE(avatar,''))<24000 THEN avatar ELSE NULL END avatar,bio,last_seen FROM tq_users WHERE id=$1`,[isOwner?thread.user_id:oid]),
+      incomingCallFor(me)]);
+    const other=otherRows?(otherRows[0]||null):undefined;
+    const last=Math.max(after,messages.at(-1)?.id||0);
+    const[seen]=await Promise.all([
+      sql(`SELECT who,last_id,typing_until FROM tq_dm_seen WHERE thread_id=$1`,[thread.id]),
+      last?sql(`INSERT INTO tq_dm_seen(thread_id,who,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,who) DO UPDATE SET last_id=GREATEST(tq_dm_seen.last_id,$3)`,[thread.id,isOwner?'owner':'user',last]):Promise.resolve([])]);
+    return res.json({thread_id:thread.id,messages,changes,other,seen,incoming_call,now:new Date().toISOString(),self_thread:+thread.user_id===+me.id,handle:OWNER_HANDLE,owner_name:OWNER_NAME,claimed:!!oid,is_owner:!!isOwner});}
    if(a==='dm_send'){if(!rate('dmsend'+me.id,60,60000))return res.status(429).json({error:'slow'});
     if(!thread)return res.status(400).json({error:'thread'});
     // Self-thread edge: owner claimed on the same account he asked from.
@@ -690,15 +731,13 @@ module.exports=async(req,res)=>{
     const kind=['text','photo','voice','video','file'].includes(b.kind)?b.kind:'text';
     const body=kind==='text'?esc(b.body).trim():String(b.body||'').slice(0,700000);
     if(!body)return res.status(400).json({error:'empty'});
-    let replyTo=null;
-    if(b.reply_to){const rp=(await sql(`SELECT id FROM tq_dm_messages WHERE id=$1 AND thread_id=$2`,[+b.reply_to,thread.id]))[0];if(rp)replyTo=rp.id;}
+    let replyTo=b.reply_to?+b.reply_to:null;
     const m=(await sql(`INSERT INTO tq_dm_messages(thread_id,sender,from_owner,body,cid,kind,meta,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
      ON CONFLICT(sender,cid) WHERE cid IS NOT NULL DO UPDATE SET body=tq_dm_messages.body RETURNING *`,
      [thread.id,me.id,!!isOwner,body,String(b.cid||crypto.randomUUID()),kind,esc(b.meta).slice(0,300),replyTo]))[0];
     m.reactions=[];
     await sql(`UPDATE tq_dm_threads SET updated_at=now() WHERE id=$1`,[thread.id]);
-    await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);
-    m.sender_name=me.name;m.sender_avatar=me.avatar;
+    m.sender_name=me.name;
     return res.json({message:m,thread_id:thread.id});}
    if(a==='dm_seen'){if(!thread)return res.status(404).json({error:'thread'});
     await sql(`INSERT INTO tq_dm_seen(thread_id,who,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,who) DO UPDATE SET last_id=GREATEST(tq_dm_seen.last_id,$3)`,[thread.id,isOwner?'owner':'user',+b.last_id||0]);
@@ -711,8 +750,10 @@ module.exports=async(req,res)=>{
     await sql(`UPDATE tq_dm_messages SET body=$1,edited=true,updated_at=now() WHERE id=$2 AND thread_id=$3 AND sender=$4 AND kind='text' AND NOT deleted`,[esc(b.body),+b.id,thread.id,me.id]);
     return res.json({ok:1});}
    if(a==='dm_delete'){if(!thread)return res.status(404).json({error:'thread'});
-    await sql(`UPDATE tq_dm_messages SET deleted=true,body='',updated_at=now() WHERE id=$1 AND thread_id=$2 AND sender=$3`,[+b.id,thread.id,me.id]);
-    return res.json({ok:1});}
+    if(b.mode==='me'){await sql(`INSERT INTO tq_dm_hidden(user_id,msg_id) SELECT $1,id FROM tq_dm_messages WHERE id=$2 AND thread_id=$3 ON CONFLICT DO NOTHING`,[me.id,+b.id,thread.id]);return res.json({ok:1,mode:'me'});}
+    const r=await sql(`UPDATE tq_dm_messages SET deleted=true,body='',updated_at=now() WHERE id=$1 AND thread_id=$2 AND sender=$3 AND created_at>now()-interval '48 hours' RETURNING id`,[+b.id,thread.id,me.id]);
+    if(!r.length)return res.status(403).json({error:'delete-window'});
+    return res.json({ok:1,mode:'both'});}
    if(a==='dm_react'){if(!thread)return res.status(404).json({error:'thread'});
     const msg=(await sql(`SELECT id FROM tq_dm_messages WHERE id=$1 AND thread_id=$2 AND NOT deleted`,[+b.id,thread.id]))[0];
     if(!msg)return res.status(404).json({error:'message'});
@@ -732,14 +773,16 @@ module.exports=async(req,res)=>{
    const info=await channelInfoFor(me);
    if(a==='channel_info')return res.json({channel:info});
    if(a==='channel_open'||a==='channel_poll'){
-    const posts=await channelPosts(me,50);
-    // Unique views: one per signed-in user per post.
-    for(const p of posts)await sql(`INSERT INTO tq_channel_views(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,[p.id,me.id]).catch(()=>{});
-    const fresh=await channelPosts(me,50);
-    const maxId=fresh.length?fresh[fresh.length-1].id:0;
-    if(info.joined)await sql(`UPDATE tq_channel_subs SET last_read=GREATEST(last_read,$1) WHERE user_id=$2`,[maxId,me.id]);
-    const admins=await sql(`SELECT u.id,u.name,u.username,u.avatar FROM tq_channel_admins ca JOIN tq_users u ON u.id=ca.user_id ORDER BY ca.added_at`);
-    return res.json({channel:{...info,unread:0},posts:fresh,admins});}
+    const after=+b.after||0;
+    const[posts,admins,incoming_call]=await Promise.all([channelPosts(me,50),
+      sql(`SELECT u.id,u.name,u.username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END avatar FROM tq_channel_admins ca JOIN tq_users u ON u.id=ca.user_id ORDER BY ca.added_at`),
+      incomingCallFor(me)]);
+    const maxId=posts.length?posts[posts.length-1].id:0;
+    await Promise.all([
+      sql(`INSERT INTO tq_channel_views(post_id,user_id) SELECT id,$1 FROM tq_channel_posts WHERE NOT deleted ON CONFLICT DO NOTHING`,[me.id]).catch(()=>[]),
+      info.joined&&maxId?sql(`UPDATE tq_channel_subs SET last_read=GREATEST(last_read,$1) WHERE user_id=$2`,[maxId,me.id]):Promise.resolve([])]);
+    const out=after?posts.filter(x=>+x.id>after||new Date(x.updated_at)>new Date(b.since||0)):posts;
+    return res.json({channel:{...info,unread:0},posts:out,admins,incoming_call,now:new Date().toISOString()});}
    if(a==='channel_join'){await sql(`INSERT INTO tq_channel_subs(user_id,last_read) VALUES($1,COALESCE((SELECT max(id) FROM tq_channel_posts),0)) ON CONFLICT(user_id) DO NOTHING`,[me.id]);
     return res.json({ok:1,channel:await channelInfoFor(me)});}
    if(a==='channel_leave'){await sql(`DELETE FROM tq_channel_subs WHERE user_id=$1`,[me.id]);
@@ -772,6 +815,7 @@ module.exports=async(req,res)=>{
     const ex=await sql(`SELECT emoji FROM tq_channel_reactions WHERE post_id=$1 AND user_id=$2`,[post.id,me.id]);
     if(ex[0]?.emoji===e)await sql(`DELETE FROM tq_channel_reactions WHERE post_id=$1 AND user_id=$2`,[post.id,me.id]);
     else await sql(`INSERT INTO tq_channel_reactions(post_id,user_id,emoji) VALUES($1,$2,$3) ON CONFLICT(post_id,user_id) DO UPDATE SET emoji=$3`,[post.id,me.id,e]);
+    await sql(`UPDATE tq_channel_posts SET updated_at=now() WHERE id=$1`,[post.id]);
     return res.json({ok:1});}
    if(a==='channel_search'){const q='%'+esc(b.q).slice(0,80)+'%';
     const posts=await sql(`SELECT p.id,p.author,p.body,p.photo,p.pinned,p.edited,p.created_at,u.name author_name,
@@ -804,45 +848,80 @@ module.exports=async(req,res)=>{
     if(other)thread=await p2pThread(me.id,other.id);}
    if(!thread)return res.status(404).json({error:'thread'});
    const otherId=+thread.user_a===+me.id?+thread.user_b:+thread.user_a;
-   if(!other)other=(await sql(`SELECT id,name,username,avatar,bio,last_seen FROM tq_users WHERE id=$1`,[otherId]))[0]||null;
-   if(a==='p2p_thread'){const messages=await p2pMessages(thread.id);
-    const last=messages.at(-1)?.id||0;
-    await sql(`INSERT INTO tq_p2p_seen(thread_id,user_id,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,user_id) DO UPDATE SET last_id=GREATEST(tq_p2p_seen.last_id,$3)`,[thread.id,me.id,last]);
-    const seen=await sql(`SELECT user_id,last_id,typing_until FROM tq_p2p_seen WHERE thread_id=$1`,[thread.id]);
-    return res.json({thread_id:thread.id,messages,other:pubUser(other),seen});}
+   if(a==='p2p_thread'){const after=+b.after||0;
+    const[{messages,changes},otherRows,incoming_call]=await Promise.all([
+      p2pMessages(thread.id,me.id,after,b.since),
+      sql(`SELECT id,name,username,CASE WHEN length(COALESCE(avatar,''))<24000 THEN avatar ELSE NULL END avatar,bio,last_seen FROM tq_users WHERE id=$1`,[otherId]),
+      incomingCallFor(me)]);
+    other=otherRows[0]||null;
+    const last=Math.max(after,messages.at(-1)?.id||0);
+    const[seen]=await Promise.all([
+      sql(`SELECT user_id,last_id,typing_until FROM tq_p2p_seen WHERE thread_id=$1`,[thread.id]),
+      last?sql(`INSERT INTO tq_p2p_seen(thread_id,user_id,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,user_id) DO UPDATE SET last_id=GREATEST(tq_p2p_seen.last_id,$3)`,[thread.id,me.id,last]):Promise.resolve([])]);
+    return res.json({thread_id:thread.id,messages,changes,other:pubUser(other),seen,incoming_call,now:new Date().toISOString()});}
    if(a==='p2p_send'){if(!rate('p2psend'+me.id,60,60000))return res.status(429).json({error:'slow'});
     const bl=await sql(`SELECT 1 FROM tq_blocks WHERE user_id=$1 AND blocked=$2`,[otherId,me.id]);
     if(bl.length)return res.status(403).json({error:'blocked'});
     const kind=['text','photo','voice','video','file'].includes(b.kind)?b.kind:'text';
     const body=kind==='text'?esc(b.body).trim():String(b.body||'').slice(0,700000);
     if(!body)return res.status(400).json({error:'empty'});
-    let replyTo=null;
-    if(b.reply_to){const rp=(await sql(`SELECT id FROM tq_p2p_messages WHERE id=$1 AND thread_id=$2`,[+b.reply_to,thread.id]))[0];if(rp)replyTo=rp.id;}
+    let replyTo=b.reply_to?+b.reply_to:null;
     const m=(await sql(`INSERT INTO tq_p2p_messages(thread_id,sender,body,kind,meta,reply_to,cid) VALUES($1,$2,$3,$4,$5,$6,$7)
      ON CONFLICT(sender,cid) WHERE cid IS NOT NULL DO UPDATE SET body=tq_p2p_messages.body RETURNING *`,
      [thread.id,me.id,body,kind,esc(b.meta).slice(0,300),replyTo,String(b.cid||crypto.randomUUID())]))[0];
-    m.sender_name=me.name;m.sender_avatar=me.avatar;m.reactions=[];
+    m.sender_name=me.name;m.reactions=[];
     await sql(`UPDATE tq_p2p_threads SET updated_at=now() WHERE id=$1`,[thread.id]);
-    await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);
-    return res.json({message:m,thread_id:thread.id,other:pubUser(other)});}
+    return res.json({message:m,thread_id:thread.id});}
    if(a==='p2p_typing'){await sql(`INSERT INTO tq_p2p_seen(thread_id,user_id,typing_until) VALUES($1,$2,now()+interval '6 seconds')
      ON CONFLICT(thread_id,user_id) DO UPDATE SET typing_until=now()+interval '6 seconds'`,[thread.id,me.id]);return res.json({ok:1});}
    if(a==='p2p_seen'){await sql(`INSERT INTO tq_p2p_seen(thread_id,user_id,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,user_id) DO UPDATE SET last_id=GREATEST(tq_p2p_seen.last_id,$3)`,[thread.id,me.id,+b.last_id||0]);return res.json({ok:1});}
    if(a==='p2p_edit'){await sql(`UPDATE tq_p2p_messages SET body=$1,edited=true,updated_at=now() WHERE id=$2 AND thread_id=$3 AND sender=$4 AND kind='text' AND NOT deleted`,[esc(b.body),+b.id,thread.id,me.id]);return res.json({ok:1});}
-   if(a==='p2p_delete'){await sql(`UPDATE tq_p2p_messages SET deleted=true,body='',updated_at=now() WHERE id=$1 AND thread_id=$2 AND sender=$3`,[+b.id,thread.id,me.id]);return res.json({ok:1});}
+   if(a==='p2p_delete'){
+    if(b.mode==='me'){await sql(`INSERT INTO tq_p2p_hidden(user_id,msg_id) SELECT $1,id FROM tq_p2p_messages WHERE id=$2 AND thread_id=$3 ON CONFLICT DO NOTHING`,[me.id,+b.id,thread.id]);return res.json({ok:1,mode:'me'});}
+    const r=await sql(`UPDATE tq_p2p_messages SET deleted=true,body='',updated_at=now() WHERE id=$1 AND thread_id=$2 AND sender=$3 AND created_at>now()-interval '48 hours' RETURNING id`,[+b.id,thread.id,me.id]);
+    if(!r.length)return res.status(403).json({error:'delete-window'});
+    return res.json({ok:1,mode:'both'});}
    if(a==='p2p_react'){const msg=(await sql(`SELECT id FROM tq_p2p_messages WHERE id=$1 AND thread_id=$2 AND NOT deleted`,[+b.id,thread.id]))[0];
     if(!msg)return res.status(404).json({error:'message'});
     const e=String(b.emoji||'❤️').slice(0,8);
     const ex=await sql(`SELECT emoji FROM tq_p2p_reactions WHERE msg_id=$1 AND user_id=$2`,[msg.id,me.id]);
     if(ex[0]?.emoji===e)await sql(`DELETE FROM tq_p2p_reactions WHERE msg_id=$1 AND user_id=$2`,[msg.id,me.id]);
     else await sql(`INSERT INTO tq_p2p_reactions(msg_id,user_id,emoji) VALUES($1,$2,$3) ON CONFLICT(msg_id,user_id) DO UPDATE SET emoji=$3`,[msg.id,me.id,e]);
+    await sql(`UPDATE tq_p2p_messages SET updated_at=now() WHERE id=$1`,[msg.id]);
     return res.json({ok:1});}
    if(a==='p2p_block'){await sql(`INSERT INTO tq_blocks(user_id,blocked) VALUES($1,$2) ON CONFLICT DO NOTHING`,[me.id,otherId]);return res.json({ok:1});}
    if(a==='p2p_report'){await sql(`INSERT INTO tq_reports(reporter,msg_id,reason) VALUES($1,$2,$3)`,[me.id,+b.id||null,esc(b.reason)]);return res.json({ok:1});}
    return res.status(400).json({error:'action'});}
+  if(a.startsWith('voice_')){
+   if(a==='voice_start'){const callee=+b.user_id;if(!callee||callee===+me.id)return res.status(400).json({error:'user'});
+    if(!rate('vcall'+me.id,10,60000))return res.status(429).json({error:'slow'});
+    const u=(await sql(`SELECT id,name,username,last_seen FROM tq_users WHERE id=$1`,[callee]))[0];
+    if(!u)return res.status(404).json({error:'no-user'});
+    const bl=await sql(`SELECT 1 FROM tq_blocks WHERE user_id=$1 AND blocked=$2`,[callee,me.id]);
+    if(bl.length)return res.status(403).json({error:'blocked'});
+    await sql(`UPDATE tq_voice_calls SET status='ended',ended_at=now() WHERE caller=$1 AND status IN ('ringing','active')`,[me.id]);
+    const c=(await sql(`INSERT INTO tq_voice_calls(caller,callee) VALUES($1,$2) RETURNING *`,[me.id,callee]))[0];
+    return res.json({call:c,callee:u});}
+   if(a==='voice_incoming')return res.json({incoming_call:await incomingCallFor(me)});
+   const call=(await sql(`SELECT * FROM tq_voice_calls WHERE id=$1 AND (caller=$2 OR callee=$2)`,[+b.call_id,me.id]))[0];
+   if(!call)return res.status(404).json({error:'call'});
+   const peer=+call.caller===+me.id?+call.callee:+call.caller;
+   if(a==='voice_poll'){const signals=await sql(`SELECT id,kind,payload,from_user,created_at FROM tq_voice_signals WHERE call_id=$1 AND to_user=$2 AND id>$3 ORDER BY id LIMIT 80`,[call.id,me.id,+b.after||0]);
+    let status=call.status;
+    if(status==='ringing'&&Date.now()-new Date(call.created_at)>45000){status='missed';await sql(`UPDATE tq_voice_calls SET status='missed',ended_at=now() WHERE id=$1 AND status='ringing'`,[call.id]);}
+    return res.json({call:{...call,status},signals});}
+   if(a==='voice_signal'){if(!['offer','answer','ice'].includes(b.kind))return res.status(400).json({error:'kind'});
+    const payload=String(b.payload||'');if(payload.length>60000)return res.status(413).json({error:'big'});
+    const r=(await sql(`INSERT INTO tq_voice_signals(call_id,from_user,to_user,kind,payload) VALUES($1,$2,$3,$4,$5) RETURNING id`,[call.id,me.id,peer,b.kind,payload]))[0];
+    return res.json({ok:1,id:r.id});}
+   if(a==='voice_answer'){if(+call.callee!==+me.id||call.status!=='ringing')return res.status(409).json({error:'call-state'});
+    await sql(`UPDATE tq_voice_calls SET status='active',answered_at=now() WHERE id=$1`,[call.id]);return res.json({ok:1,status:'active'});}
+   if(a==='voice_decline'){await sql(`UPDATE tq_voice_calls SET status='declined',ended_at=now() WHERE id=$1 AND status='ringing'`,[call.id]);return res.json({ok:1});}
+   if(a==='voice_end'){await sql(`UPDATE tq_voice_calls SET status=CASE WHEN status='ringing' THEN 'cancelled' ELSE 'ended' END,ended_at=now() WHERE id=$1 AND status IN ('ringing','active')`,[call.id]);return res.json({ok:1});}
+   return res.status(400).json({error:'action'});}
   const gid=+b.group_id;if(!gid)return res.status(400).json({error:'group'});
   const role=await member(gid,me.id);if(!role)return res.status(403).json({error:'not-member'});
-  if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.bio,u.last_seen,m.role,m.joined FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);
+  if(a==='members'){const members=await sql(`SELECT u.id,u.name,u.username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END avatar,u.bio,u.last_seen,m.role,m.joined FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.joined`,[gid]);
    const seen=await sql(`SELECT user_id,last_id,typing_until FROM tq_seen WHERE group_id=$1`,[gid]);
    const group=(await sql(`SELECT * FROM tq_groups WHERE id=$1`,[gid]))[0];
    const call=(await sql(`SELECT c.*,(SELECT json_agg(json_build_object('id',u.id,'name',u.name,'avatar',u.avatar)) FROM tq_call_members cm JOIN tq_users u ON u.id=cm.user_id WHERE cm.call_id=c.id AND cm.left_at IS NULL) participants FROM tq_calls c WHERE c.group_id=$1 AND c.active AND c.created_at>now()-interval '2 hours' ORDER BY c.id DESC LIMIT 1`,[gid]))[0]||null;
@@ -870,25 +949,25 @@ module.exports=async(req,res)=>{
     [gid,me.id,body,kind,b.reply_to||null,String(b.cid||crypto.randomUUID()),esc(b.meta).slice(0,300),!!b.forwarded]))[0];
    await sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]);return res.json({message:m});}
   if(a==='poll'){const after=+b.after||0;
-   const msgs=await sql(`SELECT m.*,u.name sender_name,u.avatar sender_avatar,
+   const msgs=await sql(`SELECT m.id,m.group_id,m.sender,m.body,m.kind,m.meta,m.reply_to,m.edited,m.deleted,m.pinned,m.forwarded,m.cid,m.created_at,m.updated_at,u.name sender_name,
     COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_reactions WHERE msg_id=m.id),'[]') reactions
     FROM tq_messages m JOIN tq_users u ON u.id=m.sender WHERE m.group_id=$1 AND m.id>$2
     AND m.sender NOT IN (SELECT blocked FROM tq_blocks WHERE user_id=$3) AND m.id NOT IN (SELECT msg_id FROM tq_hidden WHERE user_id=$3) ORDER BY m.id LIMIT 100`,[gid,after,me.id]);
    const seen=await sql(`SELECT user_id,last_id,typing_until FROM tq_seen WHERE group_id=$1`,[gid]);
    const since=b.since||new Date(Date.now()-10000).toISOString();
-   const changes=await sql(`SELECT m.id,m.group_id,m.sender,CASE WHEN m.kind='text' THEN m.body ELSE '' END body,m.kind,m.reply_to,m.edited,m.deleted,m.pinned,m.forwarded,m.meta,m.created_at,m.updated_at,u.name sender_name,u.avatar sender_avatar,
+   const changes=await sql(`SELECT m.id,m.group_id,m.sender,CASE WHEN m.kind='text' THEN m.body ELSE '' END body,m.kind,m.reply_to,m.edited,m.deleted,m.pinned,m.forwarded,m.meta,m.created_at,m.updated_at,u.name sender_name,
     COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_reactions WHERE msg_id=m.id),'[]') reactions
     FROM tq_messages m JOIN tq_users u ON u.id=m.sender WHERE m.group_id=$1 AND m.updated_at>$2 AND m.id<=$3 ORDER BY m.updated_at LIMIT 60`,[gid,since,after]);
-   const members=await sql(`SELECT u.id,u.name,u.username,u.avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1`,[gid]);
+   const members=await sql(`SELECT u.id,u.name,u.username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1`,[gid]);
    const call=(await sql(`SELECT c.*,(SELECT json_agg(json_build_object('id',u.id,'name',u.name,'avatar',u.avatar)) FROM tq_call_members cm JOIN tq_users u ON u.id=cm.user_id WHERE cm.call_id=c.id AND cm.left_at IS NULL) participants FROM tq_calls c WHERE c.group_id=$1 AND c.active AND c.created_at>now()-interval '2 hours' ORDER BY c.id DESC LIMIT 1`,[gid]))[0]||null;
    return res.json({messages:msgs,seen,changes,members,call,now:new Date().toISOString()});}
-  if(a==='history'){const msgs=await sql(`SELECT m.*,u.name sender_name,u.avatar sender_avatar,
+  if(a==='history'){const msgs=await sql(`SELECT m.id,m.group_id,m.sender,m.body,m.kind,m.meta,m.reply_to,m.edited,m.deleted,m.pinned,m.forwarded,m.cid,m.created_at,m.updated_at,u.name sender_name,
     COALESCE((SELECT json_agg(json_build_object('emoji',emoji,'user_id',user_id)) FROM tq_reactions WHERE msg_id=m.id),'[]') reactions
     FROM tq_messages m JOIN tq_users u ON u.id=m.sender WHERE m.group_id=$1
-    AND m.sender NOT IN (SELECT blocked FROM tq_blocks WHERE user_id=$2) AND m.id NOT IN (SELECT msg_id FROM tq_hidden WHERE user_id=$2) ORDER BY m.id DESC LIMIT 100`,[gid,me.id]);
+    AND m.sender NOT IN (SELECT blocked FROM tq_blocks WHERE user_id=$2) AND m.id NOT IN (SELECT msg_id FROM tq_hidden WHERE user_id=$2) ORDER BY m.id DESC LIMIT 60`,[gid,me.id]);
    return res.json({messages:msgs.reverse()});}
   if(a==='edit'){await sql(`UPDATE tq_messages SET body=$1,edited=true,updated_at=now() WHERE id=$2 AND sender=$3 AND group_id=$4 AND kind='text'`,[esc(b.body),+b.id,me.id,gid]);return res.json({ok:1});}
-  if(a==='delete'){await sql(`UPDATE tq_messages SET deleted=true,body='',pinned=false,updated_at=now() WHERE id=$1 AND group_id=$2 AND (sender=$3 OR $4='admin')`,[+b.id,gid,me.id,role]);return res.json({ok:1});}
+  if(a==='delete'){const r=await sql(`UPDATE tq_messages SET deleted=true,body='',pinned=false,updated_at=now() WHERE id=$1 AND group_id=$2 AND ((sender=$3 AND created_at>now()-interval '48 hours') OR $4='admin') RETURNING id`,[+b.id,gid,me.id,role]);if(!r.length)return res.status(403).json({error:'delete-window'});return res.json({ok:1,mode:'both'});}
   if(a==='react'){const e=String(b.emoji||'❤️').slice(0,8);await sql(`UPDATE tq_messages SET updated_at=now() WHERE id=$1 AND group_id=$2`,[+b.id,gid]);
    const ex=await sql(`SELECT emoji FROM tq_reactions WHERE msg_id=$1 AND user_id=$2`,[+b.id,me.id]);
    if(ex[0]?.emoji===e)await sql(`DELETE FROM tq_reactions WHERE msg_id=$1 AND user_id=$2`,[+b.id,me.id]);
@@ -900,7 +979,7 @@ module.exports=async(req,res)=>{
    await sql(`UPDATE tq_messages SET pinned=$1,updated_at=now() WHERE id=$2 AND group_id=$3 AND NOT deleted`,[!!b.pinned,+b.id,gid]);return res.json({ok:1});}
   if(a==='delete_me'){await sql(`INSERT INTO tq_hidden(user_id,msg_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,[me.id,+b.id]);return res.json({ok:1});}
   if(a==='search'){const q='%'+esc(b.q).slice(0,80)+'%';
-   const msgs=await sql(`SELECT m.*,u.name sender_name,u.avatar sender_avatar,'[]'::json reactions FROM tq_messages m JOIN tq_users u ON u.id=m.sender
+   const msgs=await sql(`SELECT m.id,m.group_id,m.sender,m.body,m.kind,m.meta,m.reply_to,m.edited,m.deleted,m.created_at,m.updated_at,u.name sender_name,'[]'::json reactions FROM tq_messages m JOIN tq_users u ON u.id=m.sender
    WHERE m.group_id=$1 AND m.kind='text' AND NOT m.deleted AND m.body ILIKE $2 ORDER BY m.id DESC LIMIT 50`,[gid,q]);
    return res.json({messages:msgs.reverse()});}
   if(a==='forward'){const target=+b.target_group_id;if(!target||!(await member(target,me.id)))return res.status(403).json({error:'not-member'});

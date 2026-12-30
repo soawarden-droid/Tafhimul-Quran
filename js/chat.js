@@ -14,7 +14,7 @@ const S = {
   reply: null, edit: null, drafts: {}, searchQ: '', searchUsers: [], searchState: '', homeError: null,
   authMode: 'register', pendingManager: false, suppressPop: 0,
   pollT: null, heartT: null, rec: null, chPhoto: null, sheetOpen: false,
-  typingSent: 0, listSig: '', msgSig: ''
+  typingSent: 0, listSig: '', msgSig: '', streamCtl: null, streamLive: false, streamFails: 0, streamScope: '', tickBusy: false, call: null, incomingShown: 0
 };
 /* v57 session persist: token lives in localStorage AND a 60-day cookie
    mirror. Version updates/SW only clear Cache Storage — never these.
@@ -96,7 +96,9 @@ const ERR = {
   'join-first': 'اول به کانال بپیوندید', 'channel-posters-only': 'فقط مدیر مدرسه و ادمین‌ها پست می‌گذارند',
   'username-cooldown': 'نام کاربری هفته‌ای یک بار بدل می‌شود', 'wrong-password': 'رمز عبور اشتباه است',
   'owner-cannot-delete': 'حساب مدیر مدرسه حذف نمی‌شود', slow: 'کمی آهسته — دوباره کوشش کنید',
-  login: 'نشست تمام شده — دوباره وارد شوید', server: 'مشکل سرور — دوباره کوشش کنید'
+  login: 'نشست تمام شده — دوباره وارد شوید', server: 'مشکل سرور — دوباره کوشش کنید',
+  'delete-window': 'حذف برای هر دو فقط تا ۴۸ ساعت ممکن است — برای خودتان حذف کنید',
+  'call-state': 'تماس تمام شده است', blocked2: 'این شخص پیام نمی‌پذیرد'
 };
 const errText = e => ERR[e && e.message] || 'یک مشکل پیش آمد — دوباره کوشش کنید';
 
@@ -118,6 +120,15 @@ function lastSeen(u) {
   if (d.toDateString() === new Date().toDateString()) return 'last seen today ' + clock(d);
   return 'last seen ' + d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + clock(d);
 }
+const THEMES=[['emerald','🌿 زمرد'],['snow','❄️ برف'],['midnight','🌌 شب'],['sand','🏜️ ریگ']];
+function getTheme(){try{return localStorage.getItem('tc-theme')||'emerald';}catch(e){return 'emerald';}}
+function applyTheme(){if(!S.root)return;const th=getTheme();S.root.dataset.theme=th;
+  S.root.querySelectorAll('.tc-snow').forEach(x=>x.remove());
+  if(th==='snow'){const msgs=S.root.querySelector('.tc-msgs');
+    if(msgs){const d=document.createElement('div');d.className='tc-snow';
+      d.innerHTML=Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%100}%;font-size:${9+(i%4)*4}px;animation-duration:${7+(i%7)}s;animation-delay:-${i%9}s">❄</i>`).join('');
+      msgs.prepend(d);}}}
+function setTheme(th){try{localStorage.setItem('tc-theme',th);}catch(e){}applyTheme();toast('تم بدل شد ✓');}
 const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 function dayLabel(t) {
   const d = new Date(t), n = new Date();
@@ -302,6 +313,61 @@ function injectCss() {
 .tc-avedit{width:84px;height:84px}.tc-avedit .tc-ava{width:84px;height:84px;font-size:30px}
 .tc-cam{width:29px;height:29px;font-size:14px}
 .tc-pin{margin:7px 10px 0;border-radius:13px;padding:8px 12px;font-size:13px}
+/* v62 themes: Emerald default, Snow winter, Midnight, Sand — per phone */
+.tcapp[data-theme=snow]{background:linear-gradient(180deg,#10263f,#0a1a2e 55%,#0d2138);color:#eef6ff}
+.tcapp[data-theme=snow] .tc-top{background:linear-gradient(180deg,#16324f,#10263f);border-bottom-color:#bcd8f555}
+.tcapp[data-theme=snow] .tc-msgs{background:radial-gradient(500px 260px at 50% -10%,#7fb2e055,transparent)}
+.tcapp[data-theme=snow] .tc-b{background:#16324f;border-color:#bcd8f533}
+.tcapp[data-theme=snow] .tc-b.mine{background:#1d5c8a;border-color:#bcd8f555}
+.tcapp[data-theme=snow] .tc-compose,.tcapp[data-theme=snow] .tc-joinbar{background:#10263f}
+.tcapp[data-theme=snow] .tc-input,.tcapp[data-theme=snow] .tc-search,.tcapp[data-theme=snow] .tc-field{background:#16324f}
+.tcapp[data-theme=snow] .tc-sheet{background:linear-gradient(180deg,#1a3a5c,#10263f)}
+.tcapp[data-theme=snow] .tc-mgr{background:linear-gradient(145deg,#1a3a5c,#10263f)}
+.tcapp[data-theme=midnight]{background:#05070d;color:#e8ecf5}
+.tcapp[data-theme=midnight] .tc-top{background:#0a0e18;border-bottom-color:#ffffff22}
+.tcapp[data-theme=midnight] .tc-b{background:#121826;border-color:#ffffff1c}
+.tcapp[data-theme=midnight] .tc-b.mine{background:#1d2b4d;border-color:#7fb2e044}
+.tcapp[data-theme=midnight] .tc-compose,.tcapp[data-theme=midnight] .tc-joinbar{background:#0a0e18}
+.tcapp[data-theme=midnight] .tc-input,.tcapp[data-theme=midnight] .tc-search,.tcapp[data-theme=midnight] .tc-field{background:#121826}
+.tcapp[data-theme=midnight] .tc-sheet{background:linear-gradient(180deg,#141b2c,#0a0e18)}
+.tcapp[data-theme=midnight] .tc-mgr{background:linear-gradient(145deg,#141b2c,#0a0e18)}
+.tcapp[data-theme=sand]{background:linear-gradient(180deg,#2b2118,#1e1710);color:#f5ecdd}
+.tcapp[data-theme=sand] .tc-top{background:linear-gradient(180deg,#3a2d1e,#2b2118)}
+.tcapp[data-theme=sand] .tc-b{background:#3a2d1e;border-color:#e3c47c2e}
+.tcapp[data-theme=sand] .tc-b.mine{background:#5c4423;border-color:#e3c47c55}
+.tcapp[data-theme=sand] .tc-compose,.tcapp[data-theme=sand] .tc-joinbar{background:#2b2118}
+.tcapp[data-theme=sand] .tc-input,.tcapp[data-theme=sand] .tc-search,.tcapp[data-theme=sand] .tc-field{background:#3a2d1e}
+.tcapp[data-theme=sand] .tc-sheet{background:linear-gradient(180deg,#45351f,#2b2118)}
+.tcapp[data-theme=sand] .tc-mgr{background:linear-gradient(145deg,#45351f,#2b2118)}
+.tc-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.tc-snow i{position:absolute;top:-12px;color:#fff;opacity:.75;animation:tcsnow linear infinite}
+@keyframes tcsnow{to{transform:translateY(105dvh) translateX(24px)}}
+.tc-msgs{position:relative}.tc-msgs>*{position:relative;z-index:1}
+/* swipe reply */
+.tc-bwrap{display:flex;width:100%;position:relative;align-items:center}
+.tc-bwrap.mine{justify-content:flex-end}
+.tc-swipeico{position:absolute;left:6px;opacity:0;font-size:19px;transition:opacity .15s}
+.tc-bwrap.mine .tc-swipeico{left:auto;right:6px}
+.tc-b{touch-action:pan-y;will-change:transform}
+.tc-b.flash{outline:2px solid #e3c47c;transition:outline .3s}
+.tc-quote{cursor:pointer}
+/* emoji sections */
+.tc-emoji.open{display:block}
+.tc-emojisec{font-size:11.5px;color:#8fa58f;font-weight:800;margin:7px 4px 2px;letter-spacing:.04em}
+.tc-emojigrid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.tc-emojigrid button{position:relative}
+.tc-emojigrid button.fav::after{content:'♥';position:absolute;top:-2px;right:2px;font-size:9px;color:#ff8fa3}
+/* call overlay */
+.tc-call{position:fixed;inset:0;z-index:300;background:radial-gradient(600px 400px at 50% 0%,#14532d88,transparent),#04120d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f3efe4;text-align:center;padding:24px}
+.tc-call .nm{font-size:26px;font-weight:900;color:#f6e7bd}
+.tc-call .st{color:#a9bfa9;font-size:15px}
+.tc-callbtns{display:flex;gap:22px;margin-top:26px}
+.tc-callbtn{width:66px;height:66px;border-radius:50%;border:0;font-size:27px;cursor:pointer;display:grid;place-items:center}
+.tc-callbtn.end{background:#c0392b;color:#fff;transform:rotate(135deg)}
+.tc-callbtn.mute{background:#ffffff22;color:#fff}
+.tc-themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.tc-theme{border:1px solid #ffffff2a;border-radius:14px;padding:11px 4px;background:none;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
+.tc-theme.on{border-color:#e3c47c;background:#c9a45c26}
 `;
   document.head.appendChild(st);
 }
@@ -323,7 +389,7 @@ function handlePop() {
 }
 addEventListener('popstate', handlePop);
 function closeChat() {
-  stopTimers(); stopRec(true);
+  stopTimers(); stopRec(true); stopStream();
   if (S.root) S.root.remove();
   S.root = null; S.stack = []; S.sheetOpen = false;
   try { window.__tqChatPending = false; } catch (e) {}
@@ -335,18 +401,21 @@ function stopTimers() {
 let pollTickN = 0;
 function startTimers() {
   stopTimers();
-  // v55 speed: thread/channel poll 3s (messages feel live); list/inbox
-  // every 3rd tick (~9s) — far fewer requests on weak internet.
+  // v62 real-time: SSE stream pushes instantly; polling is only the
+  // fallback (thread 1.5s, list ~4.5s) + a slow safety net while live.
   S.pollT = setInterval(() => {
     pollTickN++;
     const v = currentView().name;
-    if ((v === 'list' || v === 'inbox') && pollTickN % 3 !== 0) return;
+    if (S.streamLive && pollTickN % 10 !== 0) return;
+    if ((v === 'list' || v === 'inbox' || v === 'profile') && pollTickN % 3 !== 0) return;
     tick();
-  }, 3000);
+  }, 1500);
   S.heartT = setInterval(() => { if (S.me && !document.hidden) api('heartbeat').catch(() => {}); }, 45000);
+  ensureStream();
 }
 async function tick() {
-  if (!S.root || !S.me || document.hidden) return;
+  if (!S.root || !S.me || document.hidden || S.tickBusy) return;
+  S.tickBusy = true;
   const v = currentView().name;
   try {
     if (v === 'list') { await loadHome(false); }
@@ -354,7 +423,78 @@ async function tick() {
     else if (v === 'channel') await loadChannel(false);
     else if (v === 'inbox') await loadInbox(false);
   } catch (e) { /* next tick retries */ }
+  S.tickBusy = false;
 }
+/* ---- v62 real-time stream (SSE over fetch, auth header) ---- */
+function streamScope() {
+  const v = currentView().name, t = S.thread;
+  if (v === 'thread' && t) {
+    if (t.kind === 'group') return { kind: 'group', group_id: t.groupId, after: t.after || 0, since: t.since };
+    if (t.threadId) return { kind: t.kind, thread_id: t.threadId, after: t.after || 0, since: t.since };
+    return null;
+  }
+  if (v === 'channel') return { kind: 'channel', after: S.chAfter || 0, since: S.chSince };
+  if (v === 'list' || v === 'inbox') return { kind: 'list' };
+  return null;
+}
+function stopStream() {
+  if (S.streamCtl) { try { S.streamCtl.abort(); } catch (e) {} }
+  S.streamCtl = null; S.streamLive = false; S.streamScope = '';
+}
+function ensureStream() {
+  if (!S.root || !S.me || document.hidden) return;
+  const scope = streamScope();
+  if (!scope) { stopStream(); return; }
+  const key = scope.kind + ':' + (scope.thread_id || scope.group_id || '');
+  if (S.streamCtl && S.streamScope === key) return;
+  stopStream(); S.streamScope = key;
+  runStream(scope, key);
+}
+async function runStream(scope, key) {
+  const ctl = ('AbortController' in window) ? new AbortController() : null;
+  S.streamCtl = ctl;
+  try {
+    const r = await fetch('api/stream', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token },
+      body: JSON.stringify(scope), signal: ctl ? ctl.signal : undefined });
+    if (!r.ok || !r.body) throw new Error('stream' + r.status);
+    S.streamLive = true; S.streamFails = 0;
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = (block.match(/^event: (.+)$/m) || [])[1];
+        const dm = block.match(/^data: (.+)$/m);
+        if (ev === 'change' && dm) { try { onStreamChange(JSON.parse(dm[1])); } catch (e) {} }
+      }
+    }
+  } catch (e) {
+    if (ctl && ctl.signal.aborted) return;
+    S.streamFails++;
+  }
+  if (S.streamScope !== key) return;
+  S.streamLive = false; S.streamCtl = null;
+  // reconnect fast when healthy, back off on weak net (polling covers)
+  const wait = S.streamFails > 2 ? 8000 : 350;
+  setTimeout(() => { if (S.streamScope === key) { S.streamScope = ''; ensureStream(); } }, wait);
+}
+function onStreamChange(j) {
+  if (j.incoming_call) maybeIncoming(j.incoming_call);
+  const v = currentView().name;
+  if (v === 'thread' && S.thread && (j.messages || j.changes || j.seen)) applyThreadPayload(j, false);
+  else if (v === 'channel') loadChannel(false).catch(() => {});
+  else if (v === 'list' || v === 'inbox') { loadHome(false).catch(() => {}); if (v === 'inbox') loadInbox(false).catch(() => {}); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!S.root) return;
+  if (document.hidden) stopStream();
+  else { tick(); ensureStream(); }
+});
 
 /* ---------- sheet / popup ---------- */
 function sheet(html) {
@@ -513,7 +653,9 @@ function signOut() {
   const old = S.token;
   setToken(''); S.me = null; S.home = null; S.thread = null;
   S.searchQ = ''; S.searchUsers = []; S.searchState = ''; S.homeError = null; S.reply = null; S.edit = null;
-  try { localStorage.removeItem('tq-home'); localStorage.removeItem('tq-people'); } catch (e) {}
+  try { localStorage.removeItem('tq-home'); localStorage.removeItem('tq-people');
+    Object.keys(localStorage).filter(k => k.startsWith('tc-thread-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  stopStream(); endVoiceCall(true);
   closeSheetDom(); stopTimers(); stopRec(true);
   S.authMode = 'register';
   navTo({ name: 'auth' }, true);
@@ -537,6 +679,7 @@ function loadHome(first) {
     try {
       const j = await apiRetry('home');
       S.home = j; S.me = j.user; S.homeError = null; // success ALWAYS clears banner
+      if (j.incoming_call) maybeIncoming(j.incoming_call);
       cacheSet('tq-home', { at: Date.now(), home: j });
       // v57: fresh sign-in lands on list — first load navigates from auth too
       if (first || (currentView().name === 'list' && !$('tcListBody'))) navTo({ name: 'list' }, true);
@@ -640,6 +783,7 @@ function renderList() {
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
     <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online${roleBadge()}</div></div>
+    <button class="tc-icon" data-act="themes" aria-label="Themes">🎨</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
     <button class="tc-signout" data-act="sign-out">خروج</button></div>
   <div class="tc-search">🔍<input id="tcSearch" placeholder="Search @username or name — جستجو" value="${esc(S.searchQ)}" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
@@ -687,10 +831,25 @@ async function runSearch(key) {
 
 /* ---------- generic thread: p2p | dm (manager) | group ---------- */
 function openThread(t) {
-  S.thread = { messages: [], seenOther: 0, typing: false, members: [], role: 'member', ...t };
+  S.thread = { messages: [], seenOther: 0, typing: false, members: [], role: 'member', after: 0, since: null, ...t };
+  if (t.other && !t.title) S.thread.title = t.other.name;
+  if (t.group && !t.title) S.thread.title = t.group.name;
+  // instant paint from phone cache, fresh data replaces behind it
+  const cached = cacheGet('tc-thread-' + threadKey());
+  if (cached && Array.isArray(cached.messages) && cached.messages.length) {
+    S.thread.messages = cached.messages;
+    if (!S.thread.other && cached.other) S.thread.other = cached.other;
+    if (!S.thread.title && cached.title) S.thread.title = cached.title;
+  }
   S.reply = null; S.edit = null; S.msgSig = '';
+  stopStream();
   navTo({ name: 'thread' });
   loadThread(true).catch(e => toast(errText(e)));
+}
+function cacheThread() {
+  const t = S.thread; if (!t) return;
+  const msgs = t.messages.filter(m => !m._temp && m.kind === 'text').slice(-60);
+  cacheSet('tc-thread-' + threadKey(), { messages: msgs, other: t.other || null, title: t.title || '' });
 }
 /* Zain rule: messaging مدیر مدرسه requires an account. Signed out ->
    beautiful gate sheet -> register/login -> straight into manager thread. */
@@ -743,41 +902,75 @@ function renderInbox() {
     : '<div class="tc-empty">🌙<br>هنوز پیامی نیامده است.</div>'}
   </div>`;
 }
-async function loadThread(first) {
+function mergeMessages(t, incoming, changes) {
+  const byId = {};
+  t.messages.forEach(m => { if (m.id) byId[m.id] = m; });
+  (changes || []).forEach(m => { if (byId[m.id]) Object.assign(byId[m.id], m); });
+  const temps = t.messages.filter(m => m._temp && !(incoming || []).some(x => x.cid && x.cid === m.cid));
+  const known = t.messages.filter(m => !m._temp);
+  (incoming || []).forEach(m => { if (!byId[m.id]) known.push(m); else Object.assign(byId[m.id], m); });
+  known.sort((a, b) => +a.id - +b.id);
+  t.messages = [...known.slice(-120), ...temps];
+  const last = known.at(-1);
+  if (last) t.after = Math.max(t.after || 0, +last.id);
+}
+function applyThreadPayload(j, first) {
   const t = S.thread; if (!t) return;
-  let j;
-  if (t.kind === 'p2p') {
-    j = await api('p2p_thread', t.threadId ? { thread_id: t.threadId } : { user_id: t.otherId });
-    t.threadId = j.thread_id; t.other = j.other;
-    t.title = j.other.name; t.subtitle = lastSeen(j.other);
+  if (j.incoming_call) maybeIncoming(j.incoming_call);
+  if (j.thread_id) t.threadId = j.thread_id;
+  if (j.other) t.other = j.other;
+  if (j.is_owner !== undefined) t.isOwner = !!j.is_owner;
+  if (first) { t.messages = mergeTemp(j.messages || []); t.after = 0;
+    const last = t.messages.filter(m => !m._temp).at(-1); if (last) t.after = +last.id; }
+  else mergeMessages(t, j.messages || [], j.changes || []);
+  if (j.now) t.since = j.now;
+  if (t.kind === 'p2p' && t.other) {
+    t.title = t.other.name;
+    t.subtitle = (t.other.username ? '@' + t.other.username + ' · ' : '') + lastSeen(t.other);
     const so = (j.seen || []).find(x => +x.user_id !== +S.me.id);
-    t.seenOther = so ? +so.last_id : 0;
-    t.typing = !!(so && so.typing_until && new Date(so.typing_until) > new Date());
-    t.messages = mergeTemp(j.messages || []);
+    if (so) { t.seenOther = +so.last_id; t.typing = !!(so.typing_until && new Date(so.typing_until) > new Date()); }
   } else if (t.kind === 'dm') {
-    j = await api('dm_thread', t.threadId ? { thread_id: t.threadId } : {});
-    t.threadId = j.thread_id; t.isOwner = !!j.is_owner; t.other = j.other;
-    if (t.isOwner && j.other) { t.title = j.other.name; t.subtitle = '@' + (j.other.username || '') + ' · ' + lastSeen(j.other); }
+    if (t.isOwner && t.other) { t.title = t.other.name; t.subtitle = '@' + (t.other.username || '') + ' · ' + lastSeen(t.other); }
+    else if (!t.isOwner) { t.title = 'پیام به مدیر مدرسه'; t.subtitle = MGR + ' 🔒'; }
     const who = t.isOwner ? 'user' : 'owner';
     const so = (j.seen || []).find(x => x.who === who);
-    t.seenOther = so ? +so.last_id : 0;
-    t.typing = !!(so && so.typing_until && new Date(so.typing_until) > new Date());
-    t.messages = mergeTemp(j.messages || []);
-  } else {
-    const [h, m] = await Promise.all([api('history', { group_id: t.groupId }), api('members', { group_id: t.groupId })]);
-    t.messages = mergeTemp(h.messages || []);
-    t.members = m.members || []; t.role = m.role; t.group = m.group;
-    t.title = (m.group && m.group.name) || t.title;
-    const online = t.members.filter(isOnline).length;
-    t.subtitle = t.members.length + ' members' + (online ? ' · ' + online + ' online' : '');
-    t.seenRows = m.seen || [];
-    t.typingNames = t.members.filter(u => +u.id !== +S.me.id &&
-      (t.seenRows.find(x => +x.user_id === +u.id) || {}).typing_until > new Date().toISOString()).map(u => u.name);
+    if (so) { t.seenOther = +so.last_id; t.typing = !!(so.typing_until && new Date(so.typing_until) > new Date()); }
+    const last = t.messages.filter(m => !m._temp).at(-1);
+    if (last && (j.messages || []).length) markSeen(t, last.id);
+  } else if (t.kind === 'group') {
+    if (j.members) t.members = j.members;
+    if (j.seen) t.seenRows = j.seen;
+    if (j.group) { t.group = j.group; t.title = j.group.name || t.title; }
+    const online = (t.members || []).filter(isOnline).length;
+    t.subtitle = (t.members || []).length + ' members' + (online ? ' · ' + online + ' online' : '');
+    t.typingNames = (t.members || []).filter(u => +u.id !== +S.me.id &&
+      ((t.seenRows || []).find(x => +x.user_id === +u.id) || {}).typing_until > new Date().toISOString()).map(u => u.name);
     t.typing = t.typingNames.length > 0;
+    const last = t.messages.filter(m => !m._temp).at(-1);
+    if (last && (j.messages || []).length) markSeen(t, last.id);
   }
-  const last = t.messages.filter(m => !m._temp).at(-1);
-  if (last) markSeen(t, last.id);
-  if (currentView().name === 'thread') renderThreadBody(first);
+  cacheThread();
+  if (currentView().name === 'thread') { updateThreadHeader(); renderThreadBody(first); }
+  ensureStream();
+}
+async function loadThread(first) {
+  const t = S.thread; if (!t) return;
+  if (t.kind === 'p2p') {
+    const d = t.threadId ? { thread_id: t.threadId } : { user_id: t.otherId };
+    if (!first && t.after) { d.after = t.after; d.since = t.since; }
+    applyThreadPayload(await api('p2p_thread', d), first);
+  } else if (t.kind === 'dm') {
+    const d = t.threadId ? { thread_id: t.threadId } : {};
+    if (!first && t.after) { d.after = t.after; d.since = t.since; }
+    applyThreadPayload(await api('dm_thread', d), first);
+  } else if (first || !t.after) {
+    const [h, m] = await Promise.all([api('history', { group_id: t.groupId }), api('members', { group_id: t.groupId })]);
+    applyThreadPayload({ messages: h.messages || [], members: m.members || [], seen: m.seen || [], group: m.group, now: new Date().toISOString() }, true);
+    t.role = m.role;
+  } else {
+    const j = await api('poll', { group_id: t.groupId, after: t.after, since: t.since });
+    applyThreadPayload({ messages: j.messages || [], changes: j.changes || [], seen: j.seen || [], members: j.members || [], now: j.now }, false);
+  }
 }
 function mergeTemp(serverMsgs) {
   const temps = (S.thread.messages || []).filter(m => m._temp &&
@@ -811,13 +1004,13 @@ function msgHtml(t, m) {
   else body = `<span dir="auto">${esc(m.body).replace(/\n/g, '<br>')}</span>`;
   const reacts = {};
   (m.reactions || []).forEach(r => { reacts[r.emoji] = reacts[r.emoji] || { n: 0, me: false }; reacts[r.emoji].n++; if (+r.user_id === +S.me.id) reacts[r.emoji].me = true; });
-  return `<div class="tc-b ${mine ? 'mine' : ''}" data-act="msg-menu" data-id="${m.id || ''}" data-cid="${esc(m.cid || '')}">
+  return `<div class="tc-bwrap ${mine ? 'mine' : ''}"><span class="tc-swipeico">↩️</span><div class="tc-b ${mine ? 'mine' : ''}" data-act="msg-menu" data-id="${m.id || ''}" data-cid="${esc(m.cid || '')}">
     ${t.kind === 'group' && !mine ? `<div class="who" dir="auto">${esc(m.sender_name || '')}</div>` : ''}
-    ${q ? `<div class="tc-quote" dir="auto">↩ ${esc(q.deleted ? 'پیام حذف شد' : preview(q.kind, q.body, q.sender_name))}</div>` : ''}
+    ${q ? `<div class="tc-quote" data-act="quote-jump" data-id="${q.id}" dir="auto">↩ ${esc(q.deleted ? 'پیام حذف شد' : preview(q.kind, q.body, q.sender_name))}</div>` : ''}
     ${body}
     ${Object.keys(reacts).length ? `<div class="tc-reacts">${Object.entries(reacts).map(([e, r]) => `<span class="tc-react ${r.me ? 'me' : ''}">${e} ${r.n}</span>`).join('')}</div>` : ''}
     <div class="meta">${m.edited ? 'edited · ' : ''}${m.created_at ? clock(m.created_at) : ''} ${mine ? msgTicks(t, m) : ''}</div>
-  </div>`;
+  </div></div>`;
 }
 function threadMsgsHtml(t) {
   if (!t.messages.length) return `<div class="tc-empty">🌙<br>هنوز پیامی نیست — اولین پیام را بفرستید.</div>`;
@@ -829,11 +1022,19 @@ function threadMsgsHtml(t) {
   }
   return html;
 }
+function emojiList(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
+function emojiPanelHtml() {
+  const recent = emojiList('tc-emoji-recent'), fav = emojiList('tc-emoji-fav');
+  const btn = e => `<button data-act="emoji" data-e="${e}" class="${fav.includes(e) ? 'fav' : ''}">${e}</button>`;
+  return `${fav.length ? `<div class="tc-emojisec">⭐ مورد علاقه · Favorites</div><div class="tc-emojigrid">${fav.map(btn).join('')}</div>` : ''}
+    ${recent.length ? `<div class="tc-emojisec">🕐 تازه‌ها · Recent</div><div class="tc-emojigrid">${recent.map(btn).join('')}</div>` : ''}
+    <div class="tc-emojisec">همه · All — نگه دارید تا ⭐ شود</div><div class="tc-emojigrid">${EMOJIS.map(btn).join('')}</div>`;
+}
 function composerHtml() {
   const key = threadKey();
   return `<div class="tc-compose">
     <div id="tcReplyBar">${replyBarHtml()}</div>
-    <div class="tc-emoji" id="tcEmoji">${EMOJIS.map(e => `<button data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div>
+    <div class="tc-emoji" id="tcEmoji">${emojiPanelHtml()}</div>
     <div id="tcRecBar"></div>
     <div class="tc-bar">
       <button class="tc-icon" data-act="emoji-toggle" aria-label="Emoji">😊</button>
@@ -853,25 +1054,39 @@ function threadKey() {
   const t = S.thread || {};
   return t.kind + ':' + (t.threadId || t.otherId || t.groupId || '');
 }
+function threadHeaderHtml() {
+  const t = S.thread;
+  const title = t.title || (t.other && t.other.name) || (t.group && t.group.name) || 'گفتگو';
+  const sub = t.typing ? 'typing… در حال نوشتن' : (t.subtitle ||
+    (t.other ? ((t.other.username ? '@' + t.other.username + ' · ' : '') + lastSeen(t.other)) : ''));
+  return `${t.kind === 'dm' && !t.isOwner ? '<span class="tc-avw" style="--s:42px"><span class="tc-ava tc-ini" style="background:linear-gradient(145deg,#14532d,#0a271c)">🕌</span></span>'
+      : avatar(title, t.other ? t.other.avatar : (t.group ? t.group.photo : null), 42, t.other && isOnline(t.other))}
+    <span class="tc-grow"><span style="font-weight:800;font-size:16.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" dir="auto">${esc(title)}</span>
+    <span class="tc-sub" id="tcThreadSub" dir="auto">${esc(sub)}</span></span>`;
+}
+function updateThreadHeader() {
+  const el = $('tcThreadHead'); if (el) el.innerHTML = threadHeaderHtml();
+  const cb = $('tcCallBtn');
+  if (cb) cb.style.display = (S.thread && S.thread.kind === 'p2p' && S.thread.other) ? '' : 'none';
+}
 function renderThread() {
   const t = S.thread;
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back">←</button>
-    <button class="tc-grow" data-act="thread-info" style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0">
-      ${t.kind === 'dm' && !t.isOwner ? '<span class="tc-avw" style="--s:44px"><span class="tc-ava tc-ini" style="background:linear-gradient(145deg,#14532d,#0a271c)">🕌</span></span>'
-        : avatar(t.title, t.other ? t.other.avatar : (t.group ? t.group.photo : null), 44, t.other && isOnline(t.other))}
-      <span class="tc-grow"><span style="font-weight:800;font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" dir="auto">${esc(t.title || '')}</span>
-      <span class="tc-sub" id="tcThreadSub" dir="auto">${esc(t.subtitle || '')}</span></span>
-    </button></div>
-  <div class="tc-msgs" id="tcMsgs"><div class="tc-empty">🌙 در حال باز شدن…</div></div>
+    <button class="tc-grow" id="tcThreadHead" data-act="thread-info" style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0">
+      ${threadHeaderHtml()}
+    </button>
+    <button class="tc-icon" id="tcCallBtn" data-act="voice-call" aria-label="Voice call" style="display:${t.kind === 'p2p' && t.other ? '' : 'none'}">📞</button></div>
+  <div class="tc-msgs" id="tcMsgs">${t.messages.length ? threadMsgsHtml(t) : '<div class="tc-empty">🌙 در حال باز شدن…</div>'}</div>
   ${composerHtml()}`;
-  S.msgSig = '';
+  S.msgSig = t.messages.length ? threadMsgsHtml(t) : '';
+  const el = $('tcMsgs'); if (el) el.scrollTop = el.scrollHeight;
+  applyTheme();
 }
 function renderThreadBody(first) {
   const t = S.thread, el = $('tcMsgs');
   if (!el || !t) return;
-  const sub = $('tcThreadSub');
-  if (sub) sub.textContent = t.typing ? 'typing… در حال نوشتن' : (t.subtitle || '');
+  updateThreadHeader();
   const html = threadMsgsHtml(t);
   if (html === S.msgSig && !first) return;
   const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
@@ -884,7 +1099,9 @@ async function sendMessage(kind, body, meta) {
     const id = S.edit.id; S.edit = null;
     const a = t.kind === 'p2p' ? 'p2p_edit' : t.kind === 'dm' ? 'dm_edit' : 'edit';
     const d = t.kind === 'group' ? { group_id: t.groupId, id, body } : { thread_id: t.threadId, id, body };
-    try { await api(a, d); await loadThread(false); } catch (e) { toast(errText(e)); }
+    const m = t.messages.find(x => +x.id === +id);
+    if (m) { m.body = body; m.edited = true; S.msgSig = ''; renderThreadBody(false); }
+    try { await api(a, d); } catch (e) { toast(errText(e)); loadThread(true).catch(() => {}); }
     return;
   }
   const c = cid();
@@ -926,15 +1143,22 @@ function msgMenu(m) {
       <button data-act="msg-reply">↩️ Reply · جواب</button>
       ${m.kind === 'text' && !m.deleted ? '<button data-act="msg-copy">📋 Copy · کاپی</button>' : ''}
       ${mine && m.kind === 'text' && !m.deleted ? '<button data-act="msg-edit">✏️ Edit · ویرایش</button>' : ''}
-      ${mine && !m.deleted ? '<button class="danger" data-act="msg-delete">🗑️ Delete · حذف</button>' : ''}
+      ${!m.deleted ? '<button class="danger" data-act="msg-delete-me">🗑️ حذف برای من · Delete for me</button>' : ''}
+      ${mine && !m.deleted ? '<button class="danger" data-act="msg-delete-both">🗑️ حذف برای هر دو · Delete for everyone</button>' : ''}
       <button data-act="sheet-close">✕ بستن</button>
     </div>`);
 }
 async function reactMsg(m, emoji) {
   const t = S.thread;
+  m.reactions = m.reactions || [];
+  const mine = m.reactions.find(r => +r.user_id === +S.me.id);
+  if (mine && mine.emoji === emoji) m.reactions = m.reactions.filter(r => r !== mine);
+  else if (mine) mine.emoji = emoji;
+  else m.reactions.push({ emoji, user_id: S.me.id });
+  S.msgSig = ''; renderThreadBody(false);
   const a = t.kind === 'p2p' ? 'p2p_react' : t.kind === 'dm' ? 'dm_react' : 'react';
   const d = t.kind === 'group' ? { group_id: t.groupId, id: m.id, emoji } : { thread_id: t.threadId, id: m.id, emoji };
-  try { await api(a, d); await loadThread(false); } catch (e) { toast(errText(e)); }
+  try { await api(a, d); } catch (e) { toast(errText(e)); loadThread(true).catch(() => {}); }
 }
 /* voice recording */
 async function toggleRec() {
@@ -978,10 +1202,21 @@ function stopRec(cancel) {
 
 /* ---------- channel ---------- */
 async function loadChannel(first) {
-  const j = await api('channel_open');
-  S.channel = j.channel; S.posts = j.posts || []; S.chAdmins = j.admins || [];
-  if (first) navTo({ name: 'channel' });
+  const d = (!first && S.chAfter) ? { after: S.chAfter, since: S.chSince } : {};
+  const j = await api('channel_open', d);
+  S.channel = j.channel; S.chAdmins = j.admins || [];
+  if (j.incoming_call) maybeIncoming(j.incoming_call);
+  if (first || !S.chAfter) S.posts = j.posts || [];
+  else {
+    const byId = {}; S.posts.forEach(x => byId[x.id] = x);
+    (j.posts || []).forEach(x => { if (byId[x.id]) Object.assign(byId[x.id], x); else S.posts.push(x); });
+    S.posts.sort((a, b) => +a.id - +b.id);
+  }
+  const last = S.posts.at(-1); if (last) S.chAfter = Math.max(S.chAfter || 0, +last.id);
+  if (j.now) S.chSince = j.now;
+  if (first) { stopStream(); navTo({ name: 'channel' }); }
   else if (currentView().name === 'channel') renderChannelBody(first);
+  ensureStream();
 }
 function postHtml(p) {
   const ch = S.channel;
@@ -1011,6 +1246,7 @@ function renderChannel() {
   <div id="tcChFoot"></div>`;
   S.msgSig = '';
   renderChannelBody(true);
+  applyTheme();
 }
 function renderChannelBody(first) {
   const ch = S.channel, el = $('tcChMsgs');
@@ -1139,6 +1375,8 @@ function renderProfile() {
       <button class="tc-btn ghost" data-act="admin-demote">حذف ادمین</button>
       <button class="tc-btn ghost" data-act="open-inbox">📥 صندوق مدیر مدرسه</button>
     </div>` : ''}
+    <label class="tc-label">تم گفتگو · Chat theme</label>
+    <div class="tc-themes">${THEMES.map(([k, label]) => `<button class="tc-theme ${getTheme() === k ? 'on' : ''}" data-act="theme-set" data-th="${k}">${label}</button>`).join('')}</div>
     <button class="tc-btn danger" data-act="sign-out" style="margin-top:26px">خروج از حساب · Sign out</button>
     ${role !== 'manager' ? '<button class="tc-btn ghost" data-act="delete-account">حذف حساب من</button>' : ''}
   </div></div>`;
@@ -1208,9 +1446,146 @@ function newMenuSheet() {
     <button data-act="sheet-close">✕ بستن</button></div>`);
 }
 
+/* ---------- v62 voice call (WebRTC 1-1, free STUN, DB signaling) ----------
+   Honest limit: no TURN server, so some strict networks may not connect.
+   Signaling rides the same API with fast 700ms polling during a call. */
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+function callOverlay(peer, status) {
+  let el = $('tcCall');
+  if (!el) { el = document.createElement('div'); el.id = 'tcCall'; el.className = 'tc-call'; document.body.appendChild(el); }
+  el.innerHTML = `${avatar(peer.name, peer.avatar, 96)}
+    <div class="nm" dir="auto">${esc(peer.name)}</div>
+    <div class="st" id="tcCallStatus">${esc(status)}</div>
+    <audio id="tcCallAudio" autoplay playsinline></audio>
+    <div class="tc-callbtns">
+      <button class="tc-callbtn mute" id="tcCallMute" aria-label="Mute">🎤</button>
+      <button class="tc-callbtn end" id="tcCallEnd" aria-label="End call">📞</button>
+    </div>`;
+  $('tcCallEnd').onclick = () => endVoiceCall(true);
+  $('tcCallMute').onclick = () => {
+    const c = S.call; if (!c || !c.stream) return;
+    const tr = c.stream.getAudioTracks()[0]; if (!tr) return;
+    tr.enabled = !tr.enabled;
+    $('tcCallMute').textContent = tr.enabled ? '🎤' : '🔇';
+  };
+}
+function setCallStatus(txt) { const el = $('tcCallStatus'); if (el) el.textContent = txt; }
+async function makePeer(call, peer) {
+  const pc = new RTCPeerConnection(ICE);
+  call.pc = pc; call.iceQueue = [];
+  call.stream.getTracks().forEach(tr => pc.addTrack(tr, call.stream));
+  pc.ontrack = e => { const a = $('tcCallAudio'); if (a) { a.srcObject = e.streams[0]; a.play().catch(() => {}); } };
+  pc.onicecandidate = e => {
+    if (e.candidate) api('voice_signal', { call_id: call.id, kind: 'ice', payload: JSON.stringify(e.candidate) }).catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'connected') { call.connectedAt = Date.now(); setCallStatus('وصل شد ✓ در حال صحبت'); startCallTimer(); }
+    else if (['failed', 'disconnected'].includes(pc.connectionState) && !call.done)
+      setCallStatus('اتصال ضعیف است… اگر وصل نشد، هر دو وای‌فای را امتحان کنید');
+  };
+  return pc;
+}
+function startCallTimer() {
+  const c = S.call; if (!c || c.timer) return;
+  c.timer = setInterval(() => {
+    if (!c.connectedAt) return;
+    const s = Math.floor((Date.now() - c.connectedAt) / 1000);
+    setCallStatus('📞 ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
+  }, 1000);
+}
+async function pollCallSignals() {
+  const c = S.call; if (!c || c.done) return;
+  try {
+    const j = await api('voice_poll', { call_id: c.id, after: c.after || 0 });
+    for (const sig of j.signals || []) {
+      c.after = Math.max(c.after || 0, +sig.id);
+      if (!c.pc) continue;
+      if (sig.kind === 'offer') {
+        await c.pc.setRemoteDescription(JSON.parse(sig.payload));
+        for (const cand of c.iceQueue) await c.pc.addIceCandidate(cand).catch(() => {});
+        c.iceQueue = [];
+        const ans = await c.pc.createAnswer();
+        await c.pc.setLocalDescription(ans);
+        await api('voice_signal', { call_id: c.id, kind: 'answer', payload: JSON.stringify(ans) });
+      } else if (sig.kind === 'answer') {
+        await c.pc.setRemoteDescription(JSON.parse(sig.payload));
+        for (const cand of c.iceQueue) await c.pc.addIceCandidate(cand).catch(() => {});
+        c.iceQueue = [];
+      } else if (sig.kind === 'ice') {
+        const cand = JSON.parse(sig.payload);
+        if (c.pc.remoteDescription) await c.pc.addIceCandidate(cand).catch(() => {});
+        else c.iceQueue.push(cand);
+      }
+    }
+    const st = j.call && j.call.status;
+    if (['declined', 'missed', 'cancelled', 'ended'].includes(st) && !c.done) {
+      toast(st === 'declined' ? 'تماس رد شد' : st === 'missed' ? 'جواب داده نشد' : 'تماس تمام شد');
+      endVoiceCall(false);
+      return;
+    }
+    if (st === 'active' && c.role === 'caller' && !c.offerSent) {
+      c.offerSent = true;
+      const offer = await c.pc.createOffer();
+      await c.pc.setLocalDescription(offer);
+      await api('voice_signal', { call_id: c.id, kind: 'offer', payload: JSON.stringify(offer) });
+      setCallStatus('در حال وصل شدن…');
+    }
+  } catch (e) { /* next poll */ }
+  if (S.call === c && !c.done) c.pollT = setTimeout(pollCallSignals, 700);
+}
+async function startVoiceCall(peer) {
+  if (S.call) { toast('یک تماس در حال انجام است'); return; }
+  if (!navigator.mediaDevices || !window.RTCPeerConnection) { toast('این گوشی تماس صوتی را پشتیبانی نمی‌کند'); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const j = await api('voice_start', { user_id: peer.id });
+    const call = { id: j.call.id, peer, stream, role: 'caller', after: 0, done: false };
+    S.call = call;
+    callOverlay(peer, 'زنگ می‌خورد… 📞');
+    await makePeer(call, peer);
+    pollCallSignals();
+  } catch (e) { toast(e && e.message === 'blocked' ? 'این شخص تماس نمی‌پذیرد' : 'اجازهٔ میکروفون داده نشد یا تماس شروع نشد'); }
+}
+function maybeIncoming(inc) {
+  if (!inc || S.call || S.incomingShown === +inc.id) return;
+  S.incomingShown = +inc.id;
+  const peer = { id: inc.caller, name: inc.caller_name, username: inc.caller_username, avatar: inc.caller_avatar };
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {}
+  sheet(`<div style="text-align:center">${avatar(peer.name, peer.avatar, 84)}
+    <h3 dir="auto">📞 ${esc(peer.name)}</h3><p>تماس صوتی · Voice call</p></div>
+    <button class="tc-btn" data-act="call-accept">جواب دادن ✓</button>
+    <button class="tc-btn danger" data-act="call-decline">رد کردن</button>`);
+  S._incoming = { id: +inc.id, peer };
+}
+async function acceptVoiceCall() {
+  const inc = S._incoming; if (!inc) return;
+  closeSheetDom();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    await api('voice_answer', { call_id: inc.id });
+    const call = { id: inc.id, peer: inc.peer, stream, role: 'callee', after: 0, done: false };
+    S.call = call;
+    callOverlay(inc.peer, 'در حال وصل شدن…');
+    await makePeer(call, inc.peer);
+    pollCallSignals();
+  } catch (e) { toast('اجازهٔ میکروفون داده نشد'); api('voice_decline', { call_id: inc.id }).catch(() => {}); }
+}
+function endVoiceCall(tellServer) {
+  const c = S.call; if (!c) { const el = $('tcCall'); if (el) el.remove(); return; }
+  c.done = true;
+  if (c.pollT) clearTimeout(c.pollT);
+  if (c.timer) clearInterval(c.timer);
+  if (c.pc) try { c.pc.close(); } catch (e) {}
+  if (c.stream) c.stream.getTracks().forEach(tr => tr.stop());
+  if (tellServer) api('voice_end', { call_id: c.id }).catch(() => {});
+  S.call = null;
+  const el = $('tcCall'); if (el) el.remove();
+}
+
 /* ---------- render dispatch ---------- */
 function render() {
   if (!S.root) return;
+  applyTheme();
   const v = currentView().name;
   if (v === 'auth') renderAuth();
   else if (v === 'list') renderList();
@@ -1242,13 +1617,18 @@ async function onAct(act, el) {
       { const u = $('tcUser'); if (u) u.focus(); } break;
     case 'mgr-cancel': closeSheet(); break;
     case 'open-inbox': closeSheetDom(); loadInbox(true).catch(e => toast(errText(e))); break;
-    case 'open-dm-thread': openThread({ kind: 'dm', threadId: +el.dataset.thread, title: el.dataset.name }); break;
+    case 'open-dm-thread': { const u = S.inbox.find(x => +x.id === +el.dataset.thread);
+      openThread({ kind: 'dm', threadId: +el.dataset.thread, title: el.dataset.name, isOwner: true,
+        other: u ? { id: u.user_id, name: u.name, username: u.username, avatar: u.avatar, last_seen: u.last_seen } : null }); break; }
     case 'open-channel': closeSheetDom(); loadChannel(true).catch(e => toast(errText(e))); break;
-    case 'open-p2p': openThread({ kind: 'p2p', otherId: +el.dataset.id, threadId: +el.dataset.thread || null }); break;
-    case 'open-group': openThread({ kind: 'group', groupId: +el.dataset.id }); break;
+    case 'open-p2p': { const d = ((S.home || {}).directs || []).find(x => +x.id === +el.dataset.thread);
+      openThread({ kind: 'p2p', otherId: +el.dataset.id, threadId: +el.dataset.thread || null,
+        other: d ? d.other : null, title: d ? d.other.name : '' }); break; }
+    case 'open-group': { const g = ((S.home || {}).groups || []).find(x => +x.id === +el.dataset.id);
+      openThread({ kind: 'group', groupId: +el.dataset.id, group: g || null, title: g ? g.name : '' }); break; }
     case 'open-user': userSheet(+el.dataset.id); break;
     case 'message-user': { const u = S._sheetUser; closeSheetDom();
-      if (u) openThread({ kind: 'p2p', otherId: u.id, title: u.name }); break; }
+      if (u) openThread({ kind: 'p2p', otherId: u.id, title: u.name, other: u }); break; }
     case 'new-menu': newMenuSheet(); break;
     case 'new-group':
       sheet(`<h3>👥 گروه تازه · New group</h3>
@@ -1307,7 +1687,25 @@ async function onAct(act, el) {
         catch (e) { toast(errText(e)); }
       }); break;
     case 'emoji-toggle': { const p = $('tcEmoji'); if (p) p.classList.toggle('open'); break; }
-    case 'emoji': { const i = $('tcText'); if (i) { i.value += el.dataset.e; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); } break; }
+    case 'emoji': { const e = el.dataset.e;
+      const recent = [e, ...emojiList('tc-emoji-recent').filter(x => x !== e)].slice(0, 16);
+      try { localStorage.setItem('tc-emoji-recent', JSON.stringify(recent)); } catch (err) {}
+      const p = $('tcEmoji'); if (p) p.innerHTML = emojiPanelHtml();
+      const i = $('tcText'); if (i) { i.value += e; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); } break; }
+    case 'themes': sheet(`<h3>🎨 تم گفتگو · Chat theme</h3>
+      <div class="tc-themes">${THEMES.map(([k, label]) => `<button class="tc-theme ${getTheme() === k ? 'on' : ''}" data-act="theme-set" data-th="${k}">${label}</button>`).join('')}</div>
+      <button class="tc-btn ghost" data-act="sheet-close">بستن</button>`); break;
+    case 'theme-set': setTheme(el.dataset.th);
+      if (currentView().name === 'profile') renderProfile();
+      else { closeSheet(); render(); } break;
+    case 'quote-jump': { const target = S.root.querySelector(`.tc-b[data-id="${el.dataset.id}"]`);
+      if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1600); }
+      break; }
+    case 'voice-call': if (t && t.other) startVoiceCall(t.other); break;
+    case 'call-accept': acceptVoiceCall(); break;
+    case 'call-decline': { const inc = S._incoming; closeSheet();
+      if (inc) api('voice_decline', { call_id: inc.id }).catch(() => {}); break; }
     case 'attach': { const f = $('tcPhoto'); if (f) f.click(); break; }
     case 'send': {
       const i = $('tcText'), text = i ? i.value.trim() : '';
@@ -1333,13 +1731,17 @@ async function onAct(act, el) {
     case 'msg-edit': S.edit = S._menuMsg; S.reply = null; closeSheet();
       { const rb = $('tcReplyBar'); if (rb) rb.innerHTML = replyBarHtml();
         const i = $('tcText'); if (i) { i.value = S.edit.body; i.focus(); } } break;
-    case 'msg-delete': {
-      const m = S._menuMsg;
-      confirmSheet('حذف پیام؟', 'این پیام حذف می‌شود.', 'حذف', true, async () => {
-        const a = t.kind === 'p2p' ? 'p2p_delete' : t.kind === 'dm' ? 'dm_delete' : 'delete';
-        const d = t.kind === 'group' ? { group_id: t.groupId, id: m.id } : { thread_id: t.threadId, id: m.id };
-        try { await api(a, d); await loadThread(false); } catch (e) { toast(errText(e)); }
-      }); break; }
+    case 'msg-delete-me': case 'msg-delete-both': {
+      const m = S._menuMsg, both = act === 'msg-delete-both';
+      confirmSheet(both ? 'حذف برای هر دو؟' : 'حذف برای من؟',
+        both ? 'پیام برای هر دو طرف حذف می‌شود. (تا ۴۸ ساعت)' : 'پیام فقط از گوشی شما حذف می‌شود.',
+        'حذف', true, async () => {
+          const a = t.kind === 'p2p' ? 'p2p_delete' : t.kind === 'dm' ? 'dm_delete' : (both ? 'delete' : 'delete_me');
+          const d = t.kind === 'group' ? { group_id: t.groupId, id: m.id } : { thread_id: t.threadId, id: m.id, mode: both ? 'both' : 'me' };
+          if (both) { m.deleted = true; m.body = ''; } else t.messages = t.messages.filter(x => x !== m);
+          S.msgSig = ''; renderThreadBody(false); cacheThread();
+          try { await api(a, d); } catch (e) { toast(errText(e)); loadThread(true).catch(() => {}); }
+        }); break; }
     /* channel */
     case 'channel-info': channelInfoSheet(); break;
     case 'ch-join': channelAction('channel_join', {}, () => toast('به کانال پیوستید 📣')); break;
@@ -1468,7 +1870,74 @@ async function onAct(act, el) {
   }
 }
 function bindEvents() {
+  // swipe-to-reply (either direction, like Angi/Telegram) + vibration
+  let swipe = null;
+  S.root.addEventListener('pointerdown', e => {
+    const row = e.target.closest('[data-act="open-p2p"],[data-act="open-group"]');
+    if (row && S.home) { // prefetch: thread data starts loading on touch
+      const key = row.dataset.act + row.dataset.id;
+      if (!S._prefetch || S._prefetch !== key) { S._prefetch = key;
+        if (row.dataset.act === 'open-p2p' && row.dataset.thread)
+          api('p2p_thread', { thread_id: +row.dataset.thread }).then(j => {
+            const d = (S.home.directs || []).find(x => +x.id === +row.dataset.thread);
+            cacheSet('tc-thread-p2p:' + row.dataset.thread, { messages: (j.messages || []).filter(m => m.kind === 'text').slice(-60), other: j.other, title: j.other && j.other.name });
+          }).catch(() => {});
+      }
+    }
+    const b = e.target.closest('.tc-b');
+    if (!b || e.target.closest('audio,button,.tc-quote')) return;
+    swipe = { b, x0: e.clientX, y0: e.clientY, dx: 0, active: false };
+  });
+  S.root.addEventListener('pointermove', e => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+    if (!swipe.active && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.6) swipe.active = true;
+    if (!swipe.active) return;
+    swipe.dx = Math.max(-84, Math.min(84, dx));
+    swipe.b.style.transform = `translateX(${swipe.dx}px)`;
+    const ico = swipe.b.parentElement && swipe.b.parentElement.querySelector('.tc-swipeico');
+    if (ico) ico.style.opacity = Math.min(1, Math.abs(swipe.dx) / 55);
+  });
+  const endSwipe = () => {
+    if (!swipe) return;
+    const { b, dx, active } = swipe; swipe = null;
+    b.style.transition = 'transform .18s'; b.style.transform = '';
+    setTimeout(() => { b.style.transition = ''; }, 200);
+    const ico = b.parentElement && b.parentElement.querySelector('.tc-swipeico');
+    if (ico) ico.style.opacity = 0;
+    if (active && Math.abs(dx) >= 55 && S.thread) {
+      const m = S.thread.messages.find(x => (b.dataset.id && +x.id === +b.dataset.id) ||
+        (b.dataset.cid && x.cid === b.dataset.cid));
+      if (m && !m.deleted) {
+        try { navigator.vibrate && navigator.vibrate(18); } catch (e) {}
+        S.reply = m; S.edit = null;
+        const rb = $('tcReplyBar'); if (rb) rb.innerHTML = replyBarHtml();
+        const i = $('tcText'); if (i) i.focus();
+      }
+    }
+    if (active && Math.abs(dx) > 14) { S._swipeClickGuard = Date.now(); }
+  };
+  S.root.addEventListener('pointerup', endSwipe);
+  S.root.addEventListener('pointercancel', endSwipe);
+  // long-press emoji = favorite toggle
+  let lpT = null;
+  S.root.addEventListener('pointerdown', e => {
+    const btn = e.target.closest('[data-act="emoji"]');
+    if (!btn) return;
+    lpT = setTimeout(() => {
+      const em = btn.dataset.e;
+      let fav = emojiList('tc-emoji-fav');
+      fav = fav.includes(em) ? fav.filter(x => x !== em) : [em, ...fav].slice(0, 16);
+      try { localStorage.setItem('tc-emoji-fav', JSON.stringify(fav)); } catch (err) {}
+      const p = $('tcEmoji'); if (p) p.innerHTML = emojiPanelHtml();
+      try { navigator.vibrate && navigator.vibrate(15); } catch (err) {}
+      S._swipeClickGuard = Date.now();
+    }, 520);
+  });
+  ['pointerup', 'pointercancel', 'pointermove'].forEach(ev =>
+    S.root.addEventListener(ev, () => { if (lpT) { clearTimeout(lpT); lpT = null; } }));
   S.root.addEventListener('click', e => {
+    if (S._swipeClickGuard && Date.now() - S._swipeClickGuard < 350) return;
     const el = e.target.closest('[data-act]');
     if (!el || !S.root.contains(el)) return;
     const act = el.dataset.act;
