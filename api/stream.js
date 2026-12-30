@@ -90,7 +90,7 @@ async function payload(me, b) {
     if (last) {
       if (b.kind === 'p2p') sql(`INSERT INTO tq_p2p_seen(thread_id,user_id,last_id) VALUES($1,$2,$3) ON CONFLICT(thread_id,user_id) DO UPDATE SET last_id=GREATEST(tq_p2p_seen.last_id,$3)`, [b.thread_id, me.id, last]).catch(() => {});
     }
-    return { messages, changes, seen, incoming_call: inc, now: new Date().toISOString() };
+    return { messages, changes, seen, incoming_call: inc, scope_kind: b.kind, thread_id: +b.thread_id, now: new Date().toISOString() };
   }
   if (b.kind === 'group') {
     const [messages, changes, seen, members] = await Promise.all([
@@ -103,7 +103,7 @@ async function payload(me, b) {
         FROM tq_messages m JOIN tq_users u ON u.id=m.sender WHERE m.group_id=$1 AND m.updated_at>$2 AND m.id<=$3 ORDER BY m.updated_at LIMIT 60`, [b.group_id, since, after]),
       sql(`SELECT user_id,last_id,typing_until FROM tq_seen WHERE group_id=$1`, [b.group_id]),
       sql(`SELECT u.id,u.name,u.username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END avatar,u.bio,u.last_seen,m.role FROM tq_members m JOIN tq_users u ON u.id=m.user_id WHERE m.group_id=$1`, [b.group_id])]);
-    return { messages, changes, seen, members, incoming_call: inc, now: new Date().toISOString() };
+    return { messages, changes, seen, members, incoming_call: inc, scope_kind: 'group', group_id: +b.group_id, now: new Date().toISOString() };
   }
   return { incoming_call: inc, now: new Date().toISOString() };
 }
@@ -147,12 +147,18 @@ module.exports = async (req, res) => {
     req.on('close', () => { closed = true; });
     const send = (event, data) => { if (!closed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
     send('hello', { ok: 1, now: new Date().toISOString() });
+    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`, [me.id]).catch(() => {});
+    let lastTouch = Date.now();
     let sig = await signature(me, b).catch(() => '');
     const deadline = Date.now() + 24000; // client reconnects; Vercel-safe
     let lastPing = Date.now();
     while (!closed && Date.now() < deadline) {
-      await sleep(300);
+      await sleep(400);
       if (closed) break;
+      if (Date.now() - lastTouch > 20000) { // stream open = presence fresh (call ringing truth)
+        lastTouch = Date.now();
+        sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`, [me.id]).catch(() => {});
+      }
       let next;
       try { next = await signature(me, b); } catch (e) { await sleep(700); continue; }
       if (next !== sig) {

@@ -14,7 +14,8 @@ const S = {
   reply: null, edit: null, drafts: {}, searchQ: '', searchUsers: [], searchState: '', homeError: null,
   authMode: 'register', pendingManager: false, suppressPop: 0,
   pollT: null, heartT: null, rec: null, chPhoto: null, sheetOpen: false,
-  typingSent: 0, listSig: '', msgSig: '', streamCtl: null, streamLive: false, streamFails: 0, streamScope: '', tickBusy: false, call: null, incomingShown: 0
+  typingSent: 0, listSig: '', msgSig: '', streamCtl: null, streamLive: false, streamFails: 0, streamScope: '', tickBusy: false, call: null, incomingShown: 0,
+  epoch: 0, outboxBusy: false, iceServers: null
 };
 /* v57 session persist: token lives in localStorage AND a 60-day cookie
    mirror. Version updates/SW only clear Cache Storage — never these.
@@ -83,6 +84,26 @@ function cacheSet(key, val) {
   } catch (e) {}
 }
 function cacheGet(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+/* v65 account lock: every cache belongs to ONE account id. A cache from
+   another account (brother/Adin switch on same phone) is never painted. */
+function storedUid() { try { return +localStorage.getItem('tq-uid') || 0; } catch (e) { return 0; } }
+function setStoredUid(id) { try { id ? localStorage.setItem('tq-uid', String(id)) : localStorage.removeItem('tq-uid'); } catch (e) {} }
+function wipeAccountCaches() {
+  try {
+    Object.keys(localStorage).filter(k => k === 'tq-home' || k === 'tq-people' ||
+      k.startsWith('tc-thread-') || k.startsWith('tc-outbox-')).forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+function resetAccountState() {
+  S.epoch++; // every in-flight request from the old account is now stale
+  S.me = null; S.home = null; S.thread = null; S.channel = null; S.posts = [];
+  S.chAdmins = []; S.inbox = []; S.reply = null; S.edit = null; S.drafts = {};
+  S.searchQ = ''; S.searchUsers = []; S.searchState = ''; S.homeError = null;
+  S.listSig = ''; S.msgSig = ''; S.chAfter = 0; S.chSince = null;
+  S.incomingShown = 0; S._incoming = null; S._menuMsg = null; S._menuPost = null; S._sheetUser = null;
+  homeLoading = null;
+  stopStream();
+}
 const ERR = {
   timeout: 'انترنت به سرور نرسید — اتصال را بررسی کنید و دوباره کوشش کنید',
   wrong: 'نام کاربری یا رمز عبور اشتباه است', 'bad-pass': 'رمز عبور حد اقل ۸ حرف باشد',
@@ -408,7 +429,7 @@ function startTimers() {
     if ((v === 'list' || v === 'inbox' || v === 'profile') && pollTickN % 3 !== 0) return;
     tick();
   }, 1500);
-  S.heartT = setInterval(() => { if (S.me && !document.hidden) api('heartbeat').catch(() => {}); }, 45000);
+  S.heartT = setInterval(() => { if (S.me && !document.hidden) api('heartbeat').catch(() => {}); flushOutbox(); }, 20000);
   ensureStream();
 }
 async function tick() {
@@ -443,12 +464,12 @@ function ensureStream() {
   if (!S.root || !S.me || document.hidden) return;
   const scope = streamScope();
   if (!scope) { stopStream(); return; }
-  const key = scope.kind + ':' + (scope.thread_id || scope.group_id || '');
+  const key = S.epoch + ':' + S.me.id + ':' + scope.kind + ':' + (scope.thread_id || scope.group_id || '');
   if (S.streamCtl && S.streamScope === key) return;
   stopStream(); S.streamScope = key;
-  runStream(scope, key);
+  runStream(scope, key, S.epoch);
 }
-async function runStream(scope, key) {
+async function runStream(scope, key, epoch) {
   const ctl = ('AbortController' in window) ? new AbortController() : null;
   S.streamCtl = ctl;
   try {
@@ -468,7 +489,7 @@ async function runStream(scope, key) {
         const block = buf.slice(0, i); buf = buf.slice(i + 2);
         const ev = (block.match(/^event: (.+)$/m) || [])[1];
         const dm = block.match(/^data: (.+)$/m);
-        if (ev === 'change' && dm) { try { onStreamChange(JSON.parse(dm[1])); } catch (e) {} }
+        if (ev === 'change' && dm) { try { onStreamChange(JSON.parse(dm[1]), epoch, key); } catch (e) {} }
       }
     }
   } catch (e) {
@@ -481,18 +502,25 @@ async function runStream(scope, key) {
   const wait = S.streamFails > 2 ? 8000 : 350;
   setTimeout(() => { if (S.streamScope === key) { S.streamScope = ''; ensureStream(); } }, wait);
 }
-function onStreamChange(j) {
+function onStreamChange(j, epoch, key) {
+  if (epoch !== S.epoch || key !== S.streamScope || !S.me) return; // old account / old thread: drop
   if (j.incoming_call) maybeIncoming(j.incoming_call);
   const v = currentView().name;
-  if (v === 'thread' && S.thread && (j.messages || j.changes || j.seen)) applyThreadPayload(j, false);
+  if (v === 'thread' && S.thread && (j.messages || j.changes || j.seen)) {
+    if (j.scope_kind && j.scope_kind !== S.thread.kind) return;
+    if (j.thread_id && S.thread.threadId && +j.thread_id !== +S.thread.threadId) return;
+    if (j.group_id && S.thread.groupId && +j.group_id !== +S.thread.groupId) return;
+    applyThreadPayload(j, false);
+  }
   else if (v === 'channel') loadChannel(false).catch(() => {});
   else if (v === 'list' || v === 'inbox') { loadHome(false).catch(() => {}); if (v === 'inbox') loadInbox(false).catch(() => {}); }
 }
 document.addEventListener('visibilitychange', () => {
   if (!S.root) return;
   if (document.hidden) stopStream();
-  else { tick(); ensureStream(); }
+  else { if (S.me) api('heartbeat').catch(() => {}); tick(); ensureStream(); flushOutbox(); }
 });
+addEventListener('online', () => { if (S.root && S.me) { api('heartbeat').catch(() => {}); tick(); ensureStream(); flushOutbox(); } });
 
 /* ---------- sheet / popup ---------- */
 function sheet(html) {
@@ -628,7 +656,9 @@ async function doAuth() {
     const j = await authApi(reg, reg ? { name, username, password } : { identifier: username, password },
       n => { const b = $('tcAuthGo'); if (b) b.textContent = '⏳ انترنت ضعیف است — دوباره کوشش می‌شود… (' + n + ')'; });
     if (!j || !j.token || !j.user) throw new Error('server');
-    setToken(j.token); S.me = j.user;
+    if (storedUid() && storedUid() !== +j.user.id) wipeAccountCaches();
+    resetAccountState();
+    setToken(j.token); S.me = j.user; setStoredUid(j.user.id);
     try { dispatchEvent(new Event('tq-auth')); } catch (e) {}
     toast('خوش آمدید، ' + S.me.name + ' 🌙');
     startTimers();
@@ -649,11 +679,9 @@ async function doAuth() {
 /* Sign out: UI changes INSTANTLY, server told after. Never waits. */
 function signOut() {
   const old = S.token;
-  setToken(''); S.me = null; S.home = null; S.thread = null;
-  S.searchQ = ''; S.searchUsers = []; S.searchState = ''; S.homeError = null; S.reply = null; S.edit = null;
-  try { localStorage.removeItem('tq-home'); localStorage.removeItem('tq-people');
-    Object.keys(localStorage).filter(k => k.startsWith('tc-thread-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-  stopStream(); endVoiceCall(true);
+  setToken(''); setStoredUid(0); wipeAccountCaches();
+  resetAccountState();
+  endVoiceCall(true);
   closeSheetDom(); stopTimers(); stopRec(true);
   S.authMode = 'register';
   navTo({ name: 'auth' }, true);
@@ -667,22 +695,29 @@ function signOut() {
 /* ---------- home / chat list ---------- */
 let homeLoading = null;
 function loadHome(first) {
-  if (homeLoading) return homeLoading; // one flight at a time, polls share it
-  homeLoading = (async () => {
-    // cached list first: instant screen on weak net, refresh behind it
+  const epoch = S.epoch;
+  if (homeLoading && homeLoading.epoch === epoch) return homeLoading.p; // one flight per account
+  const p = (async () => {
+    // cached list first: instant screen on weak net — ONLY this account's
     if (first && !S.home) {
       const c = cacheGet('tq-home');
-      if (c && c.home && c.home.user) { S.home = c.home; S.me = c.home.user; navTo({ name: 'list' }, true); }
+      if (c && c.home && c.home.user && +c.uid === storedUid() && storedUid()) {
+        S.home = c.home; S.me = c.home.user; navTo({ name: 'list' }, true);
+      } else if (c) { try { localStorage.removeItem('tq-home'); } catch (e) {} }
     }
     try {
       const j = await apiRetry('home');
+      if (epoch !== S.epoch) return; // account switched mid-flight: drop
       S.home = j; S.me = j.user; S.homeError = null; // success ALWAYS clears banner
+      setStoredUid(j.user.id);
       if (j.incoming_call) maybeIncoming(j.incoming_call);
-      cacheSet('tq-home', { at: Date.now(), home: j });
+      cacheSet('tq-home', { at: Date.now(), uid: +j.user.id, home: j });
+      flushOutbox();
       // v57: fresh sign-in lands on list — first load navigates from auth too
       if (first || (currentView().name === 'list' && !$('tcListBody'))) navTo({ name: 'list' }, true);
       else if (currentView().name === 'list') renderListBody();
     } catch (e) {
+      if (epoch !== S.epoch) return;
       if (e.status === 401) { signOutSilent(); return; }
       // only after 2/5/10s retries: one slim banner, cached list stays usable
       S.homeError = S.home ? 'انترنت ضعیف است — لیست ذخیره‌شده است' : 'انترنت نیست — دوباره کوشش کنید';
@@ -691,11 +726,13 @@ function loadHome(first) {
       else if (currentView().name === 'list') renderListBody();
     }
   })();
-  homeLoading.finally(() => { homeLoading = null; });
-  return homeLoading;
+  homeLoading = { epoch, p };
+  p.finally(() => { if (homeLoading && homeLoading.p === p) homeLoading = null; });
+  return p;
 }
 function signOutSilent() {
-  setToken(''); S.me = null; S.home = null;
+  setToken(''); setStoredUid(0); wipeAccountCaches();
+  resetAccountState(); endVoiceCall(true);
   stopTimers(); S.authMode = 'login';
   navTo({ name: 'auth' }, true);
   if (S.pendingManager) managerNeedsAccount(); else toast(ERR.login);
@@ -780,7 +817,7 @@ function renderList() {
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
-    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۶۴${roleBadge()}</div></div>
+    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۶۵${roleBadge()}</div></div>
     <button class="tc-icon" data-act="themes" aria-label="Themes" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px;font-weight:800">🎨 تم</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
 </div>
@@ -802,24 +839,24 @@ function onSearchInput(v) {
   if (!S.searchQ) { S.searchUsers = []; S.searchState = ''; searchSeq++; renderListBody(); return; }
   // cached people for this exact query show instantly, refresh behind
   const key = S.searchQ.replace(/^@/, '').toLowerCase();
-  const cached = (cacheGet('tq-people') || {})[key];
+  const cached = ((cacheGet('tq-people') || {}).uid === (S.me && +S.me.id) ? (cacheGet('tq-people') || {})[key] : null);
   S.searchUsers = Array.isArray(cached) ? cached : [];
   S.searchState = 'loading';
   renderListBody();
   searchT = setTimeout(() => runSearch(key), 350);
 }
 async function runSearch(key) {
-  const seq = ++searchSeq;
+  const seq = ++searchSeq, epoch = S.epoch;
   try {
     const j = await apiRetry('search_users', { q: key });
-    if (seq !== searchSeq) return; // newer typing won
+    if (seq !== searchSeq || epoch !== S.epoch) return; // newer typing / account won
     S.searchUsers = j.users || []; S.searchState = 'done';
-    const all = cacheGet('tq-people') || {};
+    const all = (cacheGet('tq-people') || {}).uid === +S.me.id ? cacheGet('tq-people') : { uid: +S.me.id };
     all[key] = S.searchUsers;
     const keys = Object.keys(all); if (keys.length > 12) delete all[keys[0]];
     cacheSet('tq-people', all);
   } catch (e) {
-    if (seq !== searchSeq) return;
+    if (seq !== searchSeq || epoch !== S.epoch) return;
     if (e.status === 401) { signOutSilent(); return; }
     S.searchState = 'error'; // honest: NOT "nobody found"
     if (!S.searchUsers.length) toastOnce('net-search', 'انترنت ضعیف است — جستجو دوباره کوشش می‌شود', '⚠️');
@@ -833,21 +870,27 @@ function openThread(t) {
   if (t.other && !t.title) S.thread.title = t.other.name;
   if (t.group && !t.title) S.thread.title = t.group.name;
   // instant paint from phone cache, fresh data replaces behind it
-  const cached = cacheGet('tc-thread-' + threadKey());
-  if (cached && Array.isArray(cached.messages) && cached.messages.length) {
+  const cached = cacheGet('tc-thread-' + (S.me ? S.me.id : 0) + '-' + threadKey());
+  if (cached && +cached.uid === +(S.me && S.me.id) && Array.isArray(cached.messages) && cached.messages.length) {
     S.thread.messages = cached.messages;
     if (!S.thread.other && cached.other) S.thread.other = cached.other;
     if (!S.thread.title && cached.title) S.thread.title = cached.title;
   }
   S.reply = null; S.edit = null; S.msgSig = '';
+  outboxForThread(S.thread).forEach(q => {
+    if (!S.thread.messages.some(m => m.cid === q.cid))
+      S.thread.messages.push({ _temp: true, _queued: true, cid: q.cid, sender: S.me.id, sender_name: S.me.name,
+        kind: q.kind, body: q.body, reply_to: q.reply_to, created_at: new Date(q.at).toISOString(), reactions: [] });
+  });
   stopStream();
   navTo({ name: 'thread' });
+  flushOutbox();
   loadThread(true).catch(e => toast(errText(e)));
 }
 function cacheThread() {
   const t = S.thread; if (!t) return;
   const msgs = t.messages.filter(m => !m._temp && m.kind === 'text').slice(-60);
-  cacheSet('tc-thread-' + threadKey(), { messages: msgs, other: t.other || null, title: t.title || '' });
+  if (S.me) cacheSet('tc-thread-' + S.me.id + '-' + threadKey(), { uid: +S.me.id, messages: msgs, other: t.other || null, title: t.title || '' });
 }
 /* Zain rule: messaging مدیر مدرسه requires an account. Signed out ->
    beautiful gate sheet -> register/login -> straight into manager thread. */
@@ -880,7 +923,9 @@ function openManager(skipExplain) {
     <button class="tc-btn ghost" data-act="sheet-close">لغو</button></div>`);
 }
 async function loadInbox(first) {
+  const epoch = S.epoch;
   const j = await api('dm_inbox');
+  if (epoch !== S.epoch) return;
   S.inbox = j.threads || [];
   if (first) navTo({ name: 'inbox' });
   else if (currentView().name === 'inbox') render();
@@ -948,27 +993,36 @@ function applyThreadPayload(j, first) {
     if (last && (j.messages || []).length) markSeen(t, last.id);
   }
   cacheThread();
-  if (currentView().name === 'thread') { updateThreadHeader(); renderThreadBody(first); }
+  if (currentView().name === 'thread' && S.thread === t) { updateThreadHeader(); renderThreadBody(first); }
   ensureStream();
 }
 async function loadThread(first) {
   const t = S.thread; if (!t) return;
-  if (t.kind === 'p2p') {
-    const d = t.threadId ? { thread_id: t.threadId } : { user_id: t.otherId };
-    if (!first && t.after) { d.after = t.after; d.since = t.since; }
-    applyThreadPayload(await api('p2p_thread', d), first);
-  } else if (t.kind === 'dm') {
-    const d = t.threadId ? { thread_id: t.threadId } : {};
-    if (!first && t.after) { d.after = t.after; d.since = t.since; }
-    applyThreadPayload(await api('dm_thread', d), first);
-  } else if (first || !t.after) {
-    const [h, m] = await Promise.all([api('history', { group_id: t.groupId }), api('members', { group_id: t.groupId })]);
-    applyThreadPayload({ messages: h.messages || [], members: m.members || [], seen: m.seen || [], group: m.group, now: new Date().toISOString() }, true);
-    t.role = m.role;
-  } else {
-    const j = await api('poll', { group_id: t.groupId, after: t.after, since: t.since });
-    applyThreadPayload({ messages: j.messages || [], changes: j.changes || [], seen: j.seen || [], members: j.members || [], now: j.now }, false);
-  }
+  if (t._loadP) return t._loadP; // one flight per thread, no race pile-up
+  const epoch = S.epoch;
+  const still = () => epoch === S.epoch && S.thread === t;
+  t._loadP = (async () => {
+    if (t.kind === 'p2p') {
+      const d = t.threadId ? { thread_id: t.threadId } : { user_id: t.otherId };
+      if (!first && t.after) { d.after = t.after; d.since = t.since; }
+      const j = await api('p2p_thread', d);
+      if (still()) applyThreadPayload(j, first);
+    } else if (t.kind === 'dm') {
+      const d = t.threadId ? { thread_id: t.threadId } : {};
+      if (!first && t.after) { d.after = t.after; d.since = t.since; }
+      const j = await api('dm_thread', d);
+      if (still()) applyThreadPayload(j, first);
+    } else if (first || !t.after) {
+      const [h, m] = await Promise.all([api('history', { group_id: t.groupId }), api('members', { group_id: t.groupId })]);
+      if (!still()) return;
+      applyThreadPayload({ messages: h.messages || [], members: m.members || [], seen: m.seen || [], group: m.group, now: new Date().toISOString() }, true);
+      t.role = m.role;
+    } else {
+      const j = await api('poll', { group_id: t.groupId, after: t.after, since: t.since });
+      if (still()) applyThreadPayload({ messages: j.messages || [], changes: j.changes || [], seen: j.seen || [], members: j.members || [], now: j.now }, false);
+    }
+  })();
+  try { await t._loadP; } finally { t._loadP = null; }
 }
 function mergeTemp(serverMsgs) {
   const temps = (S.thread.messages || []).filter(m => m._temp &&
@@ -983,7 +1037,7 @@ function markSeen(t, lastId) {
   api(a, d).catch(() => {});
 }
 function msgTicks(t, m) {
-  if (m._temp) return m._failed ? '⚠️' : '🕐';
+  if (m._temp) return m._failed ? '⚠️' : m._queued ? '🕐 در صف ارسال' : '🕐';
   if (t.kind === 'group') {
     const n = (t.seenRows || []).filter(x => +x.user_id !== +S.me.id && +x.last_id >= +m.id).length;
     return n ? `<span class="seen">✓✓ ${n}</span>` : '✓';
@@ -1091,6 +1145,59 @@ function renderThreadBody(first) {
   S.msgSig = html; el.innerHTML = html;
   if (first || nearBottom) el.scrollTop = el.scrollHeight;
 }
+/* v65 weak-net outbox: text sends queue on the phone (own account only),
+   retry with backoff until the server takes them. cid dedupe server-side
+   means a retry after a lost response never doubles the message. */
+function outboxKey() { return 'tc-outbox-' + (S.me ? S.me.id : 0); }
+function outboxAll() { const a = cacheGet(outboxKey()); return Array.isArray(a) ? a : []; }
+function outboxSave(a) { try { localStorage.setItem(outboxKey(), JSON.stringify(a.slice(-40))); } catch (e) {} }
+function outboxForThread(t) {
+  return outboxAll().filter(q => q.thread && q.thread.kind === t.kind &&
+    ((q.thread.threadId && t.threadId && +q.thread.threadId === +t.threadId) ||
+     (q.thread.otherId && t.otherId && +q.thread.otherId === +t.otherId) ||
+     (q.thread.groupId && t.groupId && +q.thread.groupId === +t.groupId) ||
+     (t.kind === 'dm' && !t.threadId && !q.thread.threadId)));
+}
+async function flushOutbox() {
+  if (S.outboxBusy || !S.me || !S.token) return;
+  const epoch = S.epoch;
+  S.outboxBusy = true;
+  try {
+    let q = outboxAll();
+    while (q.length && epoch === S.epoch) {
+      const item = q[0];
+      const a = item.thread.kind === 'p2p' ? 'p2p_send' : item.thread.kind === 'dm' ? 'dm_send' : 'send';
+      const d = { kind: item.kind, body: item.body, meta: item.meta || '', cid: item.cid, reply_to: item.reply_to };
+      if (item.thread.kind === 'group') d.group_id = item.thread.groupId;
+      else if (item.thread.threadId) d.thread_id = item.thread.threadId;
+      else if (item.thread.otherId) d.user_id = item.thread.otherId;
+      try {
+        const j = await api(a, d, 20000);
+        if (epoch !== S.epoch) return;
+        q = outboxAll().filter(x => x.cid !== item.cid); outboxSave(q);
+        const t = S.thread;
+        if (t && currentView().name === 'thread') {
+          if (j.thread_id && !t.threadId) t.threadId = j.thread_id;
+          const i = t.messages.findIndex(m => m.cid === item.cid);
+          if (i >= 0 && j.message) { t.messages[i] = { ...j.message, reactions: j.message.reactions || [] }; S.msgSig = ''; renderThreadBody(false); cacheThread(); }
+        }
+      } catch (e) {
+        if (e.status && e.status < 500 && e.status !== 429) { // real refusal: drop + tell
+          q = outboxAll().filter(x => x.cid !== item.cid); outboxSave(q);
+          const t = S.thread;
+          if (t) { const m = t.messages.find(x => x.cid === item.cid); if (m) { m._failed = true; m._queued = false; S.msgSig = ''; renderThreadBody(false); } }
+          toast(errText(e));
+          continue;
+        }
+        item.tries = (item.tries || 0) + 1;
+        const all = outboxAll(); const ix = all.findIndex(x => x.cid === item.cid);
+        if (ix >= 0) { all[ix] = item; outboxSave(all); }
+        setTimeout(flushOutbox, Math.min(30000, 3000 * Math.pow(2, Math.min(3, item.tries))));
+        break; // weak net: keep queue, retry later
+      }
+    }
+  } finally { S.outboxBusy = false; }
+}
 async function sendMessage(kind, body, meta) {
   const t = S.thread;
   if (S.edit && kind === 'text') {
@@ -1103,32 +1210,46 @@ async function sendMessage(kind, body, meta) {
     return;
   }
   const c = cid();
-  const temp = { _temp: true, cid: c, sender: S.me.id, sender_name: S.me.name, kind, body,
+  const temp = { _temp: true, _queued: kind === 'text', cid: c, sender: S.me.id, sender_name: S.me.name, kind, body,
     reply_to: S.reply ? S.reply.id : null, created_at: new Date().toISOString(), reactions: [] };
   t.messages.push(temp); S.reply = null;
   const rb = $('tcReplyBar'); if (rb) rb.innerHTML = '';
   renderThreadBody(false);
   const el = $('tcMsgs'); if (el) el.scrollTop = el.scrollHeight;
+  if (kind === 'text') { // queue first: survives weak net, app close, retry
+    const q = outboxAll();
+    q.push({ cid: c, kind, body, meta: meta || '', reply_to: temp.reply_to, at: Date.now(), tries: 0,
+      thread: { kind: t.kind, threadId: t.threadId || null, otherId: t.otherId || null, groupId: t.groupId || null } });
+    outboxSave(q);
+    flushOutbox();
+    return;
+  }
+  const epoch = S.epoch;
   const a = t.kind === 'p2p' ? 'p2p_send' : t.kind === 'dm' ? 'dm_send' : 'send';
   const d = { kind, body, meta: meta || '', cid: c, reply_to: temp.reply_to };
   if (t.kind === 'group') d.group_id = t.groupId;
   else if (t.threadId) d.thread_id = t.threadId;
   else if (t.otherId) d.user_id = t.otherId;
   try {
-    const j = await api(a, d);
+    const j = await api(a, d, 30000);
+    if (epoch !== S.epoch) return;
     if (j.thread_id) t.threadId = j.thread_id;
     const i = t.messages.findIndex(m => m.cid === c);
     if (i >= 0 && j.message) t.messages[i] = { ...j.message, reactions: j.message.reactions || [] };
-    S.msgSig = ''; renderThreadBody(false);
+    if (S.thread === t) { S.msgSig = ''; renderThreadBody(false); }
   } catch (e) {
-    temp._failed = true; S.msgSig = ''; renderThreadBody(false);
+    if (epoch !== S.epoch) return;
+    temp._failed = true;
+    if (S.thread === t) { S.msgSig = ''; renderThreadBody(false); }
     toast(errText(e) + ' — روی پیام بزنید تا دوباره فرستاده شود');
   }
 }
 function msgMenu(m) {
   const t = S.thread, mine = +m.sender === +S.me.id;
   if (m._temp) {
+    if (m._queued && !m._failed) { toast('🕐 در صف ارسال است — انترنت که برگردد خودش می‌رود'); flushOutbox(); return; }
     if (m._failed) confirmSheet('پیام فرستاده نشد', 'دوباره فرستاده شود؟', 'بفرست ✓', false, () => {
+      outboxSave(outboxAll().filter(x => x.cid !== m.cid));
       t.messages = t.messages.filter(x => x.cid !== m.cid); S.msgSig = '';
       sendMessage(m.kind, m.body, m.meta);
     });
@@ -1200,8 +1321,10 @@ function stopRec(cancel) {
 
 /* ---------- channel ---------- */
 async function loadChannel(first) {
+  const epoch = S.epoch;
   const d = (!first && S.chAfter) ? { after: S.chAfter, since: S.chSince } : {};
   const j = await api('channel_open', d);
+  if (epoch !== S.epoch) return;
   S.channel = j.channel; S.chAdmins = j.admins || [];
   if (j.incoming_call) maybeIncoming(j.incoming_call);
   if (first || !S.chAfter) S.posts = j.posts || [];
@@ -1444,16 +1567,85 @@ function newMenuSheet() {
     <button data-act="sheet-close">✕ بستن</button></div>`);
 }
 
-/* ---------- v62 voice call (WebRTC 1-1, free STUN, DB signaling) ----------
-   Honest limit: no TURN server, so some strict networks may not connect.
-   Signaling rides the same API with fast 700ms polling during a call. */
-const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+/* ---------- v65 voice call — same proven road as Angi call ----------
+   WebRTC audio-only (Opus FEC/DTX), echo/noise/gain processing, trickle
+   ICE batched through the chat API, STUN + TURN fallback (server gives
+   iceServers like Angi: own TURN env else OpenRelay best-effort),
+   ringing tone/vibration, ICE-restart reconnect, missed/busy entry in
+   chat. Real states: ringing ONLY if callee presence is fresh (server
+   checks last_seen); offline = «آفلاین است», no fake ringing. */
+const RING_TIMEOUT_MS = 35000;
+let ringCtx = null, ringInt = null, vibrateInt = null;
+function tuneOpus(sdp) {
+  return String(sdp || '').replace(/a=fmtp:(\d+) ([^\r\n]*opus[^\r\n]*)/gi, (m, pt, params) => {
+    const keep = params.split(';').map(x => x.trim()).filter(x =>
+      x && !/^(useinbandfec|usedtx|stereo|sprop-stereo|maxaveragebitrate|minptime|maxplaybackrate)=/.test(x));
+    keep.push('useinbandfec=1', 'usedtx=1', 'stereo=0', 'sprop-stereo=0',
+      'maxaveragebitrate=40000', 'minptime=10', 'maxplaybackrate=48000');
+    return 'a=fmtp:' + pt + ' ' + keep.join(';');
+  });
+}
+const tuneDesc = d => d ? { type: d.type, sdp: tuneOpus(d.sdp) } : d;
+async function getMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new Error('mic-unsupported');
+  const want = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+    channelCount: 1, sampleRate: { ideal: 48000 } }, video: false };
+  try { return await navigator.mediaDevices.getUserMedia(want); }
+  catch (e) {
+    if (e && (e.name === 'OverconstrainedError' || e.name === 'ConstraintNotSatisfiedError'))
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    throw e;
+  }
+}
+async function ensureIce() {
+  if (S.iceServers) return S.iceServers;
+  try {
+    const j = await api('voice_config', {}, 8000);
+    if (j && j.iceServers) { S.iceServers = j.iceServers; return S.iceServers; }
+  } catch (e) {}
+  S.iceServers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  return S.iceServers;
+}
+function tone(freq, at, dur, vol) {
+  try {
+    if (!ringCtx) ringCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = ringCtx; if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; o.type = 'sine';
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.03);
+    g.gain.setValueAtTime(vol, at + dur - 0.05);
+    g.gain.linearRampToValueAtTime(0, at + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(at); o.stop(at + dur + 0.05);
+  } catch (e) {}
+}
+function startRing(incoming) {
+  stopRing();
+  const play = () => {
+    if (!ringCtx) { try { ringCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+    const t = ringCtx.currentTime + 0.05;
+    if (incoming) { tone(880, t, 0.35, 0.08); tone(660, t + 0.4, 0.35, 0.08); }
+    else { tone(440, t, 0.9, 0.045); }
+  };
+  play(); ringInt = setInterval(play, incoming ? 2200 : 3200);
+  if (incoming) {
+    const vib = () => { try { navigator.vibrate && navigator.vibrate([350, 180, 350]); } catch (e) {} };
+    vib(); vibrateInt = setInterval(vib, 2400);
+  }
+}
+function stopRing() {
+  clearInterval(ringInt); ringInt = null;
+  clearInterval(vibrateInt); vibrateInt = null;
+  try { navigator.vibrate && navigator.vibrate(0); } catch (e) {}
+}
 function callOverlay(peer, status) {
   let el = $('tcCall');
   if (!el) { el = document.createElement('div'); el.id = 'tcCall'; el.className = 'tc-call'; document.body.appendChild(el); }
-  el.innerHTML = `${avatar(peer.name, peer.avatar, 96)}
+  el.innerHTML = `${avatar(peer.name, peer.avatar, 96, isOnline(peer))}
     <div class="nm" dir="auto">${esc(peer.name)}</div>
-    <div class="st" id="tcCallStatus">${esc(status)}</div>
+    <div class="st" id="tcCallStatus" dir="auto">${esc(status)}</div>
     <audio id="tcCallAudio" autoplay playsinline></audio>
     <div class="tc-callbtns">
       <button class="tc-callbtn mute" id="tcCallMute" aria-label="Mute">🎤</button>
@@ -1468,47 +1660,118 @@ function callOverlay(peer, status) {
   };
 }
 function setCallStatus(txt) { const el = $('tcCallStatus'); if (el) el.textContent = txt; }
-async function makePeer(call, peer) {
-  const pc = new RTCPeerConnection(ICE);
-  call.pc = pc; call.iceQueue = [];
-  call.stream.getTracks().forEach(tr => pc.addTrack(tr, call.stream));
-  pc.ontrack = e => { const a = $('tcCallAudio'); if (a) { a.srcObject = e.streams[0]; a.play().catch(() => {}); } };
+async function makePeer(call) {
+  const pc = new RTCPeerConnection({ iceServers: await ensureIce(),
+    bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require', iceCandidatePoolSize: 4 });
+  call.pc = pc; call.iceQueue = []; call.localIce = [];
+  call.remoteStream = new MediaStream();
+  const a = $('tcCallAudio');
+  if (a) { a.srcObject = call.remoteStream; a.autoplay = true; a.playsInline = true; }
+  call.stream.getAudioTracks().forEach(tr => pc.addTrack(tr, call.stream));
+  try {
+    const sender = pc.getSenders().find(x => x.track && x.track.kind === 'audio');
+    if (sender) { const pr = sender.getParameters(); if (!pr.encodings || !pr.encodings.length) pr.encodings = [{}];
+      pr.encodings[0].maxBitrate = 48000; pr.encodings[0].priority = 'high'; pr.encodings[0].networkPriority = 'high';
+      await sender.setParameters(pr); }
+  } catch (e) {}
+  pc.ontrack = e => {
+    (e.streams && e.streams[0] ? e.streams[0].getAudioTracks() : [e.track]).forEach(tr => {
+      if (tr && tr.kind === 'audio' && !call.remoteStream.getAudioTracks().includes(tr)) call.remoteStream.addTrack(tr);
+    });
+    const au = $('tcCallAudio'); if (au) au.play().catch(() => {});
+  };
   pc.onicecandidate = e => {
-    if (e.candidate) api('voice_signal', { call_id: call.id, kind: 'ice', payload: JSON.stringify(e.candidate) }).catch(() => {});
+    if (!e.candidate) return;
+    call.localIce.push(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate);
+    clearTimeout(call.iceFlushT);
+    call.iceFlushT = setTimeout(() => flushIce(call), 250);
   };
-  pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'connected') { call.connectedAt = Date.now(); setCallStatus('وصل شد ✓ در حال صحبت'); startCallTimer(); }
-    else if (['failed', 'disconnected'].includes(pc.connectionState) && !call.done)
-      setCallStatus('اتصال ضعیف است… اگر وصل نشد، هر دو وای‌فای را امتحان کنید');
-  };
+  pc.oniceconnectionstatechange = () => onIceState(call, pc.iceConnectionState);
+  pc.onconnectionstatechange = () => onIceState(call, pc.connectionState);
   return pc;
 }
-function startCallTimer() {
-  const c = S.call; if (!c || c.timer) return;
-  c.timer = setInterval(() => {
-    if (!c.connectedAt) return;
-    const s = Math.floor((Date.now() - c.connectedAt) / 1000);
+async function flushIce(call) {
+  if (!call.id || !call.localIce || !call.localIce.length || call.done) return;
+  const batch = call.localIce.splice(0, 40);
+  try {
+    for (const cand of batch)
+      await api('voice_signal', { call_id: call.id, kind: 'ice', payload: JSON.stringify(cand) }, 10000);
+  } catch (e) {
+    call.localIce = batch.concat(call.localIce).slice(0, 80);
+    clearTimeout(call.iceFlushT);
+    call.iceFlushT = setTimeout(() => flushIce(call), 1500);
+  }
+}
+async function drainRemoteIce(call) {
+  if (!call.pc || !call.pc.remoteDescription) return;
+  const buf = call.iceQueue.splice(0);
+  for (const cand of buf) { try { await call.pc.addIceCandidate(cand); } catch (e) {} }
+}
+function onConnected(call) {
+  if (call.state === 'connected') return;
+  call.state = 'connected'; stopRing();
+  if (!call.connectedAt) call.connectedAt = Date.now();
+  setCallStatus('وصل شد ✓ در حال صحبت');
+  startCallTimer(call);
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { call.wakeLock = w; }).catch(() => {}); } catch (e) {}
+}
+function onIceState(call, st) {
+  if (call.done || S.call !== call) return;
+  if (st === 'connected' || st === 'completed') { clearTimeout(call.discT); onConnected(call); }
+  else if (st === 'disconnected') {
+    if (call.state === 'connected') { call.state = 'reconnecting'; setCallStatus('اتصال ضعیف است — دوباره وصل می‌شود…'); }
+    clearTimeout(call.discT);
+    call.discT = setTimeout(() => restartIce(call), 4000);
+  } else if (st === 'failed') restartIce(call);
+}
+async function restartIce(call) {
+  if (call.done || !call.pc || S.call !== call) return;
+  if ((call.restarts || 0) >= 3) {
+    toast('تماس قطع شد — اتصال برنگشت');
+    endVoiceCall(true);
+    return;
+  }
+  call.restarts = (call.restarts || 0) + 1;
+  call.state = 'reconnecting'; setCallStatus('دوباره وصل می‌شود…');
+  try {
+    if (call.role === 'caller') {
+      if (call.pc.restartIce) call.pc.restartIce();
+      const offer = tuneDesc(await call.pc.createOffer({ iceRestart: true, offerToReceiveAudio: true }));
+      await call.pc.setLocalDescription(offer);
+      await api('voice_signal', { call_id: call.id, kind: 'offer', payload: JSON.stringify(offer) }, 12000);
+      flushIce(call);
+    }
+    // callee waits: poll sees the new offer and answers
+  } catch (e) { setTimeout(() => restartIce(call), 3000); }
+}
+function startCallTimer(call) {
+  if (call.timer) return;
+  call.timer = setInterval(() => {
+    if (!call.connectedAt || call.state !== 'connected') return;
+    const s = Math.floor((Date.now() - call.connectedAt) / 1000);
     setCallStatus('📞 ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
   }, 1000);
 }
 async function pollCallSignals() {
   const c = S.call; if (!c || c.done) return;
   try {
-    const j = await api('voice_poll', { call_id: c.id, after: c.after || 0 });
+    const j = await api('voice_poll', { call_id: c.id, after: c.after || 0 }, 10000);
+    if (S.call !== c || c.done) return;
     for (const sig of j.signals || []) {
       c.after = Math.max(c.after || 0, +sig.id);
       if (!c.pc) continue;
       if (sig.kind === 'offer') {
         await c.pc.setRemoteDescription(JSON.parse(sig.payload));
-        for (const cand of c.iceQueue) await c.pc.addIceCandidate(cand).catch(() => {});
-        c.iceQueue = [];
-        const ans = await c.pc.createAnswer();
+        await drainRemoteIce(c);
+        const ans = tuneDesc(await c.pc.createAnswer());
         await c.pc.setLocalDescription(ans);
-        await api('voice_signal', { call_id: c.id, kind: 'answer', payload: JSON.stringify(ans) });
+        await api('voice_signal', { call_id: c.id, kind: 'answer', payload: JSON.stringify(ans) }, 12000);
+        flushIce(c);
       } else if (sig.kind === 'answer') {
-        await c.pc.setRemoteDescription(JSON.parse(sig.payload));
-        for (const cand of c.iceQueue) await c.pc.addIceCandidate(cand).catch(() => {});
-        c.iceQueue = [];
+        if (!c.pc.remoteDescription || c.pc.signalingState === 'have-local-offer') {
+          await c.pc.setRemoteDescription(JSON.parse(sig.payload));
+          await drainRemoteIce(c);
+        }
       } else if (sig.kind === 'ice') {
         const cand = JSON.parse(sig.payload);
         if (c.pc.remoteDescription) await c.pc.addIceCandidate(cand).catch(() => {});
@@ -1516,63 +1779,118 @@ async function pollCallSignals() {
       }
     }
     const st = j.call && j.call.status;
-    if (['declined', 'missed', 'cancelled', 'ended'].includes(st) && !c.done) {
-      toast(st === 'declined' ? 'تماس رد شد' : st === 'missed' ? 'جواب داده نشد' : 'تماس تمام شد');
+    if (st === 'active' && c.role === 'caller' && !c.offerSent) {
+      c.offerSent = true; stopRing(); c.state = 'connecting';
+      setCallStatus('در حال وصل شدن…');
+      const offer = tuneDesc(await c.pc.createOffer({ offerToReceiveAudio: true }));
+      await c.pc.setLocalDescription(offer);
+      await api('voice_signal', { call_id: c.id, kind: 'offer', payload: JSON.stringify(offer) }, 12000);
+      flushIce(c);
+    } else if (['declined', 'busy', 'missed', 'cancelled', 'ended'].includes(st) && !c.done) {
+      toast(st === 'declined' ? 'تماس رد شد' : st === 'busy' ? 'مصروف است — در تماس دیگر است'
+        : st === 'missed' ? 'جواب داده نشد' : 'تماس تمام شد');
       endVoiceCall(false);
+      if (currentView().name === 'thread') loadThread(false).catch(() => {});
       return;
     }
-    if (st === 'active' && c.role === 'caller' && !c.offerSent) {
-      c.offerSent = true;
-      const offer = await c.pc.createOffer();
-      await c.pc.setLocalDescription(offer);
-      await api('voice_signal', { call_id: c.id, kind: 'offer', payload: JSON.stringify(offer) });
-      setCallStatus('در حال وصل شدن…');
-    }
   } catch (e) { /* next poll */ }
-  if (S.call === c && !c.done) c.pollT = setTimeout(pollCallSignals, 700);
+  if (S.call === c && !c.done)
+    c.pollT = setTimeout(pollCallSignals, c.state === 'connected' ? 2500 : 700);
 }
 async function startVoiceCall(peer) {
   if (S.call) { toast('یک تماس در حال انجام است'); return; }
   if (!navigator.mediaDevices || !window.RTCPeerConnection) { toast('این گوشی تماس صوتی را پشتیبانی نمی‌کند'); return; }
+  let stream;
+  try { stream = await getMic(); }
+  catch (e) { toast('اجازهٔ میکروفون داده نشد — در تنظیمات گوشی اجازه بدهید'); return; }
+  callOverlay(peer, 'در حال وصل شدن…'); // NOT ringing yet — server checks presence first
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const j = await api('voice_start', { user_id: peer.id });
-    const call = { id: j.call.id, peer, stream, role: 'caller', after: 0, done: false };
+    const j = await api('voice_start', { user_id: peer.id }, 15000);
+    if (j.offline) {
+      stream.getTracks().forEach(tr => tr.stop());
+      const el = $('tcCall'); if (el) el.remove();
+      toast('📵 ' + peer.name + ' آفلاین است — تماس از دست رفت در گفتگو ثبت شد');
+      if (currentView().name === 'thread') loadThread(false).catch(() => {});
+      return;
+    }
+    if (j.busy) {
+      stream.getTracks().forEach(tr => tr.stop());
+      const el = $('tcCall'); if (el) el.remove();
+      toast('📞 ' + peer.name + ' مصروف است — در تماس دیگر است');
+      if (currentView().name === 'thread') loadThread(false).catch(() => {});
+      return;
+    }
+    const call = { id: j.call.id, peer, stream, role: 'caller', state: 'ringing',
+      after: 0, done: false, startedAt: Date.now(), restarts: 0 };
     S.call = call;
-    callOverlay(peer, 'زنگ می‌خورد… 📞');
-    await makePeer(call, peer);
+    setCallStatus('زنگ می‌خورد… 📞'); // callee is online: real ringing
+    startRing(false);
+    await makePeer(call);
     pollCallSignals();
-  } catch (e) { toast(e && e.message === 'blocked' ? 'این شخص تماس نمی‌پذیرد' : 'اجازهٔ میکروفون داده نشد یا تماس شروع نشد'); }
+    call.ringT = setTimeout(() => {
+      if (S.call === call && call.state === 'ringing') {
+        toast('جواب داده نشد — تماس از دست رفت');
+        endVoiceCall(true);
+        if (currentView().name === 'thread') loadThread(false).catch(() => {});
+      }
+    }, RING_TIMEOUT_MS);
+  } catch (e) {
+    stream.getTracks().forEach(tr => tr.stop());
+    const el = $('tcCall'); if (el) el.remove();
+    toast(e && e.message === 'blocked' ? 'این شخص تماس نمی‌پذیرد' : 'تماس شروع نشد — انترنت را بررسی کنید');
+  }
 }
 function maybeIncoming(inc) {
-  if (!inc || S.call || S.incomingShown === +inc.id) return;
+  if (!inc) return;
+  if (S.call) { // already in a call: honest busy, never steal the live call
+    if (S.call.id !== +inc.id) api('voice_decline', { call_id: inc.id, reason: 'busy' }).catch(() => {});
+    return;
+  }
+  if (S.incomingShown === +inc.id) return;
   S.incomingShown = +inc.id;
   const peer = { id: inc.caller, name: inc.caller_name, username: inc.caller_username, avatar: inc.caller_avatar };
-  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {}
-  sheet(`<div style="text-align:center">${avatar(peer.name, peer.avatar, 84)}
+  startRing(true);
+  sheet(`<div style="text-align:center">${avatar(peer.name, peer.avatar, 84, true)}
     <h3 dir="auto">📞 ${esc(peer.name)}</h3><p>تماس صوتی · Voice call</p></div>
     <button class="tc-btn" data-act="call-accept">جواب دادن ✓</button>
     <button class="tc-btn danger" data-act="call-decline">رد کردن</button>`);
   S._incoming = { id: +inc.id, peer };
+  setTimeout(() => {
+    if (S._incoming && S._incoming.id === +inc.id && !S.call) {
+      S._incoming = null; stopRing(); closeSheetDom();
+      toast('📞 تماس از دست رفت از ' + peer.name);
+      if (currentView().name === 'thread') loadThread(false).catch(() => {});
+    }
+  }, 40000);
 }
 async function acceptVoiceCall() {
   const inc = S._incoming; if (!inc) return;
-  closeSheetDom();
+  S._incoming = null; stopRing(); closeSheetDom();
+  let stream;
+  try { stream = await getMic(); }
+  catch (e) { toast('اجازهٔ میکروفون داده نشد'); api('voice_decline', { call_id: inc.id }).catch(() => {}); return; }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    await api('voice_answer', { call_id: inc.id });
-    const call = { id: inc.id, peer: inc.peer, stream, role: 'callee', after: 0, done: false };
-    S.call = call;
-    callOverlay(inc.peer, 'در حال وصل شدن…');
-    await makePeer(call, inc.peer);
-    pollCallSignals();
-  } catch (e) { toast('اجازهٔ میکروفون داده نشد'); api('voice_decline', { call_id: inc.id }).catch(() => {}); }
+    await api('voice_answer', { call_id: inc.id }, 12000);
+  } catch (e) {
+    stream.getTracks().forEach(tr => tr.stop());
+    toast('تماس تمام شده است');
+    return;
+  }
+  const call = { id: inc.id, peer: inc.peer, stream, role: 'callee', state: 'connecting',
+    after: 0, done: false, startedAt: Date.now(), restarts: 0 };
+  S.call = call;
+  callOverlay(inc.peer, 'در حال وصل شدن…');
+  await makePeer(call);
+  pollCallSignals();
 }
 function endVoiceCall(tellServer) {
-  const c = S.call; if (!c) { const el = $('tcCall'); if (el) el.remove(); return; }
+  const c = S.call;
+  stopRing();
+  if (!c) { const el = $('tcCall'); if (el) el.remove(); return; }
   c.done = true;
-  if (c.pollT) clearTimeout(c.pollT);
+  clearTimeout(c.pollT); clearTimeout(c.ringT); clearTimeout(c.discT); clearTimeout(c.iceFlushT);
   if (c.timer) clearInterval(c.timer);
+  if (c.wakeLock) try { c.wakeLock.release(); } catch (e) {}
   if (c.pc) try { c.pc.close(); } catch (e) {}
   if (c.stream) c.stream.getTracks().forEach(tr => tr.stop());
   if (tellServer) api('voice_end', { call_id: c.id }).catch(() => {});
@@ -1702,7 +2020,7 @@ async function onAct(act, el) {
       break; }
     case 'voice-call': if (t && t.other) startVoiceCall(t.other); break;
     case 'call-accept': acceptVoiceCall(); break;
-    case 'call-decline': { const inc = S._incoming; closeSheet();
+    case 'call-decline': { const inc = S._incoming; S._incoming = null; stopRing(); closeSheet();
       if (inc) api('voice_decline', { call_id: inc.id }).catch(() => {}); break; }
     case 'attach': { const f = $('tcPhoto'); if (f) f.click(); break; }
     case 'send': {
@@ -1878,7 +2196,7 @@ function bindEvents() {
         if (row.dataset.act === 'open-p2p' && row.dataset.thread)
           api('p2p_thread', { thread_id: +row.dataset.thread }).then(j => {
             const d = (S.home.directs || []).find(x => +x.id === +row.dataset.thread);
-            cacheSet('tc-thread-p2p:' + row.dataset.thread, { messages: (j.messages || []).filter(m => m.kind === 'text').slice(-60), other: j.other, title: j.other && j.other.name });
+            if (S.me) cacheSet('tc-thread-' + S.me.id + '-p2p:' + row.dataset.thread, { uid: +S.me.id, messages: (j.messages || []).filter(m => m.kind === 'text').slice(-60), other: j.other, title: j.other && j.other.name });
           }).catch(() => {});
       }
     }
@@ -2009,7 +2327,7 @@ window.openChat = function () {
   const params = new URLSearchParams(location.search);
   if (!S.token) { renderAuth(); return; }
   const _c = cacheGet('tq-home');
-  if (_c && _c.home && _c.home.user) { S.home = _c.home; S.me = _c.home.user; renderList(); }
+  if (_c && _c.home && _c.home.user && +_c.uid === storedUid() && storedUid()) { S.home = _c.home; S.me = _c.home.user; renderList(); }
   else root.innerHTML = '<div class="tc-empty" style="margin:auto">💬<br>گفتگو باز می‌شود…<br>یک لحظه 🌙</div>';
   startTimers();
   loadHome(true).then(async () => {
@@ -2044,7 +2362,7 @@ window.tqMessageManager = function () {
   // expired token: signOutSilent shows the gate sheet.
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
-window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, onSearchInput, runSearch };
+window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => { window.openChat(); if (!S.token && S.pendingManager) managerNeedsAccount(); }, 0); }
 })();

@@ -16,12 +16,18 @@ async function schema30(){
  await sql(`CREATE INDEX IF NOT EXISTS tq_p2p_msg_upd ON tq_p2p_messages(thread_id,updated_at)`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_dm_msg_upd ON tq_dm_messages(thread_id,updated_at)`);
  await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','30') ON CONFLICT(k) DO UPDATE SET v='30'`);}
+async function schema31(){
+ await sql(`ALTER TABLE tq_voice_calls ADD COLUMN IF NOT EXISTS end_reason TEXT DEFAULT ''`);
+ await sql(`ALTER TABLE tq_voice_calls ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now()`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_voice_caller ON tq_voice_calls(caller,status,created_at DESC)`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','31') ON CONFLICT(k) DO UPDATE SET v='31'`);}
 async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='30'){ready=true;return;}
-  if(v[0]&&v[0].v==='29'){await schema30();ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='31'){ready=true;return;}
+  if(v[0]&&v[0].v==='30'){await schema31();ready=true;return;}
+  if(v[0]&&v[0].v==='29'){await schema30();await schema31();ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -95,7 +101,7 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_acks(parent_id BIGINT NOT NULL,student_id BIGINT NOT NULL,day TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(parent_id,student_id,day))`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_days_user ON tq_hifz_days(user_id,day DESC)`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_family_student ON tq_family_links(student_id)`);
- await schema30();
+ await schema30();await schema31();
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -164,6 +170,41 @@ async function p2pMessages(tid,meId,after,since){
   return{messages,changes};}
  const rows=await sql(base+` ORDER BY m.id DESC LIMIT 60`,[tid,meId]);
  return{messages:rows.reverse(),changes:[]};}
+// v65 voice call, same road as Angi: STUN always; TURN from env if set,
+// else public OpenRelay TURN best-effort (shared creds can be limited).
+function callIceServers(){
+ const servers=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+ const tu=String(process.env.TQ_TURN_URLS||process.env.ANGI_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:/.test(x));
+ const tun=process.env.TQ_TURN_USERNAME||process.env.ANGI_TURN_USERNAME;
+ const tcr=process.env.TQ_TURN_CREDENTIAL||process.env.ANGI_TURN_CREDENTIAL;
+ if(tu.length&&tun&&tcr){servers.push({urls:tu,username:tun,credential:tcr});return{iceServers:servers,turn:'own'};}
+ servers.push({urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],
+  username:'openrelayproject',credential:'openrelayproject'});
+ return{iceServers:servers,turn:'public-best-effort'};}
+const PRESENCE_FRESH_SEC=75; // heartbeat 20s + stream touch: fresh = app open
+async function callEntry(call,kind){
+ // missed/busy/declined/ended entry in the p2p chat, once per call (cid)
+ try{
+  const thread=await p2pThread(call.caller,call.callee);
+  const dur=call.answered_at?Math.max(0,Math.round((Date.now()-new Date(call.answered_at))/1000)):0;
+  const label=kind==='missed'?'📞 تماس از دست رفت · Missed voice call'
+   :kind==='offline'?'📞 تماس از دست رفت — آفلاین بود · Missed call (offline)'
+   :kind==='busy'?'📞 تماس — مصروف بود · Busy'
+   :kind==='declined'?'📞 تماس رد شد · Call declined'
+   :'📞 تماس صوتی · Voice call'+(dur?' · '+Math.floor(dur/60)+':'+String(dur%60).padStart(2,'0'):'');
+  await sql(`INSERT INTO tq_p2p_messages(thread_id,sender,body,kind,cid) VALUES($1,$2,$3,'system',$4)
+   ON CONFLICT(sender,cid) WHERE cid IS NOT NULL DO NOTHING`,
+   [thread.id,call.caller,label,'call-'+call.id]);
+  await sql(`UPDATE tq_p2p_threads SET updated_at=now() WHERE id=$1`,[thread.id]);
+ }catch(e){}}
+async function expireStaleCalls(){
+ try{
+  const stale=await sql(`UPDATE tq_voice_calls SET status='missed',end_reason='timeout',ended_at=now(),updated_at=now()
+   WHERE status='ringing' AND created_at<now()-interval '40 seconds' RETURNING *`);
+  for(const c of stale)await callEntry(c,'missed');
+  await sql(`UPDATE tq_voice_calls SET status='ended',end_reason='lost',ended_at=now(),updated_at=now()
+   WHERE status='active' AND updated_at<now()-interval '180 seconds'`);
+ }catch(e){}}
 async function incomingCallFor(me){try{const r=await sql(`SELECT c.id,c.caller,c.created_at,u.name caller_name,u.username caller_username,CASE WHEN length(COALESCE(u.avatar,''))<24000 THEN u.avatar ELSE NULL END caller_avatar
  FROM tq_voice_calls c JOIN tq_users u ON u.id=c.caller
  WHERE c.callee=$1 AND c.status='ringing' AND c.created_at>now()-interval '45 seconds' ORDER BY c.id DESC LIMIT 1`,[me.id]);
@@ -893,31 +934,62 @@ module.exports=async(req,res)=>{
    if(a==='p2p_report'){await sql(`INSERT INTO tq_reports(reporter,msg_id,reason) VALUES($1,$2,$3)`,[me.id,+b.id||null,esc(b.reason)]);return res.json({ok:1});}
    return res.status(400).json({error:'action'});}
   if(a.startsWith('voice_')){
+   if(a==='voice_config')return res.json(callIceServers());
+   await expireStaleCalls();
    if(a==='voice_start'){const callee=+b.user_id;if(!callee||callee===+me.id)return res.status(400).json({error:'user'});
     if(!rate('vcall'+me.id,10,60000))return res.status(429).json({error:'slow'});
-    const u=(await sql(`SELECT id,name,username,last_seen FROM tq_users WHERE id=$1`,[callee]))[0];
+    const u=(await sql(`SELECT id,name,username,last_seen,
+      (last_seen IS NOT NULL AND last_seen>now()-interval '${PRESENCE_FRESH_SEC} seconds') online
+      FROM tq_users WHERE id=$1`,[callee]))[0];
     if(!u)return res.status(404).json({error:'no-user'});
     const bl=await sql(`SELECT 1 FROM tq_blocks WHERE user_id=$1 AND blocked=$2`,[callee,me.id]);
     if(bl.length)return res.status(403).json({error:'blocked'});
-    await sql(`UPDATE tq_voice_calls SET status='ended',ended_at=now() WHERE caller=$1 AND status IN ('ringing','active')`,[me.id]);
+    await sql(`UPDATE tq_voice_calls SET status='ended',ended_at=now(),updated_at=now() WHERE caller=$1 AND status IN ('ringing','active')`,[me.id]);
+    // busy: callee already ringing/active with someone — honest busy, no fake ring
+    const busy=(await sql(`SELECT id FROM tq_voice_calls WHERE (caller=$1 OR callee=$1)
+      AND status IN ('ringing','active') AND created_at>now()-interval '3 minutes' LIMIT 1`,[callee]))[0];
+    if(busy){
+     const c=(await sql(`INSERT INTO tq_voice_calls(caller,callee,status,end_reason,ended_at) VALUES($1,$2,'busy','busy',now()) RETURNING *`,[me.id,callee]))[0];
+     await callEntry(c,'busy');
+     return res.json({busy:true,call:c,callee:u});}
+    // offline: presence stale — NO ringing, missed entry only
+    if(!u.online){
+     const c=(await sql(`INSERT INTO tq_voice_calls(caller,callee,status,end_reason,ended_at) VALUES($1,$2,'missed','offline',now()) RETURNING *`,[me.id,callee]))[0];
+     await callEntry(c,'offline');
+     return res.json({offline:true,call:c,callee:u});}
     const c=(await sql(`INSERT INTO tq_voice_calls(caller,callee) VALUES($1,$2) RETURNING *`,[me.id,callee]))[0];
-    return res.json({call:c,callee:u});}
+    return res.json({call:c,callee:u,ringing:true,...callIceServers()});}
    if(a==='voice_incoming')return res.json({incoming_call:await incomingCallFor(me)});
    const call=(await sql(`SELECT * FROM tq_voice_calls WHERE id=$1 AND (caller=$2 OR callee=$2)`,[+b.call_id,me.id]))[0];
    if(!call)return res.status(404).json({error:'call'});
    const peer=+call.caller===+me.id?+call.callee:+call.caller;
    if(a==='voice_poll'){const signals=await sql(`SELECT id,kind,payload,from_user,created_at FROM tq_voice_signals WHERE call_id=$1 AND to_user=$2 AND id>$3 ORDER BY id LIMIT 80`,[call.id,me.id,+b.after||0]);
-    let status=call.status;
-    if(status==='ringing'&&Date.now()-new Date(call.created_at)>45000){status='missed';await sql(`UPDATE tq_voice_calls SET status='missed',ended_at=now() WHERE id=$1 AND status='ringing'`,[call.id]);}
-    return res.json({call:{...call,status},signals});}
+    sql(`UPDATE tq_voice_calls SET updated_at=now() WHERE id=$1 AND status IN ('ringing','active')`,[call.id]).catch(()=>{});
+    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
+    return res.json({call,signals});}
    if(a==='voice_signal'){if(!['offer','answer','ice'].includes(b.kind))return res.status(400).json({error:'kind'});
     const payload=String(b.payload||'');if(payload.length>60000)return res.status(413).json({error:'big'});
     const r=(await sql(`INSERT INTO tq_voice_signals(call_id,from_user,to_user,kind,payload) VALUES($1,$2,$3,$4,$5) RETURNING id`,[call.id,me.id,peer,b.kind,payload]))[0];
+    sql(`UPDATE tq_voice_calls SET updated_at=now() WHERE id=$1`,[call.id]).catch(()=>{});
     return res.json({ok:1,id:r.id});}
    if(a==='voice_answer'){if(+call.callee!==+me.id||call.status!=='ringing')return res.status(409).json({error:'call-state'});
-    await sql(`UPDATE tq_voice_calls SET status='active',answered_at=now() WHERE id=$1`,[call.id]);return res.json({ok:1,status:'active'});}
-   if(a==='voice_decline'){await sql(`UPDATE tq_voice_calls SET status='declined',ended_at=now() WHERE id=$1 AND status='ringing'`,[call.id]);return res.json({ok:1});}
-   if(a==='voice_end'){await sql(`UPDATE tq_voice_calls SET status=CASE WHEN status='ringing' THEN 'cancelled' ELSE 'ended' END,ended_at=now() WHERE id=$1 AND status IN ('ringing','active')`,[call.id]);return res.json({ok:1});}
+    await sql(`UPDATE tq_voice_calls SET status='active',answered_at=now(),updated_at=now() WHERE id=$1`,[call.id]);
+    sql(`UPDATE tq_users SET last_seen=now() WHERE id=$1`,[me.id]).catch(()=>{});
+    return res.json({ok:1,status:'active',...callIceServers()});}
+   if(a==='voice_decline'){if(+call.callee!==+me.id)return res.status(403).json({error:'call-state'});
+    const busy=b.reason==='busy';
+    const r=await sql(`UPDATE tq_voice_calls SET status=$2,end_reason=$2,ended_at=now(),updated_at=now()
+     WHERE id=$1 AND status='ringing' RETURNING *`,[call.id,busy?'busy':'declined']);
+    if(r[0])await callEntry(r[0],busy?'busy':'declined');
+    return res.json({ok:1});}
+   if(a==='voice_end'){
+    const r=await sql(`UPDATE tq_voice_calls SET
+      status=CASE WHEN status='ringing' THEN 'missed' ELSE 'ended' END,
+      end_reason=CASE WHEN status='ringing' THEN 'cancelled' ELSE 'ended' END,
+      ended_at=now(),updated_at=now()
+      WHERE id=$1 AND status IN ('ringing','active') RETURNING *`,[call.id]);
+    if(r[0])await callEntry(r[0],r[0].status==='missed'?'missed':'ended');
+    return res.json({ok:1});}
    return res.status(400).json({error:'action'});}
   const gid=+b.group_id;if(!gid)return res.status(400).json({error:'group'});
   const role=await member(gid,me.id);if(!role)return res.status(403).json({error:'not-member'});
