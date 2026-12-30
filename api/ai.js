@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v73: Sihah Sitta + Shamela chips).
+// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v74: settings مدیر/ادمین only, clean student view).
 // Gemini key pasted INSIDE app by مدیر مدرسه/admin only, AES-256-GCM
 // encrypted server-side (key derived from server secret material, never
 // returned/logged/in URL). Students never see key. Account required,
@@ -148,7 +148,7 @@ module.exports=async(req,res)=>{
   if(a==='status'){
    const day=kabulDay();
    const u=(await sql(`SELECT count FROM tq_ai_usage WHERE user_id=$1 AND day=$2`,[me.id,day]))[0];
-   return res.json({ok:1,ready:!!keyRow,shared:true,role,uid:me.id,used:u?u.count:0,limit,remaining:Math.max(0,limit-(u?u.count:0))});}
+   return res.json({ok:1,ready:!!keyRow,role,uid:me.id,used:u?u.count:0,limit,remaining:Math.max(0,limit-(u?u.count:0))});}
   if(a==='set_key'||a==='remove_key'||a==='set_limit'){
    if(role!=='manager'&&role!=='admin')
     return res.status(403).json({error:'manager-only',message:'فقط مدیر مدرسه یا ادمین می‌تواند کلید را بگذارد.'});
@@ -167,7 +167,7 @@ module.exports=async(req,res)=>{
     [e.salt,e.iv,e.tag,e.ct,me.id]);
    return res.json({ok:1,ready:true,model:test.model});}
   if(a!=='ask')return res.status(400).json({error:'unknown'});
-  if(!keyRow)return res.status(503).json({error:'no-key',message:'پرسش هنوز آماده نیست — مدیر مدرسه باید کلید Gemini را داخل برنامه بگذارد.'});
+  if(!keyRow)return res.status(503).json({error:'no-key',message:'پرسش هنوز آماده نیست.'});
   const q=String(b.question||'').trim();
   if(!q)return res.status(400).json({error:'empty',message:'سؤال خود را بنویسید.'});
   if(q.length>2000)return res.status(400).json({error:'too-long',message:'سؤال بسیار دراز است — کوتاه‌تر بنویسید.'});
@@ -182,7 +182,7 @@ module.exports=async(req,res)=>{
   if(!u)return res.status(429).json({error:'limit',message:'پرسش امروز شما تمام شد — فردا دوباره بپرسید. 🌙',remaining:0,limit});
   let key;try{key=decKey(keyRow);}catch(e){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
-   return res.status(503).json({error:'key-locked',message:'کلید باز نشد — مدیر مدرسه کلید را دوباره بگذارد.'});}
+   return res.status(503).json({error:'key-locked',message:'پرسش هنوز آماده نیست.'});}
   const [lc,shamela]=await Promise.all([lessons().catch(()=>({})),shamelaSearch(q)]);
   const lessonCtx=relevantLessons(q,lc.daily,lc.archive);
   const prompt=q+'\n\n--- MADRASA LESSONS (today + relevant archive) ---\n'+JSON.stringify(lessonCtx)

@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v73 ChatGPT feel).
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v74 clean student view).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
    Account required. Key paste only مدیر مدرسه/admin, inside overlay.
@@ -97,7 +97,9 @@ body:has(.tc-call) #tqAiFab,body:has(#tqAiOverlay) #tqAiFab{display:none}
 .tqai-dots i:nth-child(2){animation-delay:.18s}.tqai-dots i:nth-child(3){animation-delay:.36s}
 @keyframes tqaiDot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
 .tqai-err{background:#7f1d1d33;border:1px solid #fca5a566;color:#fecaca}
+.tqai-fatwa{color:#7d927f;font-size:10.5px;margin:-2px 0 6px}
 .tqai-hint{text-align:center;color:#7d927f;font-size:10.5px;margin-top:5px}`;
+const isMgr=()=>S.role==='manager'||S.role==='admin';
 function toast(m){if(window.tqToast)tqToast(m);}
 function richText(a){
  let t=esc(a);
@@ -117,12 +119,11 @@ function chipsHtml(m){
 function msgHtml(m,i,last){
  return `<div class="tqai-msg tqai-q" dir="auto">${esc(m.q)}</div>
  <div class="tqai-msg tqai-a" dir="auto">${richText(m.a)}</div>
- ${chipsHtml(m)}
+ ${chipsHtml(m)}<div class="tqai-fatwa">یادگیری است، فتوا نیست.</div>
  <div class="tqai-acts"><button data-copy="${i}">📋 کاپی</button><button data-share="${i}">📤 اشتراک</button>${last&&!S.busy?`<button data-regen="${i}">🔄 جواب تازه</button>`:''}</div>`;}
 function keyHtml(){
- const mgr=S.role==='manager'||S.role==='admin';
- if(!S.keyOpen)return'';
- if(mgr)return `<div class="tqai-key"><b>🔑 کلید Gemini را اینجا بچسپانید</b>
+ if(!isMgr()||!S.keyOpen)return'';
+ return `<div class="tqai-key"><b>🔑 تنظیمات پرسش AI</b>
   <p>فقط مدیر مدرسه / ادمین. کلید رمزگذاری می‌شود، هیچ شاگردی آن را نمی‌بیند. در چت نفرستید.</p>
   <input id="tqAiKey" type="password" autocomplete="off" placeholder="AIza… کلید را بچسپانید">
   <button id="tqAiSaveKey">ذخیرهٔ کلید ✓</button>
@@ -130,15 +131,6 @@ function keyHtml(){
   <p style="margin-top:11px">حد عادلانهٔ هر شاگرد در روز (۱ تا ۱۰۰):</p>
   <input id="tqAiLimit" type="number" min="1" max="100" value="${S.limit}" style="text-align:center">
   <button id="tqAiSaveLimit" class="ghost">ذخیرهٔ حد ✓</button></div>`;
- if(!token())return `<div class="tqai-key"><b>🔑 کلید Gemini کجا گذاشته می‌شود؟</b>
-  <p>اول وارد حساب شوید. بعد اگر مدیر مدرسه یا ادمین باشید، جعبهٔ کلید همین‌جا دیده می‌شود.</p>
-  <button id="tqAiSignIn">ورود به حساب ✓</button></div>`;
- if(S.loaded)return `<div class="tqai-key"><b>🔑 شما ادمین نیستید</b>
-  <p>کلید را فقط مدیر مدرسه یا ادمین می‌گذارد. <b>راه ثبت نقش:</b> 💬 Chat ← عکس پروفایل ←
-  «من مدیر مدرسه هستم — کد مدیر» ← کد مدیر ← «ثبت نقش من». اولین نفر = 🕌 مدیر مدرسه (برادر) ·
-  دومین نفر = ⭐ ادمین. بعد برگردید اینجا.</p>
-  <button id="tqAiGoProfile">💬 رفتن به Chat و پروفایل</button></div>`;
- return `<div class="tqai-note">⏳ در حال بررسی نقش شما…</div>`;
 }
 function render(opts){
  const ov=document.getElementById('tqAiOverlay');if(!ov)return;
@@ -147,15 +139,13 @@ function render(opts){
  ov.innerHTML=`<style>${CSS}</style>
  <div class="tqai-top" id="tqAiTop">
   <button class="tqai-back" id="tqAiBack">برگشت ›</button>
-  <div class="tqai-title"><b>✨ پرسش AI</b><span>جواب ساده با منبع قرآن و حدیث${S.remaining!==null?' · ماندهٔ امروز '+fa(S.remaining)+' از '+fa(S.limit):''}</span></div>
-  <button class="tqai-keybtn" id="tqAiKeyToggle" aria-label="کلید Gemini">🔑</button>
+  <div class="tqai-title"><b>✨ پرسش AI</b><span>${S.remaining!==null?'ماندهٔ امروز '+fa(S.remaining):''}</span></div>
+  ${isMgr()?'<button class="tqai-keybtn" id="tqAiKeyToggle" aria-label="تنظیمات پرسش AI">🔑</button>':'<span style="flex:0 0 38px"></span>'}
  </div>
  <div class="tqai-body" id="tqAiBody">
   ${keyHtml()}
-  ${h.length?'':`<div class="tqai-welcome"><b>سلام 🌙 سؤال دینی یا درسی بپرسید</b><br>
-   به دری یا English — جواب ساده با منبع، از درس‌های امروز و آرشیف و کتابخانهٔ شاملة.<br>🔑 یک کلید مشترک مدرسه برای همه؛ شاگرد کلید شخصی نمی‌خواهد.</div>`}
-  <div class="tqai-note">⚠️ برای <b>یادگیری</b> است، <b>فتوا نیست</b> — فتوا را از مدیر مدرسه بپرسید.</div>
-  ${S.ready===false?`<div class="tqai-note">🌙 هنوز آماده نیست — مدیر مدرسه باید کلید Gemini را با دکمهٔ 🔑 بالا بگذارد.</div>`:''}
+  ${h.length?'':`<div class="tqai-welcome"><b>سلام 🌙 سؤال دینی یا درسی بپرسید</b></div>`}
+  ${S.ready===false&&!isMgr()?`<div class="tqai-note">🌙 پرسش هنوز آماده نیست.</div>`:''}
   <div class="tqai-chips">
    <button data-q="معنای سورهٔ فاتحه به زبان ساده چیست؟">معنای فاتحه</button>
    <button data-q="فضیلت نماز جماعت با حدیث صحیح چیست؟">فضیلت نماز جماعت</button>
@@ -177,7 +167,7 @@ function render(opts){
  const box=ov.querySelector('#tqAiQ');box.value=draft;
  box.addEventListener('input',()=>{box.style.height='auto';box.style.height=Math.min(120,box.scrollHeight)+'px';});
  ov.querySelector('#tqAiBack').onclick=closeAi;
- ov.querySelector('#tqAiKeyToggle').onclick=()=>{S.keyOpen=!S.keyOpen;render();};
+ const kt=ov.querySelector('#tqAiKeyToggle');if(kt)kt.onclick=()=>{S.keyOpen=!S.keyOpen;render();};
  // swipe down on header closes
  const top=ov.querySelector('#tqAiTop');let y0=null;
  top.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;},{passive:true});
@@ -193,8 +183,6 @@ function render(opts){
  const clear=ov.querySelector('#tqAiClear');
  if(clear)clear.onclick=()=>{saveHist([]);render();};
  const goChat=()=>{closeAiDom(true);if(window.openChat)openChat();};
- const goP=ov.querySelector('#tqAiGoProfile');if(goP)goP.onclick=goChat;
- const goS=ov.querySelector('#tqAiSignIn');if(goS)goS.onclick=goChat;
  const save=ov.querySelector('#tqAiSaveKey');
  if(save)save.onclick=async()=>{
   const key=ov.querySelector('#tqAiKey').value.trim();
@@ -275,12 +263,12 @@ async function openAi(){
  if(window.tqNavPush)tqNavPush('ai',()=>closeAiDom(false));
  if(window.tqPing)tqPing('ai');
  render();
- if(!token()){S.ready=null;S.loaded=true;S.keyOpen=true;render();return;}
+ if(!token()){S.ready=null;S.role='member';S.keyOpen=false;S.loaded=true;render();return;}
  try{const{status,j}=await api({action:'status'},15000);
   if(status===200){S.ready=!!j.ready;S.role=j.role||'member';if(j.uid){S.uid=j.uid;try{localStorage.setItem('tq-uid',String(j.uid));}catch(e){}}S.remaining=j.remaining;if(j.limit)S.limit=j.limit;S.loaded=true;
-   if(!S.ready)S.keyOpen=true; /* key not set yet: show paste/claim road at once */}
-  else if(status===401){S.loaded=true;S.keyOpen=true;}
- }catch(e){S.loaded=true;S.keyOpen=true;}
+   S.keyOpen=isMgr()&&!S.ready; /* settings auto-open only مدیر/ادمین when not ready */}
+  else if(status===401){S.loaded=true;S.role='member';S.keyOpen=false;}
+ }catch(e){S.loaded=true;S.keyOpen=false;}
  if(S.open)render();
 }
 function mountFab(){
