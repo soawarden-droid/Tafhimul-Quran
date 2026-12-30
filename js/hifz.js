@@ -1,4 +1,4 @@
-/* حفظ قرآن — دارالحفاظ تفهیم القرآن (tq-v61)
+/* حفظ قرآن — دارالحفاظ تفهیم القرآن (tq-v77 spaced review 1/3/7/14/30)
    Student suggestion: daily hifz tracker (سبق جدید / سبقی / منزل),
    604-page / 30-juz map, revision plan, parents guide, student guide.
    v60: account sync + private family code + parent dashboard + manager class.
@@ -16,7 +16,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const todayStr=(d)=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return todayStr(d);};
 function load(k){try{const s=JSON.parse(localStorage.getItem(k||curKey)||'{}');
-  return {days:s.days||{},pages:Array.isArray(s.pages)?s.pages:[],name:s.name||''};}catch(e){return{days:{},pages:[],name:''};}}
+  return {days:s.days||{},pages:Array.isArray(s.pages)?s.pages:[],name:s.name||'',
+   reviews:Array.isArray(s.reviews)?s.reviews:[]};}catch(e){return{days:{},pages:[],name:'',reviews:[]};}}
 function save(s){try{localStorage.setItem(curKey,JSON.stringify(s));}catch(e){}}
 let S=load(),tab='easy',juzOpen=0,FAMCODE='',easySaved=false;
 function day(date){date=date||todayStr();
@@ -34,6 +35,49 @@ function plan(){
   const juzDone=Math.floor(pagesDone()/20);
   const manzilJuz=juzDone?((new Date().getDate()-1)%juzDone)+1:0;
   return {sabqi:last,manzilJuz,juzDone};}
+
+/* ---- v77 spaced review: سبق ۱/۳/۷/۱۴/۳۰ روز، اشتباه هر روز تا محکم ---- */
+const REVIEW_INTERVALS=[1,3,7,14,30];
+const normKey=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+function splitMistakes(text){return String(text||'').split(/[,،;؛\n·]+/).map(x=>x.trim()).filter(x=>x.length>=2).slice(0,20);}
+function reviewItemsFromDay(date,d){const out=[];
+ if(d&&d.sabaq&&d.sabaq.done&&(String(d.sabaq.from||'').trim()||String(d.sabaq.to||'').trim()))
+  out.push({item_key:'sabaq:'+normKey(d.sabaq.from)+'|'+normKey(d.sabaq.to),kind:'sabaq',
+   label_from:d.sabaq.from||'',label_to:d.sabaq.to||'',text:'',source_day:date,step:0,
+   due_day:addDays(date,REVIEW_INTERVALS[0]),strong:false});
+ for(const m of splitMistakes(d&&d.mistakes))
+  out.push({item_key:'mistake:'+normKey(m),kind:'mistake',label_from:'',label_to:'',text:m.slice(0,160),
+   source_day:date,step:0,due_day:addDays(date,1),strong:false});
+ return out;}
+function nextReview(item,today,strong){
+ if(!strong)return{step:item.step||0,due_day:addDays(today,1),strong:false};
+ if(item.kind==='mistake')return{step:item.step||0,due_day:item.due_day,strong:true};
+ const step=(item.step||0)+1;
+ if(step>=REVIEW_INTERVALS.length)return{step,due_day:item.due_day,strong:true};
+ const planned=addDays(item.source_day,REVIEW_INTERVALS[step]);
+ return{step,due_day:planned>today?planned:addDays(today,1),strong:false};}
+function ensureLocalReviews(){if(!Array.isArray(S.reviews))S.reviews=[];
+ const have=new Set(S.reviews.map(r=>r.item_key));let added=false;
+ for(const[date,d]of Object.entries(S.days||{}))
+  for(const it of reviewItemsFromDay(date,d))
+   if(!have.has(it.item_key)){S.reviews.push(it);have.add(it.item_key);added=true;}
+ if(added)save(S);return S.reviews;}
+function dueReviews(){ensureLocalReviews();
+ return S.reviews.filter(r=>!r.strong&&r.due_day<=todayStr())
+  .sort((a,b)=>a.due_day<b.due_day?-1:1);}
+function openReviews(){ensureLocalReviews();return S.reviews.filter(r=>!r.strong);}
+function reviewHtml(){const due=dueReviews(),open=openReviews();
+ const next=open.length?open.map(r=>r.due_day).sort()[0]:null;
+ return `<div class="hf-card"><h3>🔁 مرور امروز ${due.length?'· '+fa(due.length)+' درس':''}</h3>
+ <div class="hf-muted">سبق بعد از ۱، ۳، ۷، ۱۴ و ۳۰ روز برمی‌گردد. آیهٔ اشتباه هر روز برمی‌گردد تا «محکم شد» بزنی.</div>
+ ${due.length?due.slice(0,10).map(r=>`<div class="hf-note">
+   <b>${r.kind==='mistake'?'✍️ اشتباه: '+esc(r.text)
+     :'🌱 سبق: '+esc(r.label_from)+' تا '+esc(r.label_to)+' · مرور '+fa(REVIEW_INTERVALS[r.step||0]||30)+'روزه'}</b>
+   <div class="hf-row"><button class="hf-btn" data-review-strong="${esc(r.item_key)}" style="flex:1">✓ محکم شد</button>
+   <button class="hf-btn ghost" data-review-weak="${esc(r.item_key)}" style="flex:1">↻ هنوز سست</button></div></div>`).join('')
+   +(due.length>10?`<div class="hf-muted">و ${fa(due.length-10)} مرور دیگر — فردا هم این‌جا هست، عجله نکن.</div>`:'')
+  :`<div class="hf-muted">✅ امروز مروری نیست.${next?' مرور بعدی: '+fa(next):''}</div>`}
+ </div>`;}
 const CSS=`<style>
 .hf-tabs{display:flex;gap:6px;margin:4px 0 12px;overflow-x:auto;padding-bottom:2px}
 .hf-tabs button{flex:1;white-space:nowrap;background:#0d2d21;border:1px solid #c9a45c33;color:#cfe0d2;font:inherit;font-size:13px;padding:9px 8px;border-radius:13px;cursor:pointer}
@@ -130,7 +174,7 @@ async function loadMe(el){
     const myKey='tq-hifz-v2-u'+uid;
     if(curKey!==myKey){ // switch notebook to THIS account only
       const mine=load(myKey);
-      const guest=(curKey==='tq-hifz-v2')?S:{days:{},pages:[],name:''};
+      const guest=(curKey==='tq-hifz-v2')?S:{days:{},pages:[],name:'',reviews:[]};
       S=mine;curKey=myKey;
       const impKey='tq-hifz-imported-'+uid;
       if(!localStorage.getItem(impKey)){
@@ -149,6 +193,10 @@ async function loadMe(el){
         if(!d[k].from)d[k].from=r[k+'_from']||'';if(!d[k].to)d[k].to=r[k+'_to']||'';});
       if(!d.mistakes)d.mistakes=r.mistakes||'';if(!d.teacher)d.teacher=r.teacher||'';});
     if(ME.pages){ME.pages.split('').forEach((c,i)=>{if(c==='1')S.pages[i]=true;});}
+    ensureLocalReviews();
+    (ME.reviews||[]).forEach(r=>{const i=S.reviews.findIndex(x=>x.item_key===r.item_key);
+      if(i<0)S.reviews.push(r);
+      else if(String(S.reviews[i].updated_at||'')<=String(r.updated_at||''))S.reviews[i]={...S.reviews[i],...r};});
     save(S);syncMsg='☁️ گزارش شما در حساب‌تان ذخیره می‌شود — فقط شما، والدین و مدیر می‌بینند 🔒';
   }catch(e){syncMsg='📴 انترنت ضعیف است — دفتر تلفون کار می‌کند';}
   loadingMe=false;render(el);}
@@ -169,6 +217,7 @@ function childCard(c,mode){
   🔁 سبقی: ${esc(c.today.sabqi_from)} تا ${esc(c.today.sabqi_to)} ${c.today.sabqi_done?'✓':''}<br>
   🏠 منزل: ${esc(c.today.manzil_from)} تا ${esc(c.today.manzil_to)} ${c.today.manzil_done?'✓':''}
   ${c.today.mistakes?'<br>✍️ اشتباه‌ها: '+esc(c.today.mistakes):''}${c.today.teacher?'<br>🖊️ استاد: '+esc(c.today.teacher):''}</div>`:''}
+  <div class="hf-muted">🔁 مرور امروز: ${c.review_due?fa(c.review_due)+' درس مانده':'تمام ✓'}${c.review_open?' · '+fa(c.review_open)+' مرور باز':''}</div>
   <div class="hf-row"><button class="hf-btn" data-detail="${u.id}">${det?'بستن':'📋 گزارش روزها'}</button>
   ${mode==='parent'?`<button class="hf-btn" data-ack="${u.id}" ${c.acked_today?'disabled':''}>${c.acked_today?'✓ دیده شد':'👀 دیدم، آفرین'}</button>
   <button class="hf-btn ghost" data-unlink="${u.id}">قطع وصل</button>`:''}</div>
@@ -207,7 +256,7 @@ function classHtml(){
     <div class="hf-stat"><b>${fa(CLASSD.total)}</b><span>شاگرد</span></div>
     <div class="hf-stat"><b>${fa(CLASSD.reported)} ✅</b><span>امروز گزارش داده</span></div>
     <div class="hf-stat"><b>${fa(CLASSD.total-CLASSD.reported)} ⏳</b><span>امروز مانده</span></div>
-  </div><div class="hf-muted">شاگرد خودش گزارش روزانه را می‌نویسد؛ استاد لازم نیست برای همه بنویسد. مانده‌ها اول نشان داده می‌شوند.</div></div>
+  </div><div class="hf-muted">🔁 مرور ماندهٔ همه: ${fa(CLASSD.students.reduce((a,c)=>a+(c.review_due||0),0))} درس · شاگرد خودش گزارش روزانه را می‌نویسد؛ استاد لازم نیست برای همه بنویسد. مانده‌ها اول نشان داده می‌شوند.</div></div>
   ${CLASSD.students.map(c=>childCard(c,'manager')).join('')||'<div class="hf-card"><div class="hf-muted">هنوز شاگردی گزارش نداده است.</div></div>'}`;}
 async function loadFamily(el){
   if(!token())return;
@@ -237,6 +286,7 @@ function todayHtml(){
   <div class="hf-muted">${fa(pagesDone())} از ${fa(TOTAL)} صفحه حفظ شده · تقریباً ${fa(p.juzDone)} جزء</div>
   <div class="hf-week">${wk.map(w=>`<div><i style="height:${8+w.n*18}px"></i>${dayNames[new Date(w.dt+'T12:00:00').getDay()].slice(0,3)}<br>${fa(w.n)}/۳</div>`).join('')}</div>
   <div class="hf-muted">نمودار هفته: هر ستون = کارهای تمام‌شدهٔ آن روز (سبق، سبقی، منزل)</div></div>
+  ${reviewHtml()}
   ${block('sabaq','🌱','سبق جدید','درس تازهٔ امروز را با استاد بخوان، بعد حفظ کن.')}
   ${block('sabqi','🔁','سبقی — درس‌های ۷ روز گذشته','درس‌های تازهٔ هفتهٔ گذشته را هر روز تکرار کن تا محکم شود.'+
     (p.sabqi.length?'<br>پیشنهاد امروز: '+p.sabqi.map(s=>esc(s.from)+' تا '+esc(s.to)).join(' · '):''))}
@@ -326,7 +376,7 @@ function easyHome(isMgr){
   return `<div class="hf-hero"><div class="big">🌿</div><h2>حفظ قرآن — آسان</h2>
   <div class="hf-muted">شما کی هستید؟ یک دکمه را بزنید، تمام.</div></div>
   <button class="hf-role" data-role="student"><span class="ic">🎓</span>
-    <span><b>من شاگرد هستم</b><span>امروز چی حفظ کردم؟ سه دکمه، ذخیره، تمام ${doneCount(d)?'· امروز '+fa(doneCount(d))+'/۳ ✓':''}</span></span>
+    <span><b>من شاگرد هستم</b><span>امروز چی حفظ کردم؟ سه دکمه، ذخیره، تمام ${doneCount(d)?'· امروز '+fa(doneCount(d))+'/۳ ✓':''}${dueReviews().length?' · 🔁 '+fa(dueReviews().length)+' مرور امروز':''}</span></span>
     <span class="chev">‹</span></button>
   <button class="hf-role" data-role="parent"><span class="ic">👨‍👩‍👧</span>
     <span><b>من والدین هستم</b><span>کد فرزندم را می‌نویسم و پیشرفت او را می‌بینم</span></span>
@@ -355,6 +405,7 @@ function easyStudent(){
   ${easyBig('sabqi','🔁','سبقی','درس‌های ۷ روز گذشته')}
   ${easyBig('manzil','🏠','منزل','حفظ قدیمی')}
   ${weekDotsLocal()}
+  ${reviewHtml()}
   <button class="hf-btn big" data-easysave="1">${easySaved?'ذخیره شد ✓':'💾 ذخیره کن'}</button>
   <div class="hf-card"><h3>👨‍👩‍👧 کد برای پدر و مادر</h3>
   ${token()?`<div class="hf-muted">این کد را فقط به والدین بده تا گزارشت را ببینند.</div>
@@ -376,7 +427,7 @@ function easyChild(c){
     ?'امروز گزارش داده است — '+fa(c.today_done)+'/۳ کار تمام ✓'
     :'امروز هنوز گزارش نداده است'}</div>
   ${weekDots(c.week)}
-  <div class="hf-muted">${fa(c.streak)} 🔥 روز پی‌درپی · ${fa(c.pages_done)} صفحه · ${fa(c.pct)}٪ قرآن</div>
+  <div class="hf-muted">${fa(c.streak)} 🔥 روز پی‌درپی · ${fa(c.pages_done)} صفحه · ${fa(c.pct)}٪ قرآن<br>🔁 مرور امروز: ${c.review_due?fa(c.review_due)+' درس مانده':'تمام ✓'}</div>
   <button class="hf-btn big" data-ack="${u.id}" ${c.acked_today?'disabled':''}>${c.acked_today?'✓ آفرین شما رسید':'💌 آفرین بگو'}</button>
   </div>`;}
 function easyParent(){
@@ -426,6 +477,19 @@ function render(el){
     const d=day()[b.dataset.easytick];d.done=!d.done;easySaved=false;
     save(S);syncDay();render(el);
     if(d.done&&window.tqToast)tqToast('آفرین! تمام شد ✓','🌿');});
+
+  el.querySelectorAll('[data-review-strong],[data-review-weak]').forEach(b=>b.onclick=async()=>{
+    const strong=b.hasAttribute('data-review-strong');
+    const key=strong?b.dataset.reviewStrong:b.dataset.reviewWeak;
+    ensureLocalReviews();const it=S.reviews.find(r=>r.item_key===key);if(!it)return;
+    Object.assign(it,nextReview(it,todayStr(),strong),
+      {last_tick_day:todayStr(),updated_at:new Date().toISOString()});
+    save(S);render(el);
+    if(window.tqToast)tqToast(strong?'محکم شد ✓ آفرین':'فردا دوباره برمی‌گردد ↻','🔁');
+    if(token()){try{const j=await api('hifz_review_tick',{item_key:key,strong});
+      const i=S.reviews.findIndex(r=>r.item_key===key);
+      if(i>=0&&j.item)S.reviews[i]={...S.reviews[i],...j.item};save(S);}
+     catch(e){/* local tick kept, server merges next load */}}});
   const es=el.querySelector('[data-easysave]');
   if(es)es.onclick=()=>{save(S);syncDay();easySaved=true;render(el);
     if(window.tqToast)tqToast(token()?'گزارش امروز ذخیره شد — والدین می‌بینند ✓'
@@ -514,5 +578,5 @@ function render(el){
       if(window.tqToast)tqToast('پیام فرستاده نشد','⚠️');}});
 }
 window.tqHifzRender=render;
-globalThis.HIFZ61={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ60={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ59=globalThis.HIFZ60;
+globalThis.HIFZ77={REVIEW_INTERVALS,splitMistakes,reviewItemsFromDay,nextReview};globalThis.HIFZ61={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ60={TOTAL,todayStr,addDays,doneCount};globalThis.HIFZ59=globalThis.HIFZ60;
 })();

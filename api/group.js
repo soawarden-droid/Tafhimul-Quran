@@ -21,13 +21,20 @@ async function schema31(){
  await sql(`ALTER TABLE tq_voice_calls ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now()`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_voice_caller ON tq_voice_calls(caller,status,created_at DESC)`);
  await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','31') ON CONFLICT(k) DO UPDATE SET v='31'`);}
+async function schema32(){
+ // v77 Hifz spaced review: sabaq returns 1/3/7/14/30 days, mistake ayahs
+ // return every day until the student ticks them strong.
+ await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_reviews(user_id BIGINT NOT NULL,item_key TEXT NOT NULL,kind TEXT NOT NULL,label_from TEXT DEFAULT '',label_to TEXT DEFAULT '',text TEXT DEFAULT '',source_day TEXT NOT NULL,step INT DEFAULT 0,due_day TEXT NOT NULL,strong BOOLEAN DEFAULT false,last_tick_day TEXT,created_at TIMESTAMPTZ DEFAULT now(),updated_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(user_id,item_key))`);
+ await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_reviews_due ON tq_hifz_reviews(user_id,strong,due_day)`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','32') ON CONFLICT(k) DO UPDATE SET v='32'`);}
 async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='31'){ready=true;return;}
+  if(v[0]&&v[0].v==='32'){ready=true;return;}
+  if(v[0]&&v[0].v==='31'){await schema32();ready=true;return;}
   if(v[0]&&v[0].v==='30'){await schema31();ready=true;return;}
-  if(v[0]&&v[0].v==='29'){await schema30();await schema31();ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='29'){await schema30();await schema31();await schema32();ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -101,7 +108,7 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_acks(parent_id BIGINT NOT NULL,student_id BIGINT NOT NULL,day TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(parent_id,student_id,day))`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_days_user ON tq_hifz_days(user_id,day DESC)`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_family_student ON tq_family_links(student_id)`);
- await schema30();await schema31();
+ await schema30();await schema31();await schema32();
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -293,11 +300,48 @@ function hifzStreak(days){const m={};days.forEach(d=>m[d.day]=hifzDone(d));
  let s=0,cur=new Date(hifzToday()+'T12:00:00Z');
  if(!m[cur.toISOString().slice(0,10)])cur.setUTCDate(cur.getUTCDate()-1);
  while(m[cur.toISOString().slice(0,10)]){s++;cur.setUTCDate(cur.getUTCDate()-1);}return s;}
+
+// ---- v77 spaced review (pure logic, unit-tested) ----
+const REVIEW_INTERVALS=[1,3,7,14,30];
+const normKey=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+function addDaysStr(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function splitMistakes(text){return String(text||'').split(/[,،;؛\n·]+/).map(x=>x.trim()).filter(x=>x.length>=2).slice(0,20);}
+function reviewItemsFromDay(day,d){const out=[];
+ if(d&&d.sabaq_done&&(String(d.sabaq_from||'').trim()||String(d.sabaq_to||'').trim()))
+  out.push({item_key:'sabaq:'+normKey(d.sabaq_from)+'|'+normKey(d.sabaq_to),kind:'sabaq',
+   label_from:String(d.sabaq_from||'').slice(0,80),label_to:String(d.sabaq_to||'').slice(0,80),text:'',
+   source_day:day,step:0,due_day:addDaysStr(day,REVIEW_INTERVALS[0]),strong:false});
+ for(const m of splitMistakes(d&&d.mistakes))
+  out.push({item_key:'mistake:'+normKey(m),kind:'mistake',label_from:'',label_to:'',text:m.slice(0,160),
+   source_day:day,step:0,due_day:addDaysStr(day,1),strong:false});
+ return out;}
+function nextReview(item,today,strong){ // tick: strong advances, weak returns tomorrow
+ if(!strong)return{step:item.step||0,due_day:addDaysStr(today,1),strong:false};
+ if(item.kind==='mistake')return{step:item.step||0,due_day:item.due_day,strong:true};
+ const step=(item.step||0)+1;
+ if(step>=REVIEW_INTERVALS.length)return{step,due_day:item.due_day,strong:true};
+ const planned=addDaysStr(item.source_day,REVIEW_INTERVALS[step]);
+ return{step,due_day:planned>today?planned:addDaysStr(today,1),strong:false};}
+async function ensureReviews(uid){ // backfill from saved days, never duplicates/resets
+ const days=await sql(`SELECT * FROM tq_hifz_days WHERE user_id=$1 AND day>=$2 ORDER BY day LIMIT 120`,
+  [uid,addDaysStr(hifzToday(),-120)]);
+ for(const d of days)for(const it of reviewItemsFromDay(d.day,d))
+  await sql(`INSERT INTO tq_hifz_reviews(user_id,item_key,kind,label_from,label_to,text,source_day,step,due_day,strong)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,false) ON CONFLICT(user_id,item_key) DO NOTHING`,
+   [uid,it.item_key,it.kind,it.label_from,it.label_to,it.text,it.source_day,it.step,it.due_day]);}
+async function reviewsFor(uid){await ensureReviews(uid);
+ return sql(`SELECT item_key,kind,label_from,label_to,text,source_day,step,due_day,strong,last_tick_day,updated_at
+  FROM tq_hifz_reviews WHERE user_id=$1 ORDER BY strong,due_day,source_day LIMIT 300`,[uid]);}
+function reviewSummary(reviews,today){const open=(reviews||[]).filter(r=>!r.strong);
+ const due=open.filter(r=>r.due_day<=today);
+ return{review_due:due.length,review_open:open.length,
+  review_due_list:due.slice(0,10),review_next:open.length?open.map(r=>r.due_day).sort()[0]:null};}
 async function hifzSummary(uid){
- const[days,pagesRows,userRows]=await Promise.all([
+ const[days,pagesRows,userRows,reviews]=await Promise.all([
   sql(`SELECT * FROM tq_hifz_days WHERE user_id=$1 ORDER BY day DESC LIMIT 90`,[uid]),
   sql(`SELECT pages,updated_at FROM tq_hifz_pages WHERE user_id=$1`,[uid]),
-  sql(`SELECT id,name,username,avatar,last_seen FROM tq_users WHERE id=$1`,[uid])]);
+  sql(`SELECT id,name,username,avatar,last_seen FROM tq_users WHERE id=$1`,[uid]),
+  reviewsFor(uid)]);
  const pages=pagesRows[0]?pagesRows[0].pages:'';
  const pagesDone=(pages.match(/1/g)||[]).length;
  const today=hifzToday(),td=days.find(d=>d.day===today)||null;
@@ -307,7 +351,7 @@ async function hifzSummary(uid){
  return{user:userRows[0]?pubUser(userRows[0]):null,today:td,today_done:hifzDone(td),
   reported_today:!!td,streak:hifzStreak(days),pages_done:pagesDone,
   pct:Math.round(pagesDone/604*1000)/10,juz:Math.floor(pagesDone/20),
-  week,last_day:days[0]?days[0].day:null,
+  week,...reviewSummary(reviews,today),last_day:days[0]?days[0].day:null,
   last_activity:days[0]?days[0].updated_at:(pagesRows[0]?pagesRows[0].updated_at:null)};}
 async function hifzCanView(me,studentId){
  if(+me.id===+studentId)return 'self';
@@ -426,7 +470,7 @@ module.exports=async(req,res)=>{
      sql(`SELECT u.id,u.name,u.username,u.avatar,l.relation,l.created_at FROM tq_family_links l JOIN tq_users u ON u.id=l.parent_id WHERE l.student_id=$1 ORDER BY l.created_at`,[me.id]),
      sql(`SELECT student_id,relation FROM tq_family_links WHERE parent_id=$1`,[me.id]),
      sql(`SELECT n.id,n.body,n.author_role,n.created_at,u.name author_name FROM tq_hifz_notes n JOIN tq_users u ON u.id=n.author_id WHERE n.student_id=$1 ORDER BY n.id DESC LIMIT 20`,[me.id])]);
-    return res.json({ok:1,role,summary,days,pages:pagesRows[0]?pagesRows[0].pages:'',
+    return res.json({ok:1,role,summary,reviews:await reviewsFor(me.id),days,pages:pagesRows[0]?pagesRows[0].pages:'',
      profile:profile[0]||{kind:'student',class_name:''},has_code:!!codeRows[0],
      parents:parents.map(x=>({id:x.id,name:x.name,username:x.username,avatar:x.avatar,relation:x.relation})),
      children_count:children.length,notes});}
@@ -466,6 +510,17 @@ module.exports=async(req,res)=>{
       ON CONFLICT(user_id) DO UPDATE SET pages=$2,updated_at=now()`,[me.id,merged]);}
     await sql(`INSERT INTO tq_hifz_profiles(user_id,kind) VALUES($1,'student') ON CONFLICT(user_id) DO NOTHING`,[me.id]);
     return res.json({ok:1,imported,summary:await hifzSummary(me.id)});}
+   if(a==='hifz_review_tick'){ // own review only — no student_id accepted
+    const key=String(b.item_key||'').slice(0,300);
+    await ensureReviews(me.id);
+    const item=(await sql(`SELECT * FROM tq_hifz_reviews WHERE user_id=$1 AND item_key=$2`,[me.id,key]))[0];
+    if(!item)return res.status(404).json({error:'review'});
+    if(item.strong)return res.json({ok:1,item});
+    const nx=nextReview(item,hifzToday(),!!b.strong);
+    const row=(await sql(`UPDATE tq_hifz_reviews SET step=$3,due_day=$4,strong=$5,last_tick_day=$6,updated_at=now()
+     WHERE user_id=$1 AND item_key=$2 RETURNING item_key,kind,label_from,label_to,text,source_day,step,due_day,strong,last_tick_day,updated_at`,
+     [me.id,key,nx.step,nx.due_day,nx.strong,hifzToday()]))[0];
+    return res.json({ok:1,item:row,summary:await hifzSummary(me.id)});}
    if(a==='hifz_code_new'){if(!rate('hfcode'+me.id,10,3600000))return res.status(429).json({error:'slow'});
     const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='HF-';
     for(let i=0;i<6;i++)code+=ABC[crypto.randomInt(ABC.length)];
@@ -584,6 +639,7 @@ module.exports=async(req,res)=>{
    await sql(`DELETE FROM tq_hifz_acks WHERE parent_id=$1 OR student_id=$1`,[uid]);
    await sql(`DELETE FROM tq_family_links WHERE parent_id=$1 OR student_id=$1`,[uid]);
    await sql(`DELETE FROM tq_family_codes WHERE student_id=$1`,[uid]);
+   await sql(`DELETE FROM tq_hifz_reviews WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_hifz_days WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_hifz_pages WHERE user_id=$1`,[uid]);
    await sql(`DELETE FROM tq_hifz_profiles WHERE user_id=$1`,[uid]);
@@ -1085,3 +1141,5 @@ module.exports=async(req,res)=>{
  }catch(e){console.error('tq group',e.message);
   if(e.code==='DB_NOT_SET')return res.status(503).json({error:'db-not-set'});
   return res.status(500).json({error:'server'});}};
+
+module.exports._test={REVIEW_INTERVALS,splitMistakes,reviewItemsFromDay,nextReview,reviewSummary,addDaysStr};
