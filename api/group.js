@@ -27,14 +27,20 @@ async function schema32(){
  await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_reviews(user_id BIGINT NOT NULL,item_key TEXT NOT NULL,kind TEXT NOT NULL,label_from TEXT DEFAULT '',label_to TEXT DEFAULT '',text TEXT DEFAULT '',source_day TEXT NOT NULL,step INT DEFAULT 0,due_day TEXT NOT NULL,strong BOOLEAN DEFAULT false,last_tick_day TEXT,created_at TIMESTAMPTZ DEFAULT now(),updated_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(user_id,item_key))`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_reviews_due ON tq_hifz_reviews(user_id,strong,due_day)`);
  await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','32') ON CONFLICT(k) DO UPDATE SET v='32'`);}
+async function schema33(){
+ // v78 Islamic gifts: kind='gift' in private DM + manager thread (body is a
+ // validated gift id, art is drawn client-side); profile shelf = up to 3 ids.
+ await sql(`ALTER TABLE tq_users ADD COLUMN IF NOT EXISTS gift_shelf TEXT DEFAULT '[]'`);
+ await sql(`INSERT INTO tq_settings(k,v) VALUES('schema_v','33') ON CONFLICT(k) DO UPDATE SET v='33'`);}
 async function ensure(){if(ready)return;
  // Fast path (v25): schema already built -> ONE tiny check instead of ~40
  // sequential DDL round-trips on every cold start (that was the slow chat).
  try{const v=await sql(`SELECT v FROM tq_settings WHERE k='schema_v'`);
-  if(v[0]&&v[0].v==='32'){ready=true;return;}
-  if(v[0]&&v[0].v==='31'){await schema32();ready=true;return;}
-  if(v[0]&&v[0].v==='30'){await schema31();ready=true;return;}
-  if(v[0]&&v[0].v==='29'){await schema30();await schema31();await schema32();ready=true;return;}}catch(e){/* first run: build below */}
+  if(v[0]&&v[0].v==='33'){ready=true;return;}
+  if(v[0]&&v[0].v==='32'){await schema33();ready=true;return;}
+  if(v[0]&&v[0].v==='31'){await schema32();await schema33();ready=true;return;}
+  if(v[0]&&v[0].v==='30'){await schema31();await schema32();await schema33();ready=true;return;}
+  if(v[0]&&v[0].v==='29'){await schema30();await schema31();await schema32();await schema33();ready=true;return;}}catch(e){/* first run: build below */}
  await sql(`CREATE TABLE IF NOT EXISTS tq_users(id BIGSERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,salt TEXT NOT NULL,name TEXT NOT NULL,avatar TEXT,created_at TIMESTAMPTZ DEFAULT now())`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_sessions(th TEXT PRIMARY KEY,user_id BIGINT NOT NULL,expires TIMESTAMPTZ NOT NULL)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_groups(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,owner BIGINT NOT NULL,invite TEXT UNIQUE NOT NULL,created_at TIMESTAMPTZ DEFAULT now())`);
@@ -108,7 +114,7 @@ async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_hifz_acks(parent_id BIGINT NOT NULL,student_id BIGINT NOT NULL,day TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(parent_id,student_id,day))`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_hifz_days_user ON tq_hifz_days(user_id,day DESC)`);
  await sql(`CREATE INDEX IF NOT EXISTS tq_family_student ON tq_family_links(student_id)`);
- await schema30();await schema31();await schema32();
+ await schema30();await schema31();await schema32();await schema33();
  ready=true;}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex');
 const passHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
@@ -120,11 +126,16 @@ const validAvatar=v=>!v||(typeof v==='string'&&v.length<=82000&&/^data:image\/jp
 async function usernameSuggestions(base){const out=[];const cands=[base+'1',base+'2',base+'_official',base+'_quran',base+'123',base+'_af',base+'7',base+'_student'];
  for(const c of cands){if(out.length>=4)break;if(!validUsername(c)||RESERVED.has(c))continue;
   if(!(await sql(`SELECT 1 FROM tq_users WHERE lower(username)=$1`,[c])).length)out.push(c);}return out;}
-const pubUser=u=>u?{id:u.id,name:u.name,username:u.username||null,avatar:u.avatar||null,bio:u.bio||'',last_seen:u.last_seen||null}:null;
+const GIFT_IDS=['rose','tulip','mirror','lantern','tasbih','rehal','crescent','dome','dates'];
+const cleanGift=v=>GIFT_IDS.includes(String(v||''))?String(v):null;
+function cleanGiftShelf(v){let a=v;if(typeof a==='string'){try{a=JSON.parse(a);}catch(e){a=[];}}
+ if(!Array.isArray(a))return[];const out=[];
+ for(const x of a){const g=cleanGift(x);if(g&&!out.includes(g))out.push(g);if(out.length>=3)break;}return out;}
+const pubUser=u=>u?{id:u.id,name:u.name,username:u.username||null,avatar:u.avatar||null,bio:u.bio||'',last_seen:u.last_seen||null,gift_shelf:cleanGiftShelf(u.gift_shelf)}:null;
 const rl=new Map();
 function rate(k,limit,win){const now=Date.now();const a=(rl.get(k)||[]).filter(t=>now-t<win);if(a.length>=limit)return false;a.push(now);rl.set(k,a);return true;}
 async function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
- const r=await sql(`SELECT u.id,u.email,u.username,u.name,u.avatar,u.bio,u.last_seen,u.username_changed_at FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`,[hash(t)]);return r[0]||null;}
+ const r=await sql(`SELECT u.id,u.email,u.username,u.name,u.avatar,u.bio,u.last_seen,u.username_changed_at,u.gift_shelf FROM tq_sessions s JOIN tq_users u ON u.id=s.user_id WHERE s.th=$1 AND s.expires>now()`,[hash(t)]);return r[0]||null;}
 async function member(gid,uid){const r=await sql(`SELECT role FROM tq_members WHERE group_id=$1 AND user_id=$2`,[gid,uid]);return r[0]?.role||null;}
 
 // Owner private inbox: public handle @tafhimulquran. One private thread per
@@ -241,7 +252,7 @@ async function groupsFor(me){return sql(`SELECT g.id,g.name,g.owner,g.invite,g.d
    FROM tq_groups g JOIN tq_members m ON m.group_id=g.id AND m.user_id=$1 ORDER BY last_at DESC NULLS LAST,g.id DESC`,[me.id]);}
 async function directsFor(me){const rows=await sql(`SELECT t.id,t.updated_at,
     CASE WHEN t.user_a=$1 THEN t.user_b ELSE t.user_a END other_id,
-    (SELECT CASE WHEN deleted THEN '' WHEN kind='text' THEN body ELSE '' END FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
+    (SELECT CASE WHEN deleted THEN '' WHEN kind IN ('text','gift') THEN body ELSE '' END FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
     (SELECT kind FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_kind,
     (SELECT sender FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_sender,
     (SELECT created_at FROM tq_p2p_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
@@ -449,6 +460,7 @@ module.exports=async(req,res)=>{
    const after={};for(const t of TABLES){try{after[t]=(await sql(`SELECT count(*)::int c FROM ${t}`))[0].c;}catch(e){after[t]=null;}}
    return res.json({ok:1,wiped_counts:counts,after});}
   const me=await auth(req);if(!me)return res.status(401).json({error:'login'});
+  me.gift_shelf=cleanGiftShelf(me.gift_shelf);
   if(a==='me')return res.json({user:me});
   if(a==='home'){sql(`UPDATE tq_sessions SET expires=now()+interval '60 days' WHERE th=$1 AND expires<now()+interval '30 days'`,[hash((req.headers.authorization||'').slice(7))]).catch(()=>{});
    const[groups,owner,directs,channel,incoming_call]=await Promise.all([groupsFor(me),ownerInfoFor(me),directsFor(me),channelInfoFor(me,true),incomingCallFor(me)]);
@@ -676,7 +688,9 @@ module.exports=async(req,res)=>{
    if(b.email!==undefined){email=String(b.email||'').trim().toLowerCase()||null;
     if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return res.status(400).json({error:'bad-email'});
     if(email&&(await sql(`SELECT 1 FROM tq_users WHERE email=$1 AND id<>$2`,[email,me.id])).length)return res.status(409).json({error:'email-exists'});}
-   const u=(await sql(`UPDATE tq_users SET name=$1,avatar=$2,bio=$3,username=$4,email=$5,last_seen=now(),username_changed_at=CASE WHEN $7 THEN now() ELSE username_changed_at END WHERE id=$6 RETURNING id,email,username,name,avatar,bio`,[esc(b.name).slice(0,60)||me.name,avatar,esc(b.bio??me.bio).slice(0,160),username,email,me.id,usernameChanged]))[0];return res.json({ok:1,user:u});}
+   const shelf=b.gift_shelf===undefined?cleanGiftShelf(me.gift_shelf):cleanGiftShelf(b.gift_shelf);
+   const u=(await sql(`UPDATE tq_users SET name=$1,avatar=$2,bio=$3,username=$4,email=$5,last_seen=now(),gift_shelf=$8,username_changed_at=CASE WHEN $7 THEN now() ELSE username_changed_at END WHERE id=$6 RETURNING id,email,username,name,avatar,bio,gift_shelf`,[esc(b.name).slice(0,60)||me.name,avatar,esc(b.bio??me.bio).slice(0,160),username,email,me.id,usernameChanged,JSON.stringify(shelf)]))[0];
+   u.gift_shelf=cleanGiftShelf(u.gift_shelf);return res.json({ok:1,user:u});}
   if(a==='search_users'){const q=String(b.q||'').trim().replace(/^@/,'').toLowerCase().slice(0,40);
    if(q.length<2)return res.json({users:[]});
    const oidS=await ownerId(me);
@@ -685,8 +699,8 @@ module.exports=async(req,res)=>{
     WHERE username IS NOT NULL AND id<>$3 AND (lower(username) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $2 ESCAPE '\\') ORDER BY (lower(username)=$4) DESC,username LIMIT 20`,[like+'%','%'+like+'%',me.id,q]);
    return res.json({users:users.map(u=>({...pubUser(u),is_owner:!!oidS&&+u.id===+oidS}))});}
   if(a==='get_profile'){const ident=cleanUsername(b.username||'');
-   const u=(b.user_id?await sql(`SELECT id,name,username,avatar,bio,last_seen,created_at FROM tq_users WHERE id=$1`,[+b.user_id])
-    :await sql(`SELECT id,name,username,avatar,bio,last_seen,created_at FROM tq_users WHERE lower(username)=$1`,[ident]))[0];
+   const u=(b.user_id?await sql(`SELECT id,name,username,avatar,bio,last_seen,created_at,gift_shelf FROM tq_users WHERE id=$1`,[+b.user_id])
+    :await sql(`SELECT id,name,username,avatar,bio,last_seen,created_at,gift_shelf FROM tq_users WHERE lower(username)=$1`,[ident]))[0];
    if(!u)return res.status(404).json({error:'no-user'});
    const oidP=await ownerId(me);
    const common=await sql(`SELECT g.id,g.name,m2.role FROM tq_members m1 JOIN tq_members m2 ON m2.group_id=m1.group_id AND m2.user_id=$2
@@ -792,7 +806,7 @@ module.exports=async(req,res)=>{
     return res.json({ok:1,transferred_to:u.name});}
    if(a==='dm_inbox'){if(!isOwner)return res.status(403).json({error:'owner-only'});
     const threads=await sql(`SELECT t.id,t.user_id,t.updated_at,u.name,u.username,u.avatar,u.bio,u.last_seen,
-     (SELECT CASE WHEN deleted THEN '' WHEN kind='text' THEN body ELSE '' END FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
+     (SELECT CASE WHEN deleted THEN '' WHEN kind IN ('text','gift') THEN body ELSE '' END FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_body,
      (SELECT kind FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_kind,
      (SELECT from_owner FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_from_owner,
      (SELECT created_at FROM tq_dm_messages WHERE thread_id=t.id ORDER BY id DESC LIMIT 1) last_at,
@@ -824,8 +838,9 @@ module.exports=async(req,res)=>{
     // Replying must work (it is his own private thread), never dead-end.
     if(!isOwner&&oid){const bl=await sql(`SELECT 1 FROM tq_blocks WHERE user_id=$1 AND blocked=$2`,[oid,me.id]);
      if(bl.length)return res.status(403).json({error:'blocked'});}
-    const kind=['text','photo','voice','video','file'].includes(b.kind)?b.kind:'text';
-    const body=kind==='text'?esc(b.body).trim():String(b.body||'').slice(0,700000);
+    const kind=['text','photo','voice','video','file','gift'].includes(b.kind)?b.kind:'text';
+    const body=kind==='text'?esc(b.body).trim():kind==='gift'?(cleanGift(b.body)||''):String(b.body||'').slice(0,700000);
+    if(kind==='gift'&&!body)return res.status(400).json({error:'bad-gift'});
     if(!body)return res.status(400).json({error:'empty'});
     let replyTo=b.reply_to?+b.reply_to:null;
     const m=(await sql(`INSERT INTO tq_dm_messages(thread_id,sender,from_owner,body,cid,kind,meta,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
@@ -958,8 +973,9 @@ module.exports=async(req,res)=>{
    if(a==='p2p_send'){if(!rate('p2psend'+me.id,60,60000))return res.status(429).json({error:'slow'});
     const bl=await sql(`SELECT 1 FROM tq_blocks WHERE user_id=$1 AND blocked=$2`,[otherId,me.id]);
     if(bl.length)return res.status(403).json({error:'blocked'});
-    const kind=['text','photo','voice','video','file'].includes(b.kind)?b.kind:'text';
-    const body=kind==='text'?esc(b.body).trim():String(b.body||'').slice(0,700000);
+    const kind=['text','photo','voice','video','file','gift'].includes(b.kind)?b.kind:'text';
+    const body=kind==='text'?esc(b.body).trim():kind==='gift'?(cleanGift(b.body)||''):String(b.body||'').slice(0,700000);
+    if(kind==='gift'&&!body)return res.status(400).json({error:'bad-gift'});
     if(!body)return res.status(400).json({error:'empty'});
     let replyTo=b.reply_to?+b.reply_to:null;
     const m=(await sql(`INSERT INTO tq_p2p_messages(thread_id,sender,body,kind,meta,reply_to,cid) VALUES($1,$2,$3,$4,$5,$6,$7)
@@ -1142,4 +1158,4 @@ module.exports=async(req,res)=>{
   if(e.code==='DB_NOT_SET')return res.status(503).json({error:'db-not-set'});
   return res.status(500).json({error:'server'});}};
 
-module.exports._test={REVIEW_INTERVALS,splitMistakes,reviewItemsFromDay,nextReview,reviewSummary,addDaysStr};
+module.exports._test={REVIEW_INTERVALS,splitMistakes,reviewItemsFromDay,nextReview,reviewSummary,addDaysStr,GIFT_IDS,cleanGift,cleanGiftShelf};

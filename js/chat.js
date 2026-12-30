@@ -8,6 +8,223 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MGR = 'مدیر مدرسه · عزت الله متواضع';
 const EMOJIS = '😀😁😂🤣😊😍😘😎🤔😴😢😭😡👍👎👏🙏🤲❤️💛💚💙🤍✨⭐🌙☀️🌸🌹🍀🔥🎉🎊🏆📚📖🕌🕋☪️✅❌❓💡📌📎📷🎤👋💪🤝🌱🍎☕🚀'.match(/./gu) || [];
+/* ---------- v78 Islamic gifts: original glowing SVG art, drawn here ----------
+   Sent as kind='gift', body=gift id (server validates the id) in private
+   DM + مدیر مدرسه thread only. No Qur'an text art anywhere. */
+const GIFTS = [
+  { id: 'rose',     name: 'گل سرخ',        rare: 1, hue: '#ff5d7e' },
+  { id: 'tulip',    name: 'گل لاله',       rare: 1, hue: '#ffb04d' },
+  { id: 'dates',    name: 'کاسهٔ خرما',    rare: 1, hue: '#d99a4e' },
+  { id: 'mirror',   name: 'آیینهٔ طلایی',  rare: 2, hue: '#7fd4ff' },
+  { id: 'tasbih',   name: 'تسبیح',         rare: 2, hue: '#5fe3b3' },
+  { id: 'lantern',  name: 'فانوس رمضان',   rare: 3, hue: '#ffd76a' },
+  { id: 'crescent', name: 'هلال ماه',      rare: 3, hue: '#ffe9a8' },
+  { id: 'rehal',    name: 'رحل قرآن',      rare: 4, hue: '#c9a45c' },
+  { id: 'dome',     name: 'گنبد مسجد',     rare: 4, hue: '#8fd0ff' }
+];
+const RARE = ['', 'معمولی', 'کمیاب', 'درخشان', 'افسانوی'];
+const giftOf = id => GIFTS.find(g => g.id === id) || GIFTS[0];
+const giftName = id => giftOf(id).name;
+let _giftUid = 0;
+function giftSvg(id) {
+  const u = 'g' + (++_giftUid), g = giftOf(id);
+  const P = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+  const stars = P(16, i => { const x = (i * 53 + 17) % 196 + 2, y = (i * 37 + 11) % 150 + 4, r = 1 + (i % 3) * .7;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${.25 + (i % 4) * .16}"><animate attributeName="opacity" values="${.15 + (i % 3) * .2};.9;${.15 + (i % 3) * .2}" dur="${2 + (i % 5)}s" repeatCount="indefinite"/></circle>`; });
+  const pat = P(5, r => P(5, c => { const x = 20 + c * 40, y = 20 + r * 40;
+    return `<g transform="translate(${x} ${y})" opacity=".07" fill="none" stroke="#e3c47c"><rect x="-11" y="-11" width="22" height="22"/><rect x="-11" y="-11" width="22" height="22" transform="rotate(45)"/></g>`; }));
+  const defs = `<defs>
+    <radialGradient id="${u}bg" cx="50%" cy="34%" r="85%"><stop offset="0%" stop-color="#1d5c3a"/><stop offset="55%" stop-color="#0d2f21"/><stop offset="100%" stop-color="#05140e"/></radialGradient>
+    <radialGradient id="${u}glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${g.hue}" stop-opacity=".85"/><stop offset="45%" stop-color="${g.hue}" stop-opacity=".28"/><stop offset="100%" stop-color="${g.hue}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${u}gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff0c0"/><stop offset="35%" stop-color="#e3c47c"/><stop offset="70%" stop-color="#b98f3e"/><stop offset="100%" stop-color="#f2d894"/></linearGradient>
+    <linearGradient id="${u}glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#dff4ff"/><stop offset="45%" stop-color="#7fb8d8"/><stop offset="100%" stop-color="#2b5a78"/></linearGradient>
+    <radialGradient id="${u}bulb" cx="50%" cy="42%" r="55%"><stop offset="0%" stop-color="#fffbe8"/><stop offset="40%" stop-color="#ffe9a8"/><stop offset="100%" stop-color="#f0a832"/></radialGradient>
+    <linearGradient id="${u}leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7fe0a8"/><stop offset="100%" stop-color="#14532d"/></linearGradient>
+    <linearGradient id="${u}wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a06a35"/><stop offset="50%" stop-color="#6e4420"/><stop offset="100%" stop-color="#8a5a2b"/></linearGradient>
+    <filter id="${u}soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>`;
+  const frame = inner => `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(g.name)}">${defs}
+    <rect width="200" height="200" fill="url(#${u}bg)"/>${pat}${stars}
+    <circle cx="100" cy="96" r="78" fill="url(#${u}glow)"/>
+    <ellipse cx="100" cy="176" rx="52" ry="9" fill="#000" opacity=".45" filter="url(#${u}soft)"/>
+    ${inner}</svg>`;
+  const petal = (cx, cy, rx, ry, rot, fill, op) =>
+    `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" opacity="${op || 1}" transform="rotate(${rot} ${cx} ${cy})"/>`;
+  switch (id) {
+    case 'rose': return frame(`
+      <path d="M100 108 C96 138 104 156 98 180" stroke="url(#${u}leaf)" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M99 142 C76 130 62 136 54 152 C72 158 90 156 99 142Z" fill="url(#${u}leaf)"/>
+      <path d="M101 156 C124 144 140 150 148 166 C128 172 110 170 101 156Z" fill="url(#${u}leaf)"/>
+      ${P(8, i => petal(100 + Math.cos(i * .785) * 27, 76 + Math.sin(i * .785) * 24, 24, 15, i * 45, i % 2 ? '#c9184a' : '#e5385f', .95))}
+      ${P(6, i => petal(100 + Math.cos(i * 1.047 + .5) * 16, 76 + Math.sin(i * 1.047 + .5) * 14, 17, 11, i * 60, i % 2 ? '#ff5d7e' : '#ff7d9c'))}
+      <circle cx="100" cy="76" r="15" fill="#a4133c"/>
+      <path d="M92 76 a8 8 0 1 1 8 8 a5 5 0 1 0 -5 -5" fill="none" stroke="#ffb3c6" stroke-width="3" stroke-linecap="round"/>
+      ${P(5, i => `<circle cx="${72 + i * 14}" cy="${52 + (i % 3) * 12}" r="2.6" fill="#dff4ff" opacity=".9"/>`)}
+      <g transform="translate(100 168)"><path d="M0 0 C-22 -14 -34 2 -18 10 C-8 14 0 6 0 0Z" fill="url(#${u}gold)"/><path d="M0 0 C22 -14 34 2 18 10 C8 14 0 6 0 0Z" fill="url(#${u}gold)"/><circle r="5" fill="#8a5a2b"/></g>`);
+    case 'tulip': {
+      const tulip = (x, y, s, c1, c2) => `<g transform="translate(${x} ${y}) scale(${s})">
+        <path d="M0 8 C-3 34 2 52 0 74" stroke="url(#${u}leaf)" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M-17 -26 C-17 4 -8 14 0 14 C8 14 17 4 17 -26 L8 -14 L0 -28 L-8 -14Z" fill="${c1}"/>
+        <path d="M-8 -20 C-8 2 -4 10 0 12 C4 10 8 2 8 -20 L0 -10Z" fill="${c2}" opacity=".85"/></g>`;
+      return frame(`
+        <path d="M62 128 L138 128 L112 186 L88 186Z" fill="url(#${u}gold)" opacity=".92"/>
+        <path d="M62 128 L138 128 L130 148 L70 148Z" fill="#fff0c0" opacity=".55"/>
+        ${tulip(64, 62, .92, '#e5385f', '#ff8fab')}${tulip(136, 62, .92, '#f4841f', '#ffb04d')}
+        ${tulip(100, 44, 1.12, '#d90429', '#ff5d7e')}
+        <path d="M84 132 C64 116 50 120 42 136 C60 142 76 142 84 132Z" fill="url(#${u}leaf)"/>
+        <path d="M116 132 C136 116 150 120 158 136 C140 142 124 142 116 132Z" fill="url(#${u}leaf)"/>`);
+    }
+    case 'mirror': return frame(`
+      <path d="M100 138 L100 168" stroke="url(#${u}gold)" stroke-width="11" stroke-linecap="round"/>
+      <circle cx="100" cy="176" r="9" fill="url(#${u}gold)"/>
+      <ellipse cx="100" cy="84" rx="52" ry="62" fill="url(#${u}gold)"/>
+      <ellipse cx="100" cy="84" rx="45" ry="55" fill="#8a5a2b"/>
+      <ellipse cx="100" cy="84" rx="41" ry="51" fill="url(#${u}glass)"/>
+      <path d="M74 44 L104 44 L78 126 L62 112Z" fill="#fff" opacity=".38"/>
+      <path d="M112 42 L124 50 L96 128 L86 120Z" fill="#fff" opacity=".22"/>
+      ${P(12, i => { const a = i * .524; return `<circle cx="${100 + Math.cos(a) * 48.5}" cy="${84 + Math.sin(a) * 58.5}" r="3" fill="#fff0c0"/>`; })}
+      <path d="M100 6 L110 20 L100 34 L90 20Z" fill="#5fe3b3" stroke="url(#${u}gold)" stroke-width="2.5"/>
+      <path d="M82 84 a18 24 0 1 0 36 0 a13 18 0 1 1 -26 0" fill="none" stroke="#eaf7ff" stroke-width="2" opacity=".5"/>`);
+    case 'lantern': return frame(`
+      ${P(8, i => { const a = i * .785; return `<line x1="${100 + Math.cos(a) * 46}" y1="${102 + Math.sin(a) * 46}" x2="${100 + Math.cos(a) * 72}" y2="${102 + Math.sin(a) * 72}" stroke="#ffd76a" stroke-width="3" stroke-linecap="round" opacity=".55"/>`; })}
+      <line x1="100" y1="0" x2="100" y2="26" stroke="url(#${u}gold)" stroke-width="4"/>
+      <circle cx="100" cy="32" r="8" fill="none" stroke="url(#${u}gold)" stroke-width="4"/>
+      <path d="M64 62 L100 38 L136 62Z" fill="url(#${u}gold)"/>
+      <path d="M70 62 L130 62 L140 140 L60 140Z" fill="#ffe9a8" opacity=".28"/>
+      <circle cx="100" cy="102" r="30" fill="url(#${u}bulb)"/>
+      <path d="M100 78 C112 94 110 110 100 120 C90 110 88 94 100 78Z" fill="#ff8c1a"/>
+      <path d="M100 92 C106 101 105 110 100 115 C95 110 94 101 100 92Z" fill="#fff3c4"/>
+      <path d="M70 62 L130 62 L140 140 L60 140Z" fill="none" stroke="url(#${u}gold)" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M85 62 L82 140 M115 62 L118 140 M65 101 L135 101" stroke="url(#${u}gold)" stroke-width="3" opacity=".8"/>
+      <path d="M58 140 L142 140 L132 158 L68 158Z" fill="url(#${u}gold)"/>
+      <circle cx="100" cy="168" r="6" fill="url(#${u}gold)"/>`);
+    case 'tasbih': {
+      const beads = P(33, i => { const a = i / 33 * Math.PI * 2 - Math.PI / 2;
+        const x = 100 + Math.cos(a) * 56, y = 92 + Math.sin(a) * 56;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8.6" fill="${i % 11 === 0 ? `url(#${u}gold)` : '#0e7a5f'}"/>
+        <circle cx="${(x - 2.6).toFixed(1)}" cy="${(y - 2.8).toFixed(1)}" r="2.7" fill="#d8fff0" opacity=".85"/>`; });
+      return frame(`${beads}
+        <path d="M100 148 L100 162" stroke="url(#${u}gold)" stroke-width="4"/>
+        <path d="M100 160 L88 184 M100 162 L100 188 M100 160 L112 184" stroke="url(#${u}gold)" stroke-width="3.4" stroke-linecap="round"/>
+        <circle cx="100" cy="92" r="17" fill="none" stroke="#e3c47c" stroke-width="1.6" opacity=".65"/>
+        <path d="M108 80 a14 14 0 1 0 0 24 a11 11 0 1 1 0 -24Z" fill="url(#${u}gold)"/>`);
+    }
+    case 'rehal': return frame(`
+      <g transform="rotate(-7 100 92)">
+        <rect x="58" y="34" width="84" height="104" rx="8" fill="#0e4d33"/>
+        <rect x="58" y="34" width="84" height="104" rx="8" fill="none" stroke="url(#${u}gold)" stroke-width="4"/>
+        <rect x="67" y="43" width="66" height="86" rx="5" fill="none" stroke="#e3c47c" stroke-width="1.8" opacity=".8"/>
+        <g transform="translate(100 86)" fill="none" stroke="url(#${u}gold)" stroke-width="2.6">
+          <rect x="-19" y="-19" width="38" height="38"/><rect x="-19" y="-19" width="38" height="38" transform="rotate(45)"/>
+          <circle r="9"/></g>
+        <rect x="58" y="34" width="12" height="104" rx="6" fill="#083322"/></g>
+      <path d="M46 178 L128 104 L142 118 L62 190Z" fill="url(#${u}wood)"/>
+      <path d="M154 178 L72 104 L58 118 L138 190Z" fill="url(#${u}wood)"/>
+      <path d="M46 178 L128 104 M154 178 L72 104" stroke="#e3c47c" stroke-width="2" opacity=".55"/>
+      <circle cx="100" cy="140" r="7" fill="url(#${u}gold)"/>
+      <path d="M40 120 q10 -14 22 -4 M160 120 q-10 -14 -22 -4" stroke="url(#${u}gold)" stroke-width="4" fill="none" stroke-linecap="round"/>`);
+    case 'crescent': return frame(`
+      <path d="M132 26 A76 76 0 1 0 132 166 A60 60 0 1 1 132 26Z" fill="url(#${u}gold)"/>
+      <path d="M126 40 A62 62 0 1 0 126 152 A49 49 0 1 1 126 40Z" fill="#fff0c0" opacity=".35"/>
+      <path d="M140 62 l6.5 15.5 16.5 1.8 -12.2 11 3.4 16.2 -14.2 -8.4 -14.2 8.4 3.4 -16.2 -12.2 -11 16.5 -1.8Z" fill="url(#${u}bulb)"/>
+      ${P(4, i => `<line x1="${64 + i * 8}" y1="${158 + i * 3}" x2="${64 + i * 8}" y2="${172 + i * 3}" stroke="#e3c47c" stroke-width="1.6" opacity=".7"/><circle cx="${64 + i * 8}" cy="${176 + i * 3}" r="3" fill="url(#${u}gold)"/>`)}
+      <ellipse cx="58" cy="172" rx="38" ry="13" fill="#dff4ff" opacity=".16"/>
+      <ellipse cx="146" cy="180" rx="42" ry="12" fill="#dff4ff" opacity=".12"/>`);
+    case 'dome': return frame(`
+      <path d="M100 18 a10 10 0 1 0 0 20 a8 8 0 1 1 0 -20Z" fill="url(#${u}gold)"/>
+      <line x1="100" y1="36" x2="100" y2="52" stroke="url(#${u}gold)" stroke-width="4"/>
+      <path d="M100 50 C76 66 62 84 60 108 L140 108 C138 84 124 66 100 50Z" fill="#14665a"/>
+      <path d="M100 50 C84 64 74 84 72 108 L92 108 C92 84 95 66 100 50Z" fill="#2a9d8f" opacity=".75"/>
+      <rect x="54" y="108" width="92" height="58" rx="4" fill="#0d3b2e"/>
+      <path d="M88 166 L88 132 a12 14 0 0 1 24 0 L112 166Z" fill="url(#${u}bulb)"/>
+      ${P(4, i => `<path d="M${64 + i * 20} 128 a5 7 0 0 1 10 0 l0 12 -10 0Z" fill="#ffe9a8" opacity=".92"/>`)}
+      ${[30, 170].map(x => `<rect x="${x - 7}" y="92" width="14" height="74" fill="#0d3b2e"/>
+        <path d="M${x} 58 C${x - 11} 70 ${x - 12} 80 ${x - 12} 92 L${x + 12} 92 C${x + 12} 80 ${x + 11} 70 ${x} 58Z" fill="#14665a"/>
+        <rect x="${x - 3}" y="104" width="6" height="14" rx="3" fill="#ffe9a8"/>
+        <circle cx="${x}" cy="52" r="3.6" fill="url(#${u}gold)"/>`).join('')}
+      <rect x="16" y="166" width="168" height="6" rx="3" fill="url(#${u}gold)" opacity=".8"/>`);
+    case 'dates': {
+      const date = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">
+        <ellipse rx="15" ry="10" fill="#7a3f16"/><ellipse cx="-4" cy="-3.4" rx="6.5" ry="3.2" fill="#c97e3f" opacity=".9"/></g>`;
+      return frame(`
+        <path d="M100 96 C70 58 40 48 22 58 C44 74 74 88 100 96Z" fill="url(#${u}leaf)"/>
+        <path d="M100 96 C130 58 160 48 178 58 C156 74 126 88 100 96Z" fill="url(#${u}leaf)"/>
+        <path d="M100 92 C92 52 100 30 116 18 C118 48 112 74 100 92Z" fill="url(#${u}leaf)" opacity=".9"/>
+        ${date(66, 118, -24)}${date(92, 108, 8)}${date(120, 110, 30)}${date(138, 122, -12)}
+        ${date(78, 128, 16)}${date(108, 126, -20)}${date(94, 118, 42)}
+        <path d="M38 132 L162 132 C156 162 132 178 100 178 C68 178 44 162 38 132Z" fill="url(#${u}gold)"/>
+        <ellipse cx="100" cy="132" rx="62" ry="10" fill="#fff0c0"/>
+        <path d="M52 150 q48 20 96 0" stroke="#8a5a2b" stroke-width="3" fill="none" opacity=".65"/>
+        <rect x="76" y="178" width="48" height="7" rx="3.5" fill="url(#${u}gold)"/>`);
+    }
+  }
+  return frame('');
+}
+function giftCardHtml(id, opts) {
+  const g = giftOf(id), o = opts || {};
+  return `<div class="tc-gift rare${g.rare}" style="--hue:${g.hue}">
+    <div class="tc-giftart">${giftSvg(id)}</div>
+    <div class="tc-giftshine"></div>
+    <div class="tc-giftbar"><span class="tc-giftname" dir="auto">🎁 ${esc(g.name)}</span>
+    <span class="tc-giftrare">${RARE[g.rare]}</span></div>
+    ${o.line ? `<div class="tc-giftline" dir="auto">${esc(o.line)}</div>` : ''}</div>`;
+}
+/* profile shelf: up to 3 received gifts, local first + server sync */
+function giftShelfLocal() {
+  try { const a = JSON.parse(localStorage.getItem('tc-gift-shelf-' + (S.me ? S.me.id : 0)) || '[]');
+    return Array.isArray(a) ? a.filter(x => GIFTS.some(g => g.id === x)).slice(0, 3) : []; }
+  catch (e) { return []; }
+}
+function giftShelf() {
+  if (S.me && Array.isArray(S.me.gift_shelf)) return S.me.gift_shelf.slice(0, 3);
+  return giftShelfLocal();
+}
+function giftShelfSave(ids) {
+  const clean = [...new Set(ids)].filter(x => GIFTS.some(g => g.id === x)).slice(0, 3);
+  if (S.me) S.me.gift_shelf = clean;
+  try { localStorage.setItem('tc-gift-shelf-' + (S.me ? S.me.id : 0), JSON.stringify(clean)); } catch (e) {}
+  api('profile', { gift_shelf: clean }).then(j => {
+    if (j.user && Array.isArray(j.user.gift_shelf) && S.me) S.me.gift_shelf = j.user.gift_shelf;
+  }).catch(() => {}); // local shelf already saved; sync retries next pin
+  return clean;
+}
+function toggleGiftPin(id) {
+  const cur = giftShelf();
+  if (cur.includes(id)) { giftShelfSave(cur.filter(x => x !== id)); toast('از قفسهٔ پروفایل برداشته شد'); return false; }
+  if (cur.length >= 3) { toast('قفسه پر است — اول یکی را بردارید (حد اکثر ۳ هدیه)'); return null; }
+  giftShelfSave([...cur, id]); toast('🎁 در قفسهٔ پروفایل سنجاق شد ✓'); return true;
+}
+function giftShelfHtml(ids, mine) {
+  const list = (ids || []).filter(x => GIFTS.some(g => g.id === x)).slice(0, 3);
+  if (!list.length) return mine
+    ? `<label class="tc-label">🎁 قفسهٔ هدیه‌ها</label><div class="tc-hint" style="text-align:right">هنوز هدیه‌ای سنجاق نکرده‌اید — روی هدیه‌ای که برای‌تان آمده بزنید و «سنجاق در پروفایل» را انتخاب کنید (تا ۳ هدیه).</div>` : '';
+  return `<label class="tc-label">🎁 قفسهٔ هدیه‌ها</label>
+    <div class="tc-shelf">${list.map(id => `<div class="tc-shelfitem">${giftCardHtml(id)}</div>`).join('')}</div>`;
+}
+function giftPickerSheet(previewId) {
+  if (previewId) {
+    const g = giftOf(previewId);
+    sheet(`<div style="text-align:center"><h3>🎁 فرستادن هدیه</h3>
+      <div class="tc-giftbig">${giftCardHtml(previewId)}</div>
+      <p dir="auto">${esc(g.name)} · ${RARE[g.rare]}</p></div>
+      <button class="tc-btn" data-act="gift-send" data-id="${g.id}">فرستادن این هدیه ✓</button>
+      <button class="tc-btn ghost" data-act="gift-open">← همهٔ هدیه‌ها</button>`);
+    return;
+  }
+  sheet(`<h3 style="text-align:center">🎁 هدیه‌های اسلامی</h3>
+    <p style="text-align:center" dir="auto">یک هدیه انتخاب کنید — در همین گفتگوی خصوصی فرستاده می‌شود.</p>
+    <div class="tc-giftgrid">${GIFTS.map(g => `<button class="tc-giftpick" data-act="gift-preview" data-id="${g.id}">
+      ${giftCardHtml(g.id)}</button>`).join('')}</div>
+    <button class="tc-btn ghost" data-act="sheet-close">بستن</button>`);
+}
+function giftViewSheet(m) {
+  const mine = +m.sender === +S.me.id, pinned = giftShelf().includes(m.body);
+  sheet(`<div style="text-align:center"><h3>🎁 ${esc(giftName(m.body))}</h3>
+    <div class="tc-giftbig">${giftCardHtml(m.body, { line: mine ? 'شما این هدیه را فرستادید' : 'این هدیه برای شما آمده است' })}</div></div>
+    ${!mine ? `<button class="tc-btn" data-act="gift-pin" data-id="${esc(m.body)}">${pinned ? 'برداشتن از قفسهٔ پروفایل' : '📌 سنجاق در قفسهٔ پروفایل'}</button>` : ''}
+    <button class="tc-btn ghost" data-act="sheet-close">بستن</button>`);
+}
+
 const S = {
   token: '', me: null, home: null, stack: [], root: null,
   thread: null, channel: null, posts: [], chAdmins: [], inbox: [],
@@ -119,7 +336,7 @@ const ERR = {
   'owner-cannot-delete': 'حساب مدیر مدرسه حذف نمی‌شود', slow: 'کمی آهسته — دوباره کوشش کنید',
   login: 'نشست تمام شده — دوباره وارد شوید', server: 'مشکل سرور — دوباره کوشش کنید',
   'delete-window': 'حذف برای هر دو فقط تا ۴۸ ساعت ممکن است — برای خودتان حذف کنید',
-  'call-state': 'تماس تمام شده است', blocked2: 'این شخص پیام نمی‌پذیرد'
+  'call-state': 'تماس تمام شده است', 'bad-gift': 'این هدیه پیدا نشد — دوباره انتخاب کنید', blocked2: 'این شخص پیام نمی‌پذیرد'
 };
 const errText = e => ERR[e && e.message] || 'یک مشکل پیش آمد — دوباره کوشش کنید';
 
@@ -163,6 +380,7 @@ function preview(kind, body, senderName) {
   if (kind === 'voice') return who + '🎤 Voice message';
   if (kind === 'video') return who + '🎬 Video';
   if (kind === 'file') return who + '📎 File';
+  if (kind === 'gift') return who + '🎁 هدیه: ' + giftName(body);
   return who + String(body || '').slice(0, 80);
 }
 function toast(msg, icon) {
@@ -387,6 +605,33 @@ function injectCss() {
 .tc-themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .tc-theme{border:1px solid #ffffff2a;border-radius:14px;padding:11px 4px;background:none;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
 .tc-theme.on{border-color:#e3c47c;background:#c9a45c26}
+/* v78 Islamic gifts */
+.tc-b.giftb{background:none;border:0;padding:2px;max-width:88%}
+.tc-gift{position:relative;width:218px;max-width:72vw;border-radius:24px;overflow:hidden;border:1.5px solid var(--hue);background:#071a14;box-shadow:0 16px 42px #000b,0 0 26px -4px var(--hue);animation:tcgiftaura 2.8s ease-in-out infinite}
+.tc-gift.rare3{box-shadow:0 16px 42px #000b,0 0 38px -2px var(--hue)}
+.tc-gift.rare4{border-width:2px;box-shadow:0 18px 48px #000c,0 0 52px 0 var(--hue)}
+@keyframes tcgiftaura{0%,100%{filter:brightness(1)}50%{filter:brightness(1.13)}}
+.tc-giftart{animation:tcgiftfloat 3.6s ease-in-out infinite;line-height:0}
+.tc-giftart svg{width:100%;height:auto;display:block}
+@keyframes tcgiftfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.tc-giftshine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 32%,#ffffff38 48%,transparent 62%);transform:translateX(-130%);animation:tcgiftshine 3.8s ease-in-out infinite}
+@keyframes tcgiftshine{0%,55%{transform:translateX(-130%)}85%,100%{transform:translateX(130%)}}
+.tc-giftbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:linear-gradient(180deg,#0d2d21,#071a14)}
+.tc-giftname{font-weight:900;color:#f6e7bd;font-size:15px}
+.tc-giftrare{font-size:11.5px;font-weight:900;color:#122a1e;background:linear-gradient(145deg,#fff0c0,var(--hue));border-radius:99px;padding:3px 10px;white-space:nowrap}
+.tc-giftline{padding:0 13px 10px;background:#071a14;color:#a9bfa9;font-size:12.5px;text-align:center}
+.tc-giftgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.tc-giftpick{background:none;border:0;padding:0;cursor:pointer;font:inherit}
+.tc-giftpick .tc-gift{width:100%;max-width:none;border-radius:16px}
+.tc-giftpick .tc-giftbar{padding:6px 8px}.tc-giftpick .tc-giftname{font-size:12px}
+.tc-giftpick .tc-giftrare{display:none}
+.tc-giftbig{display:flex;justify-content:center;margin:10px 0}
+.tc-giftbig .tc-gift{width:min(300px,80vw)}
+.tc-shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:6px}
+.tc-shelfitem .tc-gift{width:100%;max-width:none;border-radius:15px}
+.tc-shelfitem .tc-giftbar{padding:5px 7px}.tc-shelfitem .tc-giftname{font-size:11.5px}
+.tc-shelfitem .tc-giftrare{display:none}
+@media(prefers-reduced-motion:reduce){.tc-gift,.tc-giftart,.tc-giftshine{animation:none}}
 `;
   document.head.appendChild(st);
 }
@@ -817,7 +1062,7 @@ function renderList() {
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
-    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۷۷${roleBadge()}</div></div>
+    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۷۸${roleBadge()}</div></div>
     <button class="tc-icon" data-act="themes" aria-label="Themes" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px;font-weight:800">🎨 تم</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
 </div>
@@ -889,7 +1134,7 @@ function openThread(t) {
 }
 function cacheThread() {
   const t = S.thread; if (!t) return;
-  const msgs = t.messages.filter(m => !m._temp && m.kind === 'text').slice(-60);
+  const msgs = t.messages.filter(m => !m._temp && (m.kind === 'text' || m.kind === 'gift')).slice(-60);
   if (S.me) cacheSet('tc-thread-' + S.me.id + '-' + threadKey(), { uid: +S.me.id, messages: msgs, other: t.other || null, title: t.title || '' });
 }
 /* Zain rule: messaging مدیر مدرسه requires an account. Signed out ->
@@ -1053,10 +1298,11 @@ function msgHtml(t, m) {
   if (m.deleted) body = '<i style="color:#8fa58f">پیام حذف شد</i>';
   else if (m.kind === 'photo') body = `<img class="tc-photo" src="${esc(m.body)}" alt="photo">`;
   else if (m.kind === 'voice') body = `<audio controls preload="none" src="${esc(m.body)}"></audio>`;
+  else if (m.kind === 'gift') body = giftCardHtml(m.body, { line: mine ? '🎁 شما این هدیه را فرستادید' : '🎁 هدیه برای شما' });
   else body = `<span dir="auto">${esc(m.body).replace(/\n/g, '<br>')}</span>`;
   const reacts = {};
   (m.reactions || []).forEach(r => { reacts[r.emoji] = reacts[r.emoji] || { n: 0, me: false }; reacts[r.emoji].n++; if (+r.user_id === +S.me.id) reacts[r.emoji].me = true; });
-  return `<div class="tc-bwrap ${mine ? 'mine' : ''}"><span class="tc-swipeico">↩️</span><div class="tc-b ${mine ? 'mine' : ''}" data-act="msg-menu" data-id="${m.id || ''}" data-cid="${esc(m.cid || '')}">
+  return `<div class="tc-bwrap ${mine ? 'mine' : ''}"><span class="tc-swipeico">↩️</span><div class="tc-b ${mine ? 'mine' : ''} ${m.kind === 'gift' && !m.deleted ? 'giftb' : ''}" data-act="msg-menu" data-id="${m.id || ''}" data-cid="${esc(m.cid || '')}">
     ${t.kind === 'group' && !mine ? `<div class="who" dir="auto">${esc(m.sender_name || '')}</div>` : ''}
     ${q ? `<div class="tc-quote" data-act="quote-jump" data-id="${q.id}" dir="auto">↩ ${esc(q.deleted ? 'پیام حذف شد' : preview(q.kind, q.body, q.sender_name))}</div>` : ''}
     ${body}
@@ -1090,6 +1336,7 @@ function composerHtml() {
     <div id="tcRecBar"></div>
     <div class="tc-bar">
       <button class="tc-icon" data-act="emoji-toggle" aria-label="Emoji">😊</button>
+      ${(S.thread && (S.thread.kind === 'p2p' || S.thread.kind === 'dm')) ? '<button class="tc-icon" data-act="gift-open" aria-label="هدیه" title="هدیه 🎁">🎁</button>' : ''}
       <textarea class="tc-input" id="tcText" rows="1" placeholder="Message · پیام" dir="auto">${esc(S.drafts[key] || '')}</textarea>
       <button class="tc-icon" data-act="attach" aria-label="Photo">📎</button>
       <button class="tc-send" id="tcSendBtn" data-act="send" aria-label="Send">${(S.drafts[key] || '').trim() ? '➤' : '🎤'}</button>
@@ -1210,13 +1457,13 @@ async function sendMessage(kind, body, meta) {
     return;
   }
   const c = cid();
-  const temp = { _temp: true, _queued: kind === 'text', cid: c, sender: S.me.id, sender_name: S.me.name, kind, body,
+  const temp = { _temp: true, _queued: kind === 'text' || kind === 'gift', cid: c, sender: S.me.id, sender_name: S.me.name, kind, body,
     reply_to: S.reply ? S.reply.id : null, created_at: new Date().toISOString(), reactions: [] };
   t.messages.push(temp); S.reply = null;
   const rb = $('tcReplyBar'); if (rb) rb.innerHTML = '';
   renderThreadBody(false);
   const el = $('tcMsgs'); if (el) el.scrollTop = el.scrollHeight;
-  if (kind === 'text') { // queue first: survives weak net, app close, retry
+  if (kind === 'text' || kind === 'gift') { // queue first: survives weak net, app close, retry
     const q = outboxAll();
     q.push({ cid: c, kind, body, meta: meta || '', reply_to: temp.reply_to, at: Date.now(), tries: 0,
       thread: { kind: t.kind, threadId: t.threadId || null, otherId: t.otherId || null, groupId: t.groupId || null } });
@@ -1260,6 +1507,8 @@ function msgMenu(m) {
       `<button data-act="react" data-e="${e}">${e}</button>`).join('')}</div>
     <div class="tc-menu">
       <button data-act="msg-reply">↩️ Reply · جواب</button>
+      ${m.kind === 'gift' && !m.deleted ? '<button data-act="gift-view">🎁 دیدن هدیه</button>' : ''}
+      ${m.kind === 'gift' && !m.deleted && !mine ? `<button data-act="gift-pin" data-id="${esc(m.body)}">${giftShelf().includes(m.body) ? '📌 برداشتن از قفسهٔ پروفایل' : '📌 سنجاق در قفسهٔ پروفایل'}</button>` : ''}
       ${m.kind === 'text' && !m.deleted ? '<button data-act="msg-copy">📋 Copy · کاپی</button>' : ''}
       ${mine && m.kind === 'text' && !m.deleted ? '<button data-act="msg-edit">✏️ Edit · ویرایش</button>' : ''}
       ${!m.deleted ? '<button class="danger" data-act="msg-delete-me">🗑️ حذف برای من · Delete for me</button>' : ''}
@@ -1496,6 +1745,7 @@ function renderProfile() {
       <button class="tc-btn ghost" data-act="admin-demote">حذف ادمین</button>
       <button class="tc-btn ghost" data-act="open-inbox">📥 صندوق مدیر مدرسه</button>
     </div>` : ''}
+    ${giftShelfHtml(giftShelf(), true)}
     <label class="tc-label">تم گفتگو · Chat theme</label>
     <div class="tc-themes">${THEMES.map(([k, label]) => `<button class="tc-theme ${getTheme() === k ? 'on' : ''}" data-act="theme-set" data-th="${k}">${label}</button>`).join('')}</div>
     ${role !== 'manager' ? '<button class="tc-btn ghost" data-act="delete-account">حذف حساب من</button>' : ''}
@@ -1531,6 +1781,7 @@ async function userSheet(userId) {
       <h3 dir="auto">${esc(u.name)} ${u.is_owner ? '<span class="tc-badge">مدیر مدرسه</span>' : ''}</h3>
       <p dir="auto">@${esc(u.username || '')} · ${esc(lastSeen(u))}</p>
       ${u.bio ? `<p dir="auto">${esc(u.bio)}</p>` : ''}
+      ${giftShelfHtml(u.gift_shelf, !!u.is_you)}
       ${u.created_at ? `<p style="color:#8fa58f;font-size:13px">joined ${new Date(u.created_at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}</p>` : ''}
       </div>
       ${(j.common_groups || []).length ? `<div class="tc-sec">GROUPS TOGETHER</div>` +
@@ -2002,6 +2253,12 @@ async function onAct(act, el) {
         try { await api('leave', { group_id: t.groupId }); toast('گروه را ترک کردید'); goBack(); loadHome(false).catch(() => {}); }
         catch (e) { toast(errText(e)); }
       }); break;
+    case 'gift-open': if (t && (t.kind === 'p2p' || t.kind === 'dm')) giftPickerSheet(); break;
+    case 'gift-preview': giftPickerSheet(el.dataset.id); break;
+    case 'gift-send': closeSheet(); sendMessage('gift', el.dataset.id); toast('🎁 هدیه فرستاده شد'); break;
+    case 'gift-view': closeSheetDom(); if (S._menuMsg) giftViewSheet(S._menuMsg); break;
+    case 'gift-pin': { const r = toggleGiftPin(el.dataset.id);
+      if (r !== null) { closeSheet(); if (currentView().name === 'profile') renderProfile(); } break; }
     case 'emoji-toggle': { const p = $('tcEmoji'); if (p) p.classList.toggle('open'); break; }
     case 'emoji': { const e = el.dataset.e;
       const recent = [e, ...emojiList('tc-emoji-recent').filter(x => x !== e)].slice(0, 16);
@@ -2196,7 +2453,7 @@ function bindEvents() {
         if (row.dataset.act === 'open-p2p' && row.dataset.thread)
           api('p2p_thread', { thread_id: +row.dataset.thread }).then(j => {
             const d = (S.home.directs || []).find(x => +x.id === +row.dataset.thread);
-            if (S.me) cacheSet('tc-thread-' + S.me.id + '-p2p:' + row.dataset.thread, { uid: +S.me.id, messages: (j.messages || []).filter(m => m.kind === 'text').slice(-60), other: j.other, title: j.other && j.other.name });
+            if (S.me) cacheSet('tc-thread-' + S.me.id + '-p2p:' + row.dataset.thread, { uid: +S.me.id, messages: (j.messages || []).filter(m => m.kind === 'text' || m.kind === 'gift').slice(-60), other: j.other, title: j.other && j.other.name });
           }).catch(() => {});
       }
     }
@@ -2362,7 +2619,7 @@ window.tqMessageManager = function () {
   // expired token: signOutSilent shows the gate sheet.
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
-window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches };
+window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches, GIFTS, giftSvg, giftCardHtml, giftShelf, toggleGiftPin, preview };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => { window.openChat(); if (!S.token && S.pendingManager) managerNeedsAccount(); }, 0); }
 })();
