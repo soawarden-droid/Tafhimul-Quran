@@ -192,7 +192,6 @@ function injectCss() {
 .tc-top h1{font-size:20px;margin:0;color:#f6e7bd}.tc-sub{font-size:12.5px;color:#a9bfa9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tc-icon{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:0;background:#ffffff12;color:#f3efe4;font-size:19px;cursor:pointer;display:grid;place-items:center}
 .tc-icon:active{background:#ffffff26}.tc-grow{flex:1;min-width:0;overflow:hidden}
-.tc-signout{border:1px solid #c9a45c66;background:#3a1414;color:#ffd9d9;border-radius:99px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer;position:relative;z-index:6}
 .tc-search{margin:12px 14px 4px;display:flex;align-items:center;gap:8px;background:#0d2d21;border:1px solid #ffffff1c;border-radius:99px;padding:0 16px}
 .tc-search input{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;padding:13px 0;min-width:0}
 .tc-list{flex:1;overflow:auto;padding:8px 8px calc(24px + env(safe-area-inset-bottom))}
@@ -270,7 +269,6 @@ function injectCss() {
 .tc-top{gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 .tc-top h1{font-size:17px}.tc-sub{font-size:12px}
 .tc-icon{width:36px;height:36px;flex-basis:36px;font-size:17px}
-.tc-signout{padding:7px 13px;font-size:13px}
 .tc-search{margin:9px 12px 2px;padding:0 13px}
 .tc-search input{padding:10px 0;font-size:14.5px}
 .tc-list{padding:5px 6px calc(20px + env(safe-area-inset-bottom))}
@@ -782,10 +780,10 @@ function renderList() {
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
-    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۶۳${roleBadge()}</div></div>
+    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۶۴${roleBadge()}</div></div>
     <button class="tc-icon" data-act="themes" aria-label="Themes" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px;font-weight:800">🎨 تم</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
-    <button class="tc-signout" data-act="sign-out">خروج</button></div>
+</div>
   <div class="tc-search">🔍<input id="tcSearch" placeholder="Search @username or name — جستجو" value="${esc(S.searchQ)}" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
   <div class="tc-list" id="tcListBody">${listBodyHtml()}</div>
   <button class="tc-fab" data-act="new-menu" aria-label="New">+</button>`;
@@ -1067,7 +1065,7 @@ function threadHeaderHtml() {
 function updateThreadHeader() {
   const el = $('tcThreadHead'); if (el) el.innerHTML = threadHeaderHtml();
   const cb = $('tcCallBtn');
-  if (cb) cb.style.display = (S.thread && S.thread.kind === 'p2p' && S.thread.other) ? '' : 'none';
+  if (cb) cb.style.display = (S.thread && S.thread.kind === 'p2p') ? '' : 'none';
 }
 function renderThread() {
   const t = S.thread;
@@ -1076,7 +1074,7 @@ function renderThread() {
     <button class="tc-grow" id="tcThreadHead" data-act="thread-info" style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0">
       ${threadHeaderHtml()}
     </button>
-    <button class="tc-icon" id="tcCallBtn" data-act="voice-call" aria-label="Voice call" style="display:${t.kind === 'p2p' && t.other ? '' : 'none'};width:auto;padding:0 14px;border-radius:99px;background:#14532d;font-size:14px;font-weight:900">📞 تماس</button></div>
+    <button class="tc-icon" id="tcCallBtn" data-act="voice-call" aria-label="Voice call" style="display:${t.kind === 'p2p' ? '' : 'none'};width:auto;padding:0 14px;border-radius:99px;background:#14532d;font-size:14px;font-weight:900">📞 تماس</button></div>
   <div class="tc-msgs" id="tcMsgs">${t.messages.length ? threadMsgsHtml(t) : '<div class="tc-empty">🌙 در حال باز شدن…</div>'}</div>
   ${composerHtml()}`;
   S.msgSig = t.messages.length ? threadMsgsHtml(t) : '';
@@ -1377,8 +1375,8 @@ function renderProfile() {
     </div>` : ''}
     <label class="tc-label">تم گفتگو · Chat theme</label>
     <div class="tc-themes">${THEMES.map(([k, label]) => `<button class="tc-theme ${getTheme() === k ? 'on' : ''}" data-act="theme-set" data-th="${k}">${label}</button>`).join('')}</div>
-    <button class="tc-btn danger" data-act="sign-out" style="margin-top:26px">خروج از حساب · Sign out</button>
     ${role !== 'manager' ? '<button class="tc-btn ghost" data-act="delete-account">حذف حساب من</button>' : ''}
+    <button class="tc-btn danger" data-act="sign-out" style="margin-top:26px">خروج از حساب · Sign out</button>
   </div></div>`;
 }
 async function saveProfile() {
