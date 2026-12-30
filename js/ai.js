@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v71).
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v73 ChatGPT feel).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
    Account required. Key paste only مدیر مدرسه/admin, inside overlay.
@@ -8,14 +8,15 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function token(){try{return localStorage.getItem('tq-token')||'';}catch(e){return'';}}
-let S={ready:null,role:'member',remaining:null,limit:10,busy:false,loaded:false,open:false,keyOpen:false,uid:0};
+let S={ready:null,role:'member',remaining:null,limit:10,busy:false,loaded:false,open:false,keyOpen:false,uid:0,pending:null,error:null,ctl:null};
 /* v72: AI history belongs to ONE account on this phone. No uid yet =
    show nothing; legacy unkeyed history is deleted, never shown to next account. */
 function histKey(){return S.uid?'tq-ai-hist-u'+S.uid:null;} /* only server-confirmed uid this session */
 function hist(){try{localStorage.removeItem('tq-ai-hist');const k=histKey();return k?JSON.parse(localStorage.getItem(k)||'[]'):[];}catch(e){return[];}}
 function saveHist(h){try{const k=histKey();if(k)localStorage.setItem(k,JSON.stringify(h.slice(-30)));}catch(e){}}
-async function api(body,timeout){
+async function api(body,timeout,signal){
  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),timeout||45000);
+ if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener('abort',()=>ctl.abort(),{once:true});}
  try{const r=await fetch('api/ai',{method:'POST',signal:ctl.signal,
   headers:{'Content-Type':'application/json','Authorization':'Bearer '+token()},
   body:JSON.stringify(body)});
@@ -84,12 +85,40 @@ body:has(.tc-call) #tqAiFab,body:has(#tqAiOverlay) #tqAiFab{display:none}
  max-height:120px;resize:none;line-height:1.7}
 .tqai-send{flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;font-size:19px;
  background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#07201a;box-shadow:0 8px 20px #0008}
-.tqai-send:disabled{opacity:.5}`;
+.tqai-send:disabled{opacity:.5}
+.tqai-send.stop{background:#7f1d1d;color:#fff;font-size:15px}
+.tqai-a a{color:#e8cf96;text-decoration:underline;text-underline-offset:3px;word-break:break-word}
+.tqai-src{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.tqai-src a,.tqai-src span{background:#14532d55;border:1px solid #c9a45c55;color:#f0dca8;
+ border-radius:99px;padding:3px 11px;font-size:11.5px;font-weight:700;text-decoration:none}
+.tqai-src .lesson{background:#c9a45c22}
+.tqai-dots{display:inline-flex;gap:4px;vertical-align:middle;margin-inline-start:6px}
+.tqai-dots i{width:7px;height:7px;border-radius:50%;background:#e8cf96;animation:tqaiDot 1.1s infinite}
+.tqai-dots i:nth-child(2){animation-delay:.18s}.tqai-dots i:nth-child(3){animation-delay:.36s}
+@keyframes tqaiDot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+.tqai-err{background:#7f1d1d33;border:1px solid #fca5a566;color:#fecaca}
+.tqai-hint{text-align:center;color:#7d927f;font-size:10.5px;margin-top:5px}`;
 function toast(m){if(window.tqToast)tqToast(m);}
-function msgHtml(m,i){
+function richText(a){
+ let t=esc(a);
+ t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,(m,txt,url)=>
+  '<a href="'+url+'" target="_blank" rel="noopener">📚 '+txt+'</a>');
+ t=t.replace(/(^|[^"'>])(https?:\/\/[^\s<]+)/g,(m,pre,url)=>{
+  const label=url.includes('shamela.ws')?'📚 منبع در شاملة':'🔗 پیوند';
+  return pre+'<a href="'+url+'" target="_blank" rel="noopener">'+label+'</a>';});
+ t=t.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+ return t;}
+function chipsHtml(m){
+ const src=(m.sources||[]).map(x=>x.url
+  ?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">📚 '+esc(x.dari||x.title||'شاملة')+'</a>'
+  :'<span>📚 '+esc(x.dari||x.title||'شاملة')+'</span>').join('');
+ const les=(m.lessons||[]).map(x=>'<span class="lesson">📖 درس: '+esc(typeof x==='string'?x:(x.title||''))+'</span>').join('');
+ return (src||les)?'<div class="tqai-src">'+src+les+'</div>':'';}
+function msgHtml(m,i,last){
  return `<div class="tqai-msg tqai-q" dir="auto">${esc(m.q)}</div>
- <div class="tqai-msg tqai-a" dir="auto">${esc(m.a)}</div>
- <div class="tqai-acts"><button data-copy="${i}">📋 کاپی</button><button data-share="${i}">📤 اشتراک</button></div>`;}
+ <div class="tqai-msg tqai-a" dir="auto">${richText(m.a)}</div>
+ ${chipsHtml(m)}
+ <div class="tqai-acts"><button data-copy="${i}">📋 کاپی</button><button data-share="${i}">📤 اشتراک</button>${last&&!S.busy?`<button data-regen="${i}">🔄 جواب تازه</button>`:''}</div>`;}
 function keyHtml(){
  const mgr=S.role==='manager'||S.role==='admin';
  if(!S.keyOpen)return'';
@@ -111,9 +140,9 @@ function keyHtml(){
   <button id="tqAiGoProfile">💬 رفتن به Chat و پروفایل</button></div>`;
  return `<div class="tqai-note">⏳ در حال بررسی نقش شما…</div>`;
 }
-function render(){
+function render(opts){
  const ov=document.getElementById('tqAiOverlay');if(!ov)return;
- const draft=(ov.querySelector('#tqAiQ')||{}).value||'';
+ const draft=(opts&&opts.clearDraft)?'':((ov.querySelector('#tqAiQ')||{}).value||'');
  const h=hist();
  ov.innerHTML=`<style>${CSS}</style>
  <div class="tqai-top" id="tqAiTop">
@@ -132,14 +161,19 @@ function render(){
    <button data-q="فضیلت نماز جماعت با حدیث صحیح چیست؟">فضیلت نماز جماعت</button>
    <button data-q="What does the Quran say about patience?">Patience in Quran</button>
   </div>
-  <div id="tqAiList">${h.map((m,i)=>msgHtml(m,i)).join('')}</div>
-  ${S.busy?'<div class="tqai-typing">✨ در حال فکر کردن…</div>':''}
+  <div id="tqAiList">${h.map((m,i)=>msgHtml(m,i,i===h.length-1)).join('')}
+  ${S.pending?`<div class="tqai-msg tqai-q" dir="auto">${esc(S.pending)}</div>
+   <div class="tqai-msg tqai-a tqai-typing" dir="auto">📚 در شاملة و درس‌ها می‌گردم<span class="tqai-dots"><i></i><i></i><i></i></span></div>`:''}
+  ${S.error?`<div class="tqai-msg tqai-q" dir="auto">${esc(S.error.q)}</div>
+   <div class="tqai-msg tqai-a tqai-err" dir="auto">${esc(S.error.msg)}</div>
+   <div class="tqai-acts"><button id="tqAiRetry">🔄 دوباره کوشش</button></div>`:''}
+  </div>
   ${h.length?'<div class="tqai-acts"><button id="tqAiClear">🗑 پاک کردن تاریخچهٔ این تلفن</button></div>':''}
  </div>
  <div class="tqai-foot"><div class="tqai-composer">
-  <textarea id="tqAiQ" maxlength="2000" rows="1" placeholder="سؤال خود را بنویسید… / Ask…"></textarea>
-  <button class="tqai-send" id="tqAiSend" ${S.busy?'disabled':''} aria-label="بپرس">✨</button>
- </div></div>`;
+  <textarea id="tqAiQ" maxlength="2000" rows="1" enterkeyhint="send" placeholder="سؤال خود را بنویسید… / Ask…"></textarea>
+  <button class="tqai-send${S.busy?' stop':''}" id="tqAiSend" aria-label="${S.busy?'متوقف کن':'بپرس'}">${S.busy?'⏹':'✨'}</button>
+ </div><div class="tqai-hint">Enter = فرستادن · Shift+Enter = خط تازه</div></div>`;
  const box=ov.querySelector('#tqAiQ');box.value=draft;
  box.addEventListener('input',()=>{box.style.height='auto';box.style.height=Math.min(120,box.scrollHeight)+'px';});
  ov.querySelector('#tqAiBack').onclick=closeAi;
@@ -148,7 +182,7 @@ function render(){
  const top=ov.querySelector('#tqAiTop');let y0=null;
  top.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;},{passive:true});
  top.addEventListener('touchmove',e=>{if(y0!==null&&e.touches[0].clientY-y0>80){y0=null;closeAi();}},{passive:true});
- ov.querySelectorAll('.tqai-chips button').forEach(b=>b.onclick=()=>{box.value=b.dataset.q;box.focus();});
+ ov.querySelectorAll('.tqai-chips button').forEach(b=>b.onclick=()=>ask(b.dataset.q));
  ov.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
   const m=hist()[+b.dataset.copy];if(!m)return;
   try{await navigator.clipboard.writeText(m.q+'\n\n'+m.a);toast('کاپی شد 📋');}catch(e){toast('کاپی نشد');}});
@@ -178,30 +212,48 @@ function render(){
   }catch(e){toast('انترنت ضعیف است');}render();};
  const rem=ov.querySelector('#tqAiRemoveKey');
  if(rem)rem.onclick=async()=>{try{await api({action:'remove_key'});S.ready=false;}catch(e){}render();};
- ov.querySelector('#tqAiSend').onclick=ask;
+ ov.querySelector('#tqAiSend').onclick=()=>{if(S.busy){if(S.ctl)S.ctl.abort();}else ask();};
+ box.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!S.busy)ask();}});
+ ov.querySelectorAll('[data-regen]').forEach(b=>b.onclick=()=>{
+  const m=hist()[+b.dataset.regen];if(m)ask(m.q,{replace:+b.dataset.regen});});
+ const retry=ov.querySelector('#tqAiRetry');
+ if(retry)retry.onclick=()=>{const q=S.error&&S.error.q;S.error=null;if(q)ask(q);};
  const body=ov.querySelector('#tqAiBody');body.scrollTop=body.scrollHeight;
 }
-async function ask(){
+async function ask(qOverride,opts){
  if(S.busy)return;
  const ov=document.getElementById('tqAiOverlay');if(!ov)return;
- const q=ov.querySelector('#tqAiQ').value.trim();
+ const q=String(qOverride||ov.querySelector('#tqAiQ').value||'').trim();
  if(!q){toast('سؤال خود را بنویسید ✨');return;}
  if(!token()){toast('برای پرسش، اول حساب بسازید و وارد شوید');closeAiDom(true);if(window.openChat)openChat();return;}
- S.busy=true;render();
+ /* ChatGPT feel: form clears INSTANTLY, question becomes a bubble,
+    thinking dots show, input is free for the next question. */
+ S.busy=true;S.pending=q;S.error=null;S.ctl=new AbortController();
+ render({clearDraft:true});
  const history=hist().slice(-3).flatMap(m=>[{role:'user',text:m.q},{role:'model',text:m.a}]);
  try{
-  const{status,j}=await api({action:'ask',question:q,history});
+  const{status,j}=await api({action:'ask',question:q,history},60000,S.ctl.signal);
+  S.busy=false;S.pending=null;S.ctl=null;
   if(status===200&&j.answer){
-   const h=hist();h.push({q,a:j.answer,at:Date.now()});saveHist(h);
+   const entry={q,a:j.answer,at:Date.now(),sources:j.sources||[],lessons:j.lessons||[]};
+   const h=hist();
+   if(opts&&typeof opts.replace==='number'&&h[opts.replace])h[opts.replace]=entry;else h.push(entry);
+   saveHist(h);
    if(typeof j.remaining==='number')S.remaining=j.remaining;if(j.limit)S.limit=j.limit;S.ready=true;
-   S.busy=false;render();return;
+   render({clearDraft:true});focusBox();return;
   }
   if(status===503)S.ready=false;
-  toast(j.message||'جواب نیامد — دوباره کوشش کنید');
- }catch(e){toast('انترنت ضعیف است — سؤال شما ماند، دوباره بپرسید');}
- S.busy=false;render();
- const b2=document.querySelector('#tqAiQ');if(b2)b2.value=q;
+  S.error={q,msg:j.message||'جواب نیامد — دوباره کوشش کنید 🔄'};
+ }catch(e){
+  const stopped=e&&(e.name==='AbortError');
+  S.busy=false;S.pending=null;S.ctl=null;
+  S.error={q,msg:stopped?'⏹ متوقف شد.':'انترنت ضعیف است — دوباره کوشش کنید 🔄'};
+ }
+ render({clearDraft:true});focusBox();
 }
+function focusBox(){const b=document.querySelector('#tqAiQ');
+ if(b&&window.matchMedia&&matchMedia('(pointer:fine)').matches)b.focus();}
 function closeAiDom(silent){
  const ov=document.getElementById('tqAiOverlay');if(ov)ov.remove();
  S.open=false;document.body.style.overflow='';
@@ -216,6 +268,10 @@ async function openAi(){
  const ov=document.createElement('div');ov.id='tqAiOverlay';ov.setAttribute('role','dialog');
  ov.setAttribute('aria-label','پرسش AI');document.body.appendChild(ov);
  document.body.style.overflow='hidden';
+ if(window.visualViewport&&!ov._vv){ov._vv=1;
+  const fit=()=>{const o=document.getElementById('tqAiOverlay');
+   if(o)o.style.height=window.visualViewport.height+'px';};
+  window.visualViewport.addEventListener('resize',fit);fit();}
  if(window.tqNavPush)tqNavPush('ai',()=>closeAiDom(false));
  if(window.tqPing)tqPing('ai');
  render();

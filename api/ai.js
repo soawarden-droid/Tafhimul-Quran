@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v71: lessons + Shamela sources).
+// دارالحفاظ تفهیم القرآن — پرسش AI assistant (v73: Sihah Sitta + Shamela chips).
 // Gemini key pasted INSIDE app by مدیر مدرسه/admin only, AES-256-GCM
 // encrypted server-side (key derived from server secret material, never
 // returned/logged/in URL). Students never see key. Account required,
@@ -43,7 +43,7 @@ const SYSTEM=[
  'For Qur\'an: cite surah name + ayah number. For hadith: cite book + number and grade (صحیح/حسن/ضعیف) when known. If unsure of number or grade, say honestly you are not sure — NEVER invent a verse, hadith, number, or grade.',
  'You are NOT a mufti. This is learning help, not fatwa. For personal fatwa, divorce, inheritance shares, or private cases, kindly say ask مدیر مدرسه / a trusted scholar.',
  'Where scholars differ, say they differ in one simple line. Do not attack any madhab or person.',
- 'SOURCE PRIORITY: Qur\'an first, then Sahih al-Bukhari and Sahih Muslim before other hadith books. When Shamela evidence is given below, answer from it and end source lines with its citation links exactly as given; never invent a link.',
+ 'SOURCE PRIORITY: Qur\'an first, then the Sihah Sitta (six authentic books) in this order: Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Sunan al-Tirmidhi, Sunan al-Nasa\'i, Sunan Ibn Majah — Bukhari and Muslim always first, then the other four, then other books. Shamela evidence below is already searched for every question: answer from it when it is related, cite book + number in words, and NEVER write raw URLs or markdown links in the answer — the app shows clean source chips with links under your answer. Never invent a link, number, or grade.',
  'LESSONS: today + archive madrasa lessons are given below. If the question touches a lesson, connect the answer to that lesson by its exact title and date. If asked what today/previous lesson was, answer from that list only.',
  'Structure: simple answer first, then 📖 منبع source line. Keep under ~250 words unless asked more.'
 ].join(' ');
@@ -94,19 +94,33 @@ function relevantLessons(q,daily,archive){
  return{today:daily?{date:daily.date,label:daily.label,items:(daily.items||[]).map(x=>({section:x.sectionName,title:x.title,subtitle:x.subtitle,point:x.point,source:x.source}))}:null,
   relevant:scored.map(x=>({date:x._date,label:x._label,section:x.sectionName,title:x.title,subtitle:x.subtitle,point:x.point,source:x.source,body:(x.body||[]).join(' ').slice(0,900)}))};}
 // ---- Maktabah Shamela official MCP (mcp.shamela.ws, free, no key) ----
+const SITTA=[
+ [/بخاري|بخاری/,'صحیح بخاری'],[/مسلم/,'صحیح مسلم'],
+ [/أبي داود|ابي داود|أبو داود|ابوداود|ابو داود/,'سنن ابوداود'],
+ [/ترمذي|ترمذی/,'سنن ترمذی'],[/نسائي|نسائی/,'سنن نسائی'],
+ [/ابن ماجه|ابن ماجہ/,'سنن ابن ماجه']];
+function bookRank(title){const t=String(title||'');
+ for(let i=0;i<SITTA.length;i++)if(SITTA[i][0].test(t))return i;return 6;}
+function dariBook(title){const r=bookRank(title);return r<6?SITTA[r][1]:String(title||'الشاملة');}
+function citeUrl(cite){const m=/\((https?:\/\/[^)\s]+)\)/.exec(String(cite||''))
+ ||/(https?:\/\/[^\s)]+)/.exec(String(cite||''));return m?m[1]:'';}
 function parseShamela(j){
  try{const text=j.result.content[0].text;const t=JSON.parse(text);const out=[];
-  const prio=title=>/بخاري|مسلم/.test(title||'')?0:1;
   const seen=new Set();
   const add=(title,text,cite)=>{text=String(text||'').trim();if(!text)return;
    const k=(cite||'')+text.slice(0,60);if(seen.has(k))return;seen.add(k);
-   out.push({title:title||'الشاملة',text:text.slice(0,700),cite:cite||''});};
+   out.push({title:title||'الشاملة',dari:dariBook(title),rank:bookRank(title),
+    text:text.slice(0,700),cite:cite||'',url:citeUrl(cite)});};
   (t.evidence&&t.evidence.sources||[]).forEach(s=>{
    const m=/\[([^\]]+)\]/.exec((s.citation&&s.citation.markdown)||'');
    add(m?m[1].replace(/\s*\(.*$/,''):'الشاملة',s.text,s.citation&&s.citation.markdown);});
   (t.layers||[]).forEach(l=>(l.results||[]).forEach(r=>add(r.title,r.preview,r.citation&&r.citation.markdown)));
-  return out.sort((a,b)=>prio(a.title)-prio(b.title)).slice(0,6);
+  return out.sort((a,b)=>a.rank-b.rank).slice(0,6);
  }catch(e){return[];}}
+function cleanAnswer(a){return String(a||'')
+ .replace(/\[([^\]]+)\]\(https?:\/\/[^)\s]+\)/g,'$1')
+ .replace(/\(?https?:\/\/shamela\.ws[^\s)]*\)?/g,'')
+ .replace(/[ \t]{2,}/g,' ').trim();}
 async function shamelaSearch(q){
  const phrases=q.split(/[؟?۔.\n]/).map(x=>x.trim()).filter(x=>x.length>3).slice(0,2);
  if(!phrases.length)return[];
@@ -114,7 +128,7 @@ async function shamelaSearch(q){
  try{const r=await fetch('https://mcp.shamela.ws',{method:'POST',signal:ctl.signal,
    headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream'},
    body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'shamela_find',
-    arguments:{keywords:phrases,book_queries:['صحيح البخاري - ت البغا','صحيح مسلم - ط التركية'],difficulty:'medium'}}})});
+    arguments:{keywords:phrases,book_queries:['صحيح البخاري - ت البغا','صحيح مسلم - ط التركية','سنن أبي داود','سنن الترمذي','سنن النسائي','سنن ابن ماجه'],difficulty:'medium'}}})});
   if(!r.ok)return[];return parseShamela(await r.json());
  }catch(e){return[];}finally{clearTimeout(to);}}
 
@@ -173,15 +187,17 @@ module.exports=async(req,res)=>{
   const lessonCtx=relevantLessons(q,lc.daily,lc.archive);
   const prompt=q+'\n\n--- MADRASA LESSONS (today + relevant archive) ---\n'+JSON.stringify(lessonCtx)
    +(shamela.length?'\n\n--- MAKTABAH SHAMELA EVIDENCE (answer from this, Bukhari/Muslim first, keep citation links) ---\n'
-     +shamela.map(s=>'['+s.title+'] '+s.text+' '+s.cite).join('\n'):'');
+     +shamela.map(s=>'['+s.title+' | '+s.dari+'] '+s.text).join('\n'):'');
   const out=await gemini(key,prompt,history,false);
   if(!out.answer){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
    const st=out.error.status;
    return res.status(st===429?429:502).json({error:out.error.error,
     message:st===429?'حد رایگان Gemini امروز تمام شد — فردا دوباره کوشش کنید.':'جواب نیامد — انترنت را بررسی کنید و دوباره کوشش کنید.'});}
-  return res.json({ok:1,answer:out.answer,model:out.model,shamela:shamela.length,lessons:lessonCtx.relevant.map(x=>x.title),used:u.count,remaining:Math.max(0,limit-u.count),limit,
+  return res.json({ok:1,answer:cleanAnswer(out.answer),model:out.model,shamela:shamela.length,
+   sources:shamela.map(s=>({title:s.title,dari:s.dari,rank:s.rank,url:s.url})),
+   lessons:lessonCtx.relevant.map(x=>({title:x.title,date:x.date,section:x.section})),used:u.count,remaining:Math.max(0,limit-u.count),limit,
    note:'این جواب برای یادگیری است، فتوا نیست. برای فتوا از مدیر مدرسه بپرسید.'});
  }catch(e){return res.status(500).json({error:'server',message:'مشکل پیش آمد — دوباره کوشش کنید.'});}
 };
-module.exports._test={encKey,decKey,gemini,SYSTEM,kabulDay,MODELS,relevantLessons,parseShamela,shamelaSearch};
+module.exports._test={encKey,decKey,gemini,SYSTEM,kabulDay,MODELS,relevantLessons,parseShamela,shamelaSearch,bookRank,dariBook,citeUrl,cleanAnswer,SITTA};
