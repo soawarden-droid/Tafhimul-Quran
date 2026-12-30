@@ -8,108 +8,98 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MGR = 'مدیر مدرسه · عزت الله متواضع';
 const EMOJIS = '😀😁😂🤣😊😍😘😎🤔😴😢😭😡👍👎👏🙏🤲❤️💛💚💙🤍✨⭐🌙☀️🌸🌹🍀🔥🎉🎊🏆📚📖🕌🕋☪️✅❌❓💡📌📎📷🎤👋💪🤝🌱🍎☕🚀'.match(/./gu) || [];
-/* ---------- v78 Islamic gifts: original glowing SVG art, drawn here ----------
+/* ---------- v79 Islamic gifts (light, v78 art made deterministic): original glowing SVG art, drawn here ----------
    Sent as kind='gift', body=gift id (server validates the id) in private
    DM + مدیر مدرسه thread only. No Qur'an text art anywhere. */
 const GIFTS = [
-  { id: 'rose',     name: 'گل سرخ',        rare: 1, hue: '#ff5d7e' },
-  { id: 'tulip',    name: 'گل لاله',       rare: 1, hue: '#ffb04d' },
-  { id: 'dates',    name: 'کاسهٔ خرما',    rare: 1, hue: '#d99a4e' },
-  { id: 'mirror',   name: 'آیینهٔ طلایی',  rare: 2, hue: '#7fd4ff' },
-  { id: 'tasbih',   name: 'تسبیح',         rare: 2, hue: '#5fe3b3' },
-  { id: 'lantern',  name: 'فانوس رمضان',   rare: 3, hue: '#ffd76a' },
-  { id: 'crescent', name: 'هلال ماه',      rare: 3, hue: '#ffe9a8' },
-  { id: 'rehal',    name: 'رحل قرآن',      rare: 4, hue: '#c9a45c' },
-  { id: 'dome',     name: 'گنبد مسجد',     rare: 4, hue: '#8fd0ff' }
+  { id: 'rose', emoji: '🌹',     name: 'گل سرخ',        rare: 1, hue: '#ff5d7e' },
+  { id: 'tulip', emoji: '🌷',    name: 'گل لاله',       rare: 1, hue: '#ffb04d' },
+  { id: 'dates', emoji: '🌴',    name: 'کاسهٔ خرما',    rare: 1, hue: '#d99a4e' },
+  { id: 'mirror', emoji: '🪞',   name: 'آیینهٔ طلایی',  rare: 2, hue: '#7fd4ff' },
+  { id: 'tasbih', emoji: '📿',   name: 'تسبیح',         rare: 2, hue: '#5fe3b3' },
+  { id: 'lantern', emoji: '🏮',  name: 'فانوس رمضان',   rare: 3, hue: '#ffd76a' },
+  { id: 'crescent', emoji: '🌙', name: 'هلال ماه',      rare: 3, hue: '#ffe9a8' },
+  { id: 'rehal', emoji: '📖',    name: 'رحل قرآن',      rare: 4, hue: '#c9a45c' },
+  { id: 'dome', emoji: '🕌',     name: 'گنبد مسجد',     rare: 4, hue: '#8fd0ff' }
 ];
 const RARE = ['', 'معمولی', 'کمیاب', 'درخشان', 'افسانوی'];
 const giftOf = id => GIFTS.find(g => g.id === id) || GIFTS[0];
 const giftName = id => giftOf(id).name;
-let _giftUid = 0;
+/* v79 LIGHT art: deterministic ids + one cached string per gift, so the
+   same gift renders byte-identical every time (v78 unique ids broke the
+   msgSig check -> whole thread re-rendered on every stream/poll tick).
+   No SMIL <animate>, no blur <filter>, 3 gradients, rounded coords. */
+const _giftSvgCache = {};
 function giftSvg(id) {
-  const u = 'g' + (++_giftUid), g = giftOf(id);
+  if (_giftSvgCache[id]) return _giftSvgCache[id];
+  const u = 'g' + id, g = giftOf(id), R = n => Math.round(n * 10) / 10;
   const P = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
-  const stars = P(16, i => { const x = (i * 53 + 17) % 196 + 2, y = (i * 37 + 11) % 150 + 4, r = 1 + (i % 3) * .7;
-    return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${.25 + (i % 4) * .16}"><animate attributeName="opacity" values="${.15 + (i % 3) * .2};.9;${.15 + (i % 3) * .2}" dur="${2 + (i % 5)}s" repeatCount="indefinite"/></circle>`; });
-  const pat = P(5, r => P(5, c => { const x = 20 + c * 40, y = 20 + r * 40;
-    return `<g transform="translate(${x} ${y})" opacity=".07" fill="none" stroke="#e3c47c"><rect x="-11" y="-11" width="22" height="22"/><rect x="-11" y="-11" width="22" height="22" transform="rotate(45)"/></g>`; }));
+  const stars = P(8, i => `<circle cx="${(i * 53 + 17) % 196 + 2}" cy="${(i * 37 + 11) % 150 + 4}" r="${1 + (i % 3) * .6}" fill="#fff" opacity="${.3 + (i % 4) * .15}"/>`);
   const defs = `<defs>
-    <radialGradient id="${u}bg" cx="50%" cy="34%" r="85%"><stop offset="0%" stop-color="#1d5c3a"/><stop offset="55%" stop-color="#0d2f21"/><stop offset="100%" stop-color="#05140e"/></radialGradient>
-    <radialGradient id="${u}glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${g.hue}" stop-opacity=".85"/><stop offset="45%" stop-color="${g.hue}" stop-opacity=".28"/><stop offset="100%" stop-color="${g.hue}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${u}gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff0c0"/><stop offset="35%" stop-color="#e3c47c"/><stop offset="70%" stop-color="#b98f3e"/><stop offset="100%" stop-color="#f2d894"/></linearGradient>
-    <linearGradient id="${u}glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#dff4ff"/><stop offset="45%" stop-color="#7fb8d8"/><stop offset="100%" stop-color="#2b5a78"/></linearGradient>
-    <radialGradient id="${u}bulb" cx="50%" cy="42%" r="55%"><stop offset="0%" stop-color="#fffbe8"/><stop offset="40%" stop-color="#ffe9a8"/><stop offset="100%" stop-color="#f0a832"/></radialGradient>
-    <linearGradient id="${u}leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7fe0a8"/><stop offset="100%" stop-color="#14532d"/></linearGradient>
-    <linearGradient id="${u}wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a06a35"/><stop offset="50%" stop-color="#6e4420"/><stop offset="100%" stop-color="#8a5a2b"/></linearGradient>
-    <filter id="${u}soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <radialGradient id="${u}bg" cx="50%" cy="34%" r="85%"><stop offset="0%" stop-color="#1d5c3a"/><stop offset="100%" stop-color="#05140e"/></radialGradient>
+    <radialGradient id="${u}glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${g.hue}" stop-opacity=".8"/><stop offset="100%" stop-color="${g.hue}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${u}gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff0c0"/><stop offset="55%" stop-color="#e3c47c"/><stop offset="100%" stop-color="#b98f3e"/></linearGradient>
   </defs>`;
   const frame = inner => `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(g.name)}">${defs}
-    <rect width="200" height="200" fill="url(#${u}bg)"/>${pat}${stars}
+    <rect width="200" height="200" fill="url(#${u}bg)"/>${stars}
     <circle cx="100" cy="96" r="78" fill="url(#${u}glow)"/>
-    <ellipse cx="100" cy="176" rx="52" ry="9" fill="#000" opacity=".45" filter="url(#${u}soft)"/>
+    <ellipse cx="100" cy="176" rx="52" ry="9" fill="#000" opacity=".4"/>
     ${inner}</svg>`;
-  const petal = (cx, cy, rx, ry, rot, fill, op) =>
-    `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" opacity="${op || 1}" transform="rotate(${rot} ${cx} ${cy})"/>`;
+  const petal = (cx, cy, rx, ry, rot, fill) =>
+    `<ellipse cx="${R(cx)}" cy="${R(cy)}" rx="${rx}" ry="${ry}" fill="${fill}" transform="rotate(${rot} ${R(cx)} ${R(cy)})"/>`;
+  const LEAF = '#2e9e63', WOOD = '#7a4f24', BULB = '#ffe9a8';
+  let art = '';
   switch (id) {
-    case 'rose': return frame(`
-      <path d="M100 108 C96 138 104 156 98 180" stroke="url(#${u}leaf)" stroke-width="6" fill="none" stroke-linecap="round"/>
-      <path d="M99 142 C76 130 62 136 54 152 C72 158 90 156 99 142Z" fill="url(#${u}leaf)"/>
-      <path d="M101 156 C124 144 140 150 148 166 C128 172 110 170 101 156Z" fill="url(#${u}leaf)"/>
-      ${P(8, i => petal(100 + Math.cos(i * .785) * 27, 76 + Math.sin(i * .785) * 24, 24, 15, i * 45, i % 2 ? '#c9184a' : '#e5385f', .95))}
+    case 'rose': art = `
+      <path d="M100 108 C96 138 104 156 98 180" stroke="${LEAF}" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M99 142 C76 130 62 136 54 152 C72 158 90 156 99 142Z" fill="${LEAF}"/>
+      <path d="M101 156 C124 144 140 150 148 166 C128 172 110 170 101 156Z" fill="${LEAF}"/>
+      ${P(8, i => petal(100 + Math.cos(i * .785) * 27, 76 + Math.sin(i * .785) * 24, 24, 15, i * 45, i % 2 ? '#c9184a' : '#e5385f'))}
       ${P(6, i => petal(100 + Math.cos(i * 1.047 + .5) * 16, 76 + Math.sin(i * 1.047 + .5) * 14, 17, 11, i * 60, i % 2 ? '#ff5d7e' : '#ff7d9c'))}
       <circle cx="100" cy="76" r="15" fill="#a4133c"/>
       <path d="M92 76 a8 8 0 1 1 8 8 a5 5 0 1 0 -5 -5" fill="none" stroke="#ffb3c6" stroke-width="3" stroke-linecap="round"/>
-      ${P(5, i => `<circle cx="${72 + i * 14}" cy="${52 + (i % 3) * 12}" r="2.6" fill="#dff4ff" opacity=".9"/>`)}
-      <g transform="translate(100 168)"><path d="M0 0 C-22 -14 -34 2 -18 10 C-8 14 0 6 0 0Z" fill="url(#${u}gold)"/><path d="M0 0 C22 -14 34 2 18 10 C8 14 0 6 0 0Z" fill="url(#${u}gold)"/><circle r="5" fill="#8a5a2b"/></g>`);
+      <g transform="translate(100 168)"><path d="M0 0 C-22 -14 -34 2 -18 10 C-8 14 0 6 0 0Z" fill="url(#${u}gold)"/><path d="M0 0 C22 -14 34 2 18 10 C8 14 0 6 0 0Z" fill="url(#${u}gold)"/><circle r="5" fill="#8a5a2b"/></g>`; break;
     case 'tulip': {
-      const tulip = (x, y, s, c1, c2) => `<g transform="translate(${x} ${y}) scale(${s})">
-        <path d="M0 8 C-3 34 2 52 0 74" stroke="url(#${u}leaf)" stroke-width="5" fill="none" stroke-linecap="round"/>
+      const tulip = (x, y, sc, c1, c2) => `<g transform="translate(${x} ${y}) scale(${sc})">
+        <path d="M0 8 C-3 34 2 52 0 74" stroke="${LEAF}" stroke-width="5" fill="none" stroke-linecap="round"/>
         <path d="M-17 -26 C-17 4 -8 14 0 14 C8 14 17 4 17 -26 L8 -14 L0 -28 L-8 -14Z" fill="${c1}"/>
         <path d="M-8 -20 C-8 2 -4 10 0 12 C4 10 8 2 8 -20 L0 -10Z" fill="${c2}" opacity=".85"/></g>`;
-      return frame(`
-        <path d="M62 128 L138 128 L112 186 L88 186Z" fill="url(#${u}gold)" opacity=".92"/>
-        <path d="M62 128 L138 128 L130 148 L70 148Z" fill="#fff0c0" opacity=".55"/>
+      art = `
+        <path d="M62 128 L138 128 L112 186 L88 186Z" fill="url(#${u}gold)"/>
         ${tulip(64, 62, .92, '#e5385f', '#ff8fab')}${tulip(136, 62, .92, '#f4841f', '#ffb04d')}
         ${tulip(100, 44, 1.12, '#d90429', '#ff5d7e')}
-        <path d="M84 132 C64 116 50 120 42 136 C60 142 76 142 84 132Z" fill="url(#${u}leaf)"/>
-        <path d="M116 132 C136 116 150 120 158 136 C140 142 124 142 116 132Z" fill="url(#${u}leaf)"/>`);
+        <path d="M84 132 C64 116 50 120 42 136 C60 142 76 142 84 132Z" fill="${LEAF}"/>
+        <path d="M116 132 C136 116 150 120 158 136 C140 142 124 142 116 132Z" fill="${LEAF}"/>`; break;
     }
-    case 'mirror': return frame(`
+    case 'mirror': art = `
       <path d="M100 138 L100 168" stroke="url(#${u}gold)" stroke-width="11" stroke-linecap="round"/>
       <circle cx="100" cy="176" r="9" fill="url(#${u}gold)"/>
       <ellipse cx="100" cy="84" rx="52" ry="62" fill="url(#${u}gold)"/>
-      <ellipse cx="100" cy="84" rx="45" ry="55" fill="#8a5a2b"/>
-      <ellipse cx="100" cy="84" rx="41" ry="51" fill="url(#${u}glass)"/>
+      <ellipse cx="100" cy="84" rx="41" ry="51" fill="#9fd0e8"/>
       <path d="M74 44 L104 44 L78 126 L62 112Z" fill="#fff" opacity=".38"/>
-      <path d="M112 42 L124 50 L96 128 L86 120Z" fill="#fff" opacity=".22"/>
-      ${P(12, i => { const a = i * .524; return `<circle cx="${100 + Math.cos(a) * 48.5}" cy="${84 + Math.sin(a) * 58.5}" r="3" fill="#fff0c0"/>`; })}
-      <path d="M100 6 L110 20 L100 34 L90 20Z" fill="#5fe3b3" stroke="url(#${u}gold)" stroke-width="2.5"/>
-      <path d="M82 84 a18 24 0 1 0 36 0 a13 18 0 1 1 -26 0" fill="none" stroke="#eaf7ff" stroke-width="2" opacity=".5"/>`);
-    case 'lantern': return frame(`
-      ${P(8, i => { const a = i * .785; return `<line x1="${100 + Math.cos(a) * 46}" y1="${102 + Math.sin(a) * 46}" x2="${100 + Math.cos(a) * 72}" y2="${102 + Math.sin(a) * 72}" stroke="#ffd76a" stroke-width="3" stroke-linecap="round" opacity=".55"/>`; })}
+      ${P(8, i => { const a = i * .785; return `<circle cx="${R(100 + Math.cos(a) * 48.5)}" cy="${R(84 + Math.sin(a) * 58.5)}" r="3" fill="#fff0c0"/>`; })}
+      <path d="M100 6 L110 20 L100 34 L90 20Z" fill="#5fe3b3" stroke="url(#${u}gold)" stroke-width="2.5"/>`; break;
+    case 'lantern': art = `
+      ${P(8, i => { const a = i * .785; return `<line x1="${R(100 + Math.cos(a) * 46)}" y1="${R(102 + Math.sin(a) * 46)}" x2="${R(100 + Math.cos(a) * 72)}" y2="${R(102 + Math.sin(a) * 72)}" stroke="#ffd76a" stroke-width="3" stroke-linecap="round" opacity=".55"/>`; })}
       <line x1="100" y1="0" x2="100" y2="26" stroke="url(#${u}gold)" stroke-width="4"/>
       <circle cx="100" cy="32" r="8" fill="none" stroke="url(#${u}gold)" stroke-width="4"/>
       <path d="M64 62 L100 38 L136 62Z" fill="url(#${u}gold)"/>
-      <path d="M70 62 L130 62 L140 140 L60 140Z" fill="#ffe9a8" opacity=".28"/>
-      <circle cx="100" cy="102" r="30" fill="url(#${u}bulb)"/>
+      <path d="M70 62 L130 62 L140 140 L60 140Z" fill="${BULB}" opacity=".28"/>
+      <circle cx="100" cy="102" r="30" fill="${BULB}"/>
       <path d="M100 78 C112 94 110 110 100 120 C90 110 88 94 100 78Z" fill="#ff8c1a"/>
       <path d="M100 92 C106 101 105 110 100 115 C95 110 94 101 100 92Z" fill="#fff3c4"/>
       <path d="M70 62 L130 62 L140 140 L60 140Z" fill="none" stroke="url(#${u}gold)" stroke-width="5" stroke-linejoin="round"/>
       <path d="M85 62 L82 140 M115 62 L118 140 M65 101 L135 101" stroke="url(#${u}gold)" stroke-width="3" opacity=".8"/>
       <path d="M58 140 L142 140 L132 158 L68 158Z" fill="url(#${u}gold)"/>
-      <circle cx="100" cy="168" r="6" fill="url(#${u}gold)"/>`);
+      <circle cx="100" cy="168" r="6" fill="url(#${u}gold)"/>`; break;
     case 'tasbih': {
       const beads = P(33, i => { const a = i / 33 * Math.PI * 2 - Math.PI / 2;
-        const x = 100 + Math.cos(a) * 56, y = 92 + Math.sin(a) * 56;
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8.6" fill="${i % 11 === 0 ? `url(#${u}gold)` : '#0e7a5f'}"/>
-        <circle cx="${(x - 2.6).toFixed(1)}" cy="${(y - 2.8).toFixed(1)}" r="2.7" fill="#d8fff0" opacity=".85"/>`; });
-      return frame(`${beads}
-        <path d="M100 148 L100 162" stroke="url(#${u}gold)" stroke-width="4"/>
-        <path d="M100 160 L88 184 M100 162 L100 188 M100 160 L112 184" stroke="url(#${u}gold)" stroke-width="3.4" stroke-linecap="round"/>
-        <circle cx="100" cy="92" r="17" fill="none" stroke="#e3c47c" stroke-width="1.6" opacity=".65"/>
-        <path d="M108 80 a14 14 0 1 0 0 24 a11 11 0 1 1 0 -24Z" fill="url(#${u}gold)"/>`);
+        return `<circle cx="${R(100 + Math.cos(a) * 56)}" cy="${R(92 + Math.sin(a) * 56)}" r="8.6" fill="${i % 11 === 0 ? `url(#${u}gold)` : '#0e7a5f'}"/>`; });
+      art = `${beads}
+        <path d="M100 148 L100 162 M100 160 L88 184 M100 162 L100 188 M100 160 L112 184" stroke="url(#${u}gold)" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M108 80 a14 14 0 1 0 0 24 a11 11 0 1 1 0 -24Z" fill="url(#${u}gold)"/>`; break;
     }
-    case 'rehal': return frame(`
+    case 'rehal': art = `
       <g transform="rotate(-7 100 92)">
         <rect x="58" y="34" width="84" height="104" rx="8" fill="#0e4d33"/>
         <rect x="58" y="34" width="84" height="104" rx="8" fill="none" stroke="url(#${u}gold)" stroke-width="4"/>
@@ -118,47 +108,45 @@ function giftSvg(id) {
           <rect x="-19" y="-19" width="38" height="38"/><rect x="-19" y="-19" width="38" height="38" transform="rotate(45)"/>
           <circle r="9"/></g>
         <rect x="58" y="34" width="12" height="104" rx="6" fill="#083322"/></g>
-      <path d="M46 178 L128 104 L142 118 L62 190Z" fill="url(#${u}wood)"/>
-      <path d="M154 178 L72 104 L58 118 L138 190Z" fill="url(#${u}wood)"/>
-      <path d="M46 178 L128 104 M154 178 L72 104" stroke="#e3c47c" stroke-width="2" opacity=".55"/>
-      <circle cx="100" cy="140" r="7" fill="url(#${u}gold)"/>
-      <path d="M40 120 q10 -14 22 -4 M160 120 q-10 -14 -22 -4" stroke="url(#${u}gold)" stroke-width="4" fill="none" stroke-linecap="round"/>`);
-    case 'crescent': return frame(`
+      <path d="M46 178 L128 104 L142 118 L62 190Z" fill="${WOOD}"/>
+      <path d="M154 178 L72 104 L58 118 L138 190Z" fill="${WOOD}"/>
+      <circle cx="100" cy="140" r="7" fill="url(#${u}gold)"/>`; break;
+    case 'crescent': art = `
       <path d="M132 26 A76 76 0 1 0 132 166 A60 60 0 1 1 132 26Z" fill="url(#${u}gold)"/>
-      <path d="M126 40 A62 62 0 1 0 126 152 A49 49 0 1 1 126 40Z" fill="#fff0c0" opacity=".35"/>
-      <path d="M140 62 l6.5 15.5 16.5 1.8 -12.2 11 3.4 16.2 -14.2 -8.4 -14.2 8.4 3.4 -16.2 -12.2 -11 16.5 -1.8Z" fill="url(#${u}bulb)"/>
-      ${P(4, i => `<line x1="${64 + i * 8}" y1="${158 + i * 3}" x2="${64 + i * 8}" y2="${172 + i * 3}" stroke="#e3c47c" stroke-width="1.6" opacity=".7"/><circle cx="${64 + i * 8}" cy="${176 + i * 3}" r="3" fill="url(#${u}gold)"/>`)}
+      <path d="M140 62 l6.5 15.5 16.5 1.8 -12.2 11 3.4 16.2 -14.2 -8.4 -14.2 8.4 3.4 -16.2 -12.2 -11 16.5 -1.8Z" fill="${BULB}"/>
       <ellipse cx="58" cy="172" rx="38" ry="13" fill="#dff4ff" opacity=".16"/>
-      <ellipse cx="146" cy="180" rx="42" ry="12" fill="#dff4ff" opacity=".12"/>`);
-    case 'dome': return frame(`
+      <ellipse cx="146" cy="180" rx="42" ry="12" fill="#dff4ff" opacity=".12"/>`; break;
+    case 'dome': art = `
       <path d="M100 18 a10 10 0 1 0 0 20 a8 8 0 1 1 0 -20Z" fill="url(#${u}gold)"/>
       <line x1="100" y1="36" x2="100" y2="52" stroke="url(#${u}gold)" stroke-width="4"/>
       <path d="M100 50 C76 66 62 84 60 108 L140 108 C138 84 124 66 100 50Z" fill="#14665a"/>
       <path d="M100 50 C84 64 74 84 72 108 L92 108 C92 84 95 66 100 50Z" fill="#2a9d8f" opacity=".75"/>
       <rect x="54" y="108" width="92" height="58" rx="4" fill="#0d3b2e"/>
-      <path d="M88 166 L88 132 a12 14 0 0 1 24 0 L112 166Z" fill="url(#${u}bulb)"/>
-      ${P(4, i => `<path d="M${64 + i * 20} 128 a5 7 0 0 1 10 0 l0 12 -10 0Z" fill="#ffe9a8" opacity=".92"/>`)}
+      <path d="M88 166 L88 132 a12 14 0 0 1 24 0 L112 166Z" fill="${BULB}"/>
+      ${P(4, i => `<path d="M${64 + i * 20} 128 a5 7 0 0 1 10 0 l0 12 -10 0Z" fill="${BULB}"/>`)}
       ${[30, 170].map(x => `<rect x="${x - 7}" y="92" width="14" height="74" fill="#0d3b2e"/>
         <path d="M${x} 58 C${x - 11} 70 ${x - 12} 80 ${x - 12} 92 L${x + 12} 92 C${x + 12} 80 ${x + 11} 70 ${x} 58Z" fill="#14665a"/>
-        <rect x="${x - 3}" y="104" width="6" height="14" rx="3" fill="#ffe9a8"/>
-        <circle cx="${x}" cy="52" r="3.6" fill="url(#${u}gold)"/>`).join('')}
-      <rect x="16" y="166" width="168" height="6" rx="3" fill="url(#${u}gold)" opacity=".8"/>`);
+        <rect x="${x - 3}" y="104" width="6" height="14" rx="3" fill="${BULB}"/>`).join('')}
+      <rect x="16" y="166" width="168" height="6" rx="3" fill="url(#${u}gold)" opacity=".8"/>`; break;
     case 'dates': {
-      const date = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">
-        <ellipse rx="15" ry="10" fill="#7a3f16"/><ellipse cx="-4" cy="-3.4" rx="6.5" ry="3.2" fill="#c97e3f" opacity=".9"/></g>`;
-      return frame(`
-        <path d="M100 96 C70 58 40 48 22 58 C44 74 74 88 100 96Z" fill="url(#${u}leaf)"/>
-        <path d="M100 96 C130 58 160 48 178 58 C156 74 126 88 100 96Z" fill="url(#${u}leaf)"/>
-        <path d="M100 92 C92 52 100 30 116 18 C118 48 112 74 100 92Z" fill="url(#${u}leaf)" opacity=".9"/>
+      const date = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="15" ry="10" fill="#7a3f16"/><ellipse cx="-4" cy="-3" rx="6" ry="3" fill="#c97e3f"/></g>`;
+      art = `
+        <path d="M100 96 C70 58 40 48 22 58 C44 74 74 88 100 96Z" fill="${LEAF}"/>
+        <path d="M100 96 C130 58 160 48 178 58 C156 74 126 88 100 96Z" fill="${LEAF}"/>
         ${date(66, 118, -24)}${date(92, 108, 8)}${date(120, 110, 30)}${date(138, 122, -12)}
         ${date(78, 128, 16)}${date(108, 126, -20)}${date(94, 118, 42)}
         <path d="M38 132 L162 132 C156 162 132 178 100 178 C68 178 44 162 38 132Z" fill="url(#${u}gold)"/>
         <ellipse cx="100" cy="132" rx="62" ry="10" fill="#fff0c0"/>
-        <path d="M52 150 q48 20 96 0" stroke="#8a5a2b" stroke-width="3" fill="none" opacity=".65"/>
-        <rect x="76" y="178" width="48" height="7" rx="3.5" fill="url(#${u}gold)"/>`);
+        <rect x="76" y="178" width="48" height="7" rx="3.5" fill="url(#${u}gold)"/>`; break;
     }
   }
-  return frame('');
+  return (_giftSvgCache[id] = frame(art));
+}
+/* v79 lazy catalog: picker grid is light emoji tiles (no SVG at all);
+   the full art is built once, only for the gift you tap / receive. */
+function giftMiniHtml(id) {
+  const g = giftOf(id);
+  return `<span class="tc-giftmini" style="--hue:${g.hue}"><span class="tc-giftmini-em">${g.emoji}</span><span class="tc-giftmini-nm" dir="auto">${esc(g.name)}</span><span class="tc-giftmini-rare">${RARE[g.rare]}</span></span>`;
 }
 function giftCardHtml(id, opts) {
   const g = giftOf(id), o = opts || {};
@@ -214,7 +202,7 @@ function giftPickerSheet(previewId) {
   sheet(`<h3 style="text-align:center">🎁 هدیه‌های اسلامی</h3>
     <p style="text-align:center" dir="auto">یک هدیه انتخاب کنید — در همین گفتگوی خصوصی فرستاده می‌شود.</p>
     <div class="tc-giftgrid">${GIFTS.map(g => `<button class="tc-giftpick" data-act="gift-preview" data-id="${g.id}">
-      ${giftCardHtml(g.id)}</button>`).join('')}</div>
+      ${giftMiniHtml(g.id)}</button>`).join('')}</div>
     <button class="tc-btn ghost" data-act="sheet-close">بستن</button>`);
 }
 function giftViewSheet(m) {
@@ -458,7 +446,7 @@ function injectCss() {
 .tc-hint.ok{color:#7fe0a8}.tc-hint.bad{color:#ff9d9d}
 .tc-btn{width:100%;border:0;border-radius:12px;padding:13px;font:inherit;font-weight:900;font-size:15.5px;cursor:pointer;margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e}
 .tc-btn:disabled{opacity:.55}.tc-btn.ghost{background:#ffffff12;color:#f3efe4}.tc-btn.danger{background:#5c1a1a;color:#ffd9d9}
-.tc-autherr{display:none;background:linear-gradient(160deg,#6e1b1bee,#471212f2);backdrop-filter:blur(14px);border:1px solid #ff9d9d66;color:#ffe9e9;border-radius:16px;box-shadow:0 14px 34px #0008;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-passwrap .tc-field{padding-left:52px}.tc-eye{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;background:none;border:0;font-size:19px;cursor:pointer;padding:0;z-index:2}
+.tc-autherr{display:none;background:linear-gradient(160deg,#6e1b1bee,#471212f2);border:1px solid #ff9d9d66;color:#ffe9e9;border-radius:16px;box-shadow:0 14px 34px #0008;padding:11px 13px;margin-top:14px;font-size:14px;line-height:1.8;text-align:right}.tc-autherr.show{display:block}.tc-passwrap{position:relative}.tc-passwrap .tc-field{padding-left:52px}.tc-eye{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;background:none;border:0;font-size:19px;cursor:pointer;padding:0;z-index:2}
 .tc-switch{margin-top:14px;font-size:13.5px;color:#a9bfa9}.tc-switch button{background:none;border:0;color:#e3c47c;font:inherit;font-weight:800;cursor:pointer}
 .tc-chip{display:inline-block;background:#14532d;border:1px solid #c9a45c66;color:#f6e7bd;border-radius:99px;padding:5px 12px;margin:6px 3px 0;font:inherit;font-size:13px;cursor:pointer}
 .tc-msgs{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px;background:radial-gradient(600px 300px at 50% -10%,#14532d55,transparent)}
@@ -482,7 +470,7 @@ function injectCss() {
 .tc-emoji.open{display:grid}.tc-emoji button{background:none;border:0;font-size:24px;padding:6px 0;cursor:pointer;border-radius:10px}
 .tc-joinbar{padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:#09231a;border-top:1px solid #c9a45c2a;display:flex;gap:10px}
 .tc-joinbar .tc-btn{margin:0}
-.tc-sheetwrap{position:fixed;inset:0;z-index:120;background:#000b;backdrop-filter:blur(8px);animation:tcfade .2s;display:flex;align-items:flex-end;justify-content:center}
+.tc-sheetwrap{position:fixed;inset:0;z-index:120;background:#000b;animation:tcfade .2s;display:flex;align-items:flex-end;justify-content:center}
 .tc-sheet{background:linear-gradient(180deg,#103626,#0a271c);border:1px solid #c9a45c55;border-bottom:0;border-radius:24px 24px 0 0;animation:tcsheet .26s cubic-bezier(.2,.9,.3,1.05);width:min(520px,100%);max-height:88dvh;overflow:auto;padding:20px 20px calc(22px + env(safe-area-inset-bottom));color:#f3efe4;direction:ltr;text-align:left}
 @keyframes tcfade{from{opacity:0}}@keyframes tcsheet{from{transform:translateY(48px);opacity:.4}}.tc-grab{width:46px;height:5px;border-radius:99px;background:#ffffff33;margin:0 auto 14px}.tc-popico{width:74px;height:74px;margin:2px auto 12px;border-radius:50%;display:grid;place-items:center;font-size:35px;background:radial-gradient(circle at 35% 30%,#1d5c3a,#0d2d21);border:1px solid #c9a45c66;box-shadow:0 14px 34px #0008}.tc-sheet h3{margin:2px 0 8px;color:#f6e7bd;font-size:18px}.tc-sheet p{color:#cfe0cf;line-height:1.8}
 .tc-menu{display:flex;flex-direction:column;gap:2px;margin-top:8px}
@@ -490,7 +478,7 @@ function injectCss() {
 .tc-menu button:active{background:#ffffff12}.tc-menu button.danger{color:#ff9d9d}
 .tc-reactrow{display:flex;gap:6px;justify-content:center;padding:6px 0 2px}
 .tc-reactrow button{font-size:27px;background:#ffffff10;border:0;border-radius:50%;width:52px;height:52px;cursor:pointer}
-.tc-toast{pointer-events:none;position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);display:flex;gap:11px;align-items:center;z-index:210;background:linear-gradient(160deg,#123d2bee,#0a271cf2);backdrop-filter:blur(18px);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 18px 13px 13px;border-radius:22px;font-weight:700;box-shadow:0 18px 44px #000c;opacity:0;transition:.25s;max-width:92vw;text-align:center}
+.tc-toast{pointer-events:none;position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);display:flex;gap:11px;align-items:center;z-index:210;background:linear-gradient(160deg,#123d2bee,#0a271cf2);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 18px 13px 13px;border-radius:22px;font-weight:700;box-shadow:0 18px 44px #000c;opacity:0;transition:.25s;max-width:92vw;text-align:center}
 .tc-toast.show{opacity:1;transform:translate(-50%,0)}.tc-toast .ico{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;display:grid;place-items:center;font-weight:900}
 .tc-empty{text-align:center;color:#8fa58f;padding:44px 24px;line-height:1.9}
 .tc-banner{margin:8px 14px 2px;background:#3d2c10e6;border:1px solid #c9a45c55;border-radius:12px;padding:7px 12px;display:flex;gap:8px;align-items:center;font-size:13px;color:#f0dfae}
@@ -585,7 +573,7 @@ function injectCss() {
 .tc-bwrap.mine{justify-content:flex-end}
 .tc-swipeico{position:absolute;left:6px;opacity:0;font-size:19px;transition:opacity .15s}
 .tc-bwrap.mine .tc-swipeico{left:auto;right:6px}
-.tc-b{touch-action:pan-y;will-change:transform}
+.tc-b{touch-action:pan-y}
 .tc-b.flash{outline:2px solid #e3c47c;transition:outline .3s}
 .tc-quote{cursor:pointer}
 /* emoji sections */
@@ -605,33 +593,38 @@ function injectCss() {
 .tc-themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .tc-theme{border:1px solid #ffffff2a;border-radius:14px;padding:11px 4px;background:none;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
 .tc-theme.on{border-color:#e3c47c;background:#c9a45c26}
-/* v78 Islamic gifts */
+/* v79 Islamic gifts — LIGHT: static cards in thread/picker/shelf (no
+   infinite animation, no filter, no blur); transform/opacity motion only
+   on the one big preview card; offscreen cards skip rendering. */
 .tc-b.giftb{background:none;border:0;padding:2px;max-width:88%}
-.tc-gift{position:relative;width:218px;max-width:72vw;border-radius:24px;overflow:hidden;border:1.5px solid var(--hue);background:#071a14;box-shadow:0 16px 42px #000b,0 0 26px -4px var(--hue);animation:tcgiftaura 2.8s ease-in-out infinite}
-.tc-gift.rare3{box-shadow:0 16px 42px #000b,0 0 38px -2px var(--hue)}
-.tc-gift.rare4{border-width:2px;box-shadow:0 18px 48px #000c,0 0 52px 0 var(--hue)}
-@keyframes tcgiftaura{0%,100%{filter:brightness(1)}50%{filter:brightness(1.13)}}
-.tc-giftart{animation:tcgiftfloat 3.6s ease-in-out infinite;line-height:0}
+.tc-gift{position:relative;width:218px;max-width:72vw;border-radius:24px;overflow:hidden;border:1.5px solid var(--hue);background:#071a14;box-shadow:0 10px 26px #0009;content-visibility:auto;contain-intrinsic-size:218px 290px}
+.tc-gift.rare4{border-width:2px}
+.tc-giftart{line-height:0}
 .tc-giftart svg{width:100%;height:auto;display:block}
-@keyframes tcgiftfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-.tc-giftshine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 32%,#ffffff38 48%,transparent 62%);transform:translateX(-130%);animation:tcgiftshine 3.8s ease-in-out infinite}
-@keyframes tcgiftshine{0%,55%{transform:translateX(-130%)}85%,100%{transform:translateX(130%)}}
+.tc-giftshine{display:none}
 .tc-giftbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:linear-gradient(180deg,#0d2d21,#071a14)}
 .tc-giftname{font-weight:900;color:#f6e7bd;font-size:15px}
 .tc-giftrare{font-size:11.5px;font-weight:900;color:#122a1e;background:linear-gradient(145deg,#fff0c0,var(--hue));border-radius:99px;padding:3px 10px;white-space:nowrap}
 .tc-giftline{padding:0 13px 10px;background:#071a14;color:#a9bfa9;font-size:12.5px;text-align:center}
 .tc-giftgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .tc-giftpick{background:none;border:0;padding:0;cursor:pointer;font:inherit}
-.tc-giftpick .tc-gift{width:100%;max-width:none;border-radius:16px}
-.tc-giftpick .tc-giftbar{padding:6px 8px}.tc-giftpick .tc-giftname{font-size:12px}
-.tc-giftpick .tc-giftrare{display:none}
+.tc-giftmini{display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 6px 10px;border-radius:16px;border:1.5px solid var(--hue);background:radial-gradient(120px 90px at 50% 0%,#1d5c3a,#071a14)}
+.tc-giftmini-em{font-size:40px;line-height:1.15}
+.tc-giftmini-nm{font-weight:900;color:#f6e7bd;font-size:13px}
+.tc-giftmini-rare{font-size:10.5px;font-weight:900;color:#122a1e;background:linear-gradient(145deg,#fff0c0,var(--hue));border-radius:99px;padding:2px 8px}
 .tc-giftbig{display:flex;justify-content:center;margin:10px 0}
-.tc-giftbig .tc-gift{width:min(300px,80vw)}
+.tc-giftbig .tc-gift{width:min(300px,80vw);content-visibility:visible}
+.tc-giftbig .tc-giftart{animation:tcgiftfloat 3.6s ease-in-out infinite}
+@keyframes tcgiftfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.tc-giftbig .tc-giftshine{display:block;position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 32%,#ffffff2e 48%,transparent 62%);transform:translateX(-130%);animation:tcgiftshine 3.8s ease-in-out infinite}
+@keyframes tcgiftshine{0%,55%{transform:translateX(-130%);opacity:0}70%{opacity:1}85%,100%{transform:translateX(130%);opacity:0}}
 .tc-shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:6px}
-.tc-shelfitem .tc-gift{width:100%;max-width:none;border-radius:15px}
+.tc-shelfitem .tc-gift{width:100%;max-width:none;border-radius:15px;contain-intrinsic-size:120px 160px}
 .tc-shelfitem .tc-giftbar{padding:5px 7px}.tc-shelfitem .tc-giftname{font-size:11.5px}
 .tc-shelfitem .tc-giftrare{display:none}
-@media(prefers-reduced-motion:reduce){.tc-gift,.tc-giftart,.tc-giftshine{animation:none}}
+.tc-newpill{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:6;border:0;border-radius:99px;padding:9px 18px;font:inherit;font-weight:900;font-size:14px;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;box-shadow:0 10px 26px #000a;cursor:pointer}
+.tc-threadwrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}.tc-threadwrap .tc-msgs{min-height:0}
+@media(prefers-reduced-motion:reduce){.tc-giftbig .tc-giftart,.tc-giftbig .tc-giftshine{animation:none}}
 `;
   document.head.appendChild(st);
 }
@@ -1062,7 +1055,7 @@ function renderList() {
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
-    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۷۸${roleBadge()}</div></div>
+    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۷۹${roleBadge()}</div></div>
     <button class="tc-icon" data-act="themes" aria-label="Themes" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px;font-weight:800">🎨 تم</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
 </div>
@@ -1204,6 +1197,7 @@ function mergeMessages(t, incoming, changes) {
 }
 function applyThreadPayload(j, first) {
   const t = S.thread; if (!t) return;
+  const prevAfter = t.after || 0;
   if (j.incoming_call) maybeIncoming(j.incoming_call);
   if (j.thread_id) t.threadId = j.thread_id;
   if (j.other) t.other = j.other;
@@ -1236,6 +1230,14 @@ function applyThreadPayload(j, first) {
     t.typing = t.typingNames.length > 0;
     const last = t.messages.filter(m => !m._temp).at(-1);
     if (last && (j.messages || []).length) markSeen(t, last.id);
+  }
+  if (!first && prevAfter) { // v79 arrival must be SEEN, not silent
+    const fresh = t.messages.filter(m => !m._temp && +m.id > prevAfter && +m.sender !== +S.me.id);
+    if (fresh.length) {
+      t._newBelow = (t._newBelow || 0) + fresh.length;
+      const gift = fresh.find(m => m.kind === 'gift' && !m.deleted);
+      if (gift) toast('🎁 هدیه آمد: ' + giftName(gift.body), '🎁');
+    }
   }
   cacheThread();
   if (currentView().name === 'thread' && S.thread === t) { updateThreadHeader(); renderThreadBody(first); }
@@ -1298,8 +1300,9 @@ function msgHtml(t, m) {
   if (m.deleted) body = '<i style="color:#8fa58f">پیام حذف شد</i>';
   else if (m.kind === 'photo') body = `<img class="tc-photo" src="${esc(m.body)}" alt="photo">`;
   else if (m.kind === 'voice') body = `<audio controls preload="none" src="${esc(m.body)}"></audio>`;
-  else if (m.kind === 'gift') body = giftCardHtml(m.body, { line: mine ? '🎁 شما این هدیه را فرستادید' : '🎁 هدیه برای شما' });
-  else body = `<span dir="auto">${esc(m.body).replace(/\n/g, '<br>')}</span>`;
+  else if (m.kind === 'gift') body = giftCardHtml(m.body, { line: mine ? '🎁 شما این هدیه را فرستادید' : '🎁 هدیه برای شما — برای سنجاق در پروفایل روی آن بزنید' });
+  else if (m.kind === 'text' || !m.kind) body = `<span dir="auto">${esc(m.body).replace(/\n/g, '<br>')}</span>`;
+  else body = '<span dir="auto">✿ پیام</span>'; // unknown kind: clean label, never raw body
   const reacts = {};
   (m.reactions || []).forEach(r => { reacts[r.emoji] = reacts[r.emoji] || { n: 0, me: false }; reacts[r.emoji].n++; if (+r.user_id === +S.me.id) reacts[r.emoji].me = true; });
   return `<div class="tc-bwrap ${mine ? 'mine' : ''}"><span class="tc-swipeico">↩️</span><div class="tc-b ${mine ? 'mine' : ''} ${m.kind === 'gift' && !m.deleted ? 'giftb' : ''}" data-act="msg-menu" data-id="${m.id || ''}" data-cid="${esc(m.cid || '')}">
@@ -1376,7 +1379,8 @@ function renderThread() {
       ${threadHeaderHtml()}
     </button>
     <button class="tc-icon" id="tcCallBtn" data-act="voice-call" aria-label="Voice call" style="display:${t.kind === 'p2p' ? '' : 'none'};width:auto;padding:0 14px;border-radius:99px;background:#14532d;font-size:14px;font-weight:900">📞 تماس</button></div>
-  <div class="tc-msgs" id="tcMsgs">${t.messages.length ? threadMsgsHtml(t) : '<div class="tc-empty">🌙 در حال باز شدن…</div>'}</div>
+  <div class="tc-threadwrap"><div class="tc-msgs" id="tcMsgs">${t.messages.length ? threadMsgsHtml(t) : '<div class="tc-empty">🌙 در حال باز شدن…</div>'}</div>
+  <button class="tc-newpill" id="tcNewPill" data-act="jump-bottom" hidden>پیام تازه ↓</button></div>
   ${composerHtml()}`;
   S.msgSig = t.messages.length ? threadMsgsHtml(t) : '';
   const el = $('tcMsgs'); if (el) el.scrollTop = el.scrollHeight;
@@ -1390,7 +1394,11 @@ function renderThreadBody(first) {
   if (html === S.msgSig && !first) return;
   const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
   S.msgSig = html; el.innerHTML = html;
-  if (first || nearBottom) el.scrollTop = el.scrollHeight;
+  if (first || nearBottom) { el.scrollTop = el.scrollHeight; t._newBelow = 0; }
+  const pill = $('tcNewPill');
+  if (pill) { const show = !first && !nearBottom && t._newBelow > 0;
+    pill.hidden = !show;
+    if (show) pill.textContent = t._newBelow > 1 ? t._newBelow + ' پیام تازه ↓' : 'پیام تازه ↓'; }
 }
 /* v65 weak-net outbox: text sends queue on the phone (own account only),
    retry with backoff until the server takes them. cid dedupe server-side
@@ -1412,7 +1420,10 @@ async function flushOutbox() {
   try {
     let q = outboxAll();
     while (q.length && epoch === S.epoch) {
-      const item = q[0];
+      // v79: skip items in backoff — a stuck text must never block a gift
+      const item = q.find(x => !(x.nextAt && x.nextAt > Date.now()));
+      if (!item) { const wait = Math.min(...q.map(x => x.nextAt || Date.now())) - Date.now();
+        setTimeout(flushOutbox, Math.max(1000, Math.min(30000, wait))); break; }
       const a = item.thread.kind === 'p2p' ? 'p2p_send' : item.thread.kind === 'dm' ? 'dm_send' : 'send';
       const d = { kind: item.kind, body: item.body, meta: item.meta || '', cid: item.cid, reply_to: item.reply_to };
       if (item.thread.kind === 'group') d.group_id = item.thread.groupId;
@@ -1422,6 +1433,7 @@ async function flushOutbox() {
         const j = await api(a, d, 20000);
         if (epoch !== S.epoch) return;
         q = outboxAll().filter(x => x.cid !== item.cid); outboxSave(q);
+        if (item.kind === 'gift') toast('🎁 هدیه رسید ✓', '🎁'); // confirmed by server, not before
         const t = S.thread;
         if (t && currentView().name === 'thread') {
           if (j.thread_id && !t.threadId) t.threadId = j.thread_id;
@@ -1437,10 +1449,12 @@ async function flushOutbox() {
           continue;
         }
         item.tries = (item.tries || 0) + 1;
+        item.nextAt = Date.now() + Math.min(30000, 3000 * Math.pow(2, Math.min(3, item.tries)));
         const all = outboxAll(); const ix = all.findIndex(x => x.cid === item.cid);
         if (ix >= 0) { all[ix] = item; outboxSave(all); }
+        q = outboxAll();
         setTimeout(flushOutbox, Math.min(30000, 3000 * Math.pow(2, Math.min(3, item.tries))));
-        break; // weak net: keep queue, retry later
+        continue; // weak net for THIS item: keep it queued, try the next one
       }
     }
   } finally { S.outboxBusy = false; }
@@ -2253,9 +2267,11 @@ async function onAct(act, el) {
         try { await api('leave', { group_id: t.groupId }); toast('گروه را ترک کردید'); goBack(); loadHome(false).catch(() => {}); }
         catch (e) { toast(errText(e)); }
       }); break;
+    case 'jump-bottom': { const el = $('tcMsgs'); if (el) el.scrollTop = el.scrollHeight;
+      if (t) t._newBelow = 0; const pill = $('tcNewPill'); if (pill) pill.hidden = true; break; }
     case 'gift-open': if (t && (t.kind === 'p2p' || t.kind === 'dm')) giftPickerSheet(); break;
     case 'gift-preview': giftPickerSheet(el.dataset.id); break;
-    case 'gift-send': closeSheet(); sendMessage('gift', el.dataset.id); toast('🎁 هدیه فرستاده شد'); break;
+    case 'gift-send': closeSheet(); sendMessage('gift', el.dataset.id); toast('🎁 در حال فرستادن هدیه…', '🎁'); break;
     case 'gift-view': closeSheetDom(); if (S._menuMsg) giftViewSheet(S._menuMsg); break;
     case 'gift-pin': { const r = toggleGiftPin(el.dataset.id);
       if (r !== null) { closeSheet(); if (currentView().name === 'profile') renderProfile(); } break; }
@@ -2467,6 +2483,7 @@ function bindEvents() {
     if (!swipe.active && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.6) swipe.active = true;
     if (!swipe.active) return;
     swipe.dx = Math.max(-84, Math.min(84, dx));
+    swipe.b.style.willChange = 'transform';
     swipe.b.style.transform = `translateX(${swipe.dx}px)`;
     const ico = swipe.b.parentElement && swipe.b.parentElement.querySelector('.tc-swipeico');
     if (ico) ico.style.opacity = Math.min(1, Math.abs(swipe.dx) / 55);
@@ -2474,7 +2491,7 @@ function bindEvents() {
   const endSwipe = () => {
     if (!swipe) return;
     const { b, dx, active } = swipe; swipe = null;
-    b.style.transition = 'transform .18s'; b.style.transform = '';
+    b.style.transition = 'transform .18s'; b.style.transform = ''; b.style.willChange = '';
     setTimeout(() => { b.style.transition = ''; }, 200);
     const ico = b.parentElement && b.parentElement.querySelector('.tc-swipeico');
     if (ico) ico.style.opacity = 0;
@@ -2509,6 +2526,13 @@ function bindEvents() {
   });
   ['pointerup', 'pointercancel', 'pointermove'].forEach(ev =>
     S.root.addEventListener(ev, () => { if (lpT) { clearTimeout(lpT); lpT = null; } }));
+  S.root.addEventListener('scroll', e => {
+    if (e.target && e.target.id === 'tcMsgs' &&
+        e.target.scrollHeight - e.target.scrollTop - e.target.clientHeight < 160) {
+      if (S.thread) S.thread._newBelow = 0;
+      const pill = $('tcNewPill'); if (pill) pill.hidden = true;
+    }
+  }, true);
   S.root.addEventListener('click', e => {
     if (S._swipeClickGuard && Date.now() - S._swipeClickGuard < 350) return;
     const el = e.target.closest('[data-act]');
@@ -2619,7 +2643,7 @@ window.tqMessageManager = function () {
   // expired token: signOutSilent shows the gate sheet.
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
-window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches, GIFTS, giftSvg, giftCardHtml, giftShelf, toggleGiftPin, preview };
+window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches, GIFTS, giftSvg, giftCardHtml, giftMiniHtml, giftShelf, toggleGiftPin, preview };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => { window.openChat(); if (!S.token && S.pendingManager) managerNeedsAccount(); }, 0); }
 })();
