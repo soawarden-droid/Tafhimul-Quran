@@ -191,7 +191,7 @@ function injectCss() {
 .tc-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:linear-gradient(180deg,#0b2b20,#09231a);border-bottom:1px solid #c9a45c33;z-index:5}
 .tc-top h1{font-size:20px;margin:0;color:#f6e7bd}.tc-sub{font-size:12.5px;color:#a9bfa9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tc-icon{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:0;background:#ffffff12;color:#f3efe4;font-size:19px;cursor:pointer;display:grid;place-items:center}
-.tc-icon:active{background:#ffffff26}.tc-grow{flex:1;min-width:0}
+.tc-icon:active{background:#ffffff26}.tc-grow{flex:1;min-width:0;overflow:hidden}
 .tc-signout{border:1px solid #c9a45c66;background:#3a1414;color:#ffd9d9;border-radius:99px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer;position:relative;z-index:6}
 .tc-search{margin:12px 14px 4px;display:flex;align-items:center;gap:8px;background:#0d2d21;border:1px solid #ffffff1c;border-radius:99px;padding:0 16px}
 .tc-search input{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;padding:13px 0;min-width:0}
@@ -200,12 +200,12 @@ function injectCss() {
 .tc-row{display:flex;gap:13px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:11px 10px;border-radius:20px;cursor:pointer}
 .tc-row:active{background:#ffffff10}.tc-nm{font-weight:700;font-size:16.5px;display:flex;gap:8px;align-items:center;min-width:0}
 .tc-nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tc-pv{color:#a9bfa9;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.tc-tm{color:#8fa58f;font-size:12px;white-space:nowrap;text-align:right}
+.tc-pv{display:block;color:#a9bfa9;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;max-width:100%}
+.tc-tm{color:#8fa58f;font-size:12px;white-space:nowrap;text-align:right;flex:0 0 auto}
 .tc-unread{background:#c9a45c;color:#122a1e;font-weight:800;font-size:12px;min-width:23px;height:23px;border-radius:99px;display:inline-grid;place-items:center;padding:0 7px;margin-top:5px}
 .tc-mgr{margin:10px 6px 2px;display:flex;gap:13px;align-items:center;background:linear-gradient(145deg,#123d2b,#0a271c);border:1px solid #c9a45c77;border-radius:22px;padding:14px;width:calc(100% - 12px);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .tc-mgr .tc-nm{font-size:17px;color:#f6e7bd;white-space:nowrap}
-.tc-pill{background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-weight:900;border-radius:99px;padding:10px 16px;white-space:nowrap}
+.tc-pill{background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;font-weight:900;border-radius:99px;padding:8px 12px;white-space:nowrap;flex:0 0 auto;font-size:13px}
 .tc-avw{position:relative;display:inline-grid;flex:0 0 auto}.tc-ava{width:var(--s);height:var(--s);border-radius:50%;object-fit:cover;display:grid;place-items:center}
 .tc-ini{color:#fff;font-weight:800;font-size:calc(var(--s)*.36)}
 .tc-dot{position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;background:#35d07f;border:2.5px solid #09231a}
@@ -782,8 +782,8 @@ function renderList() {
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
-    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online${roleBadge()}</div></div>
-    <button class="tc-icon" data-act="themes" aria-label="Themes">🎨</button>
+    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۶۳${roleBadge()}</div></div>
+    <button class="tc-icon" data-act="themes" aria-label="Themes" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px;font-weight:800">🎨 تم</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
     <button class="tc-signout" data-act="sign-out">خروج</button></div>
   <div class="tc-search">🔍<input id="tcSearch" placeholder="Search @username or name — جستجو" value="${esc(S.searchQ)}" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
@@ -1076,7 +1076,7 @@ function renderThread() {
     <button class="tc-grow" id="tcThreadHead" data-act="thread-info" style="display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0">
       ${threadHeaderHtml()}
     </button>
-    <button class="tc-icon" id="tcCallBtn" data-act="voice-call" aria-label="Voice call" style="display:${t.kind === 'p2p' && t.other ? '' : 'none'}">📞</button></div>
+    <button class="tc-icon" id="tcCallBtn" data-act="voice-call" aria-label="Voice call" style="display:${t.kind === 'p2p' && t.other ? '' : 'none'};width:auto;padding:0 14px;border-radius:99px;background:#14532d;font-size:14px;font-weight:900">📞 تماس</button></div>
   <div class="tc-msgs" id="tcMsgs">${t.messages.length ? threadMsgsHtml(t) : '<div class="tc-empty">🌙 در حال باز شدن…</div>'}</div>
   ${composerHtml()}`;
   S.msgSig = t.messages.length ? threadMsgsHtml(t) : '';
