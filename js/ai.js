@@ -6,7 +6,7 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function token(){try{return localStorage.getItem('tq-token')||'';}catch(e){return'';}}
-let S={ready:null,role:'member',remaining:null,busy:false};
+let S={ready:null,role:'member',remaining:null,limit:10,busy:false};
 function hist(){try{return JSON.parse(localStorage.getItem('tq-ai-hist')||'[]');}catch(e){return[];}}
 function saveHist(h){try{localStorage.setItem('tq-ai-hist',JSON.stringify(h.slice(-30)));}catch(e){}}
 async function api(body,timeout){
@@ -41,15 +41,18 @@ function render(el){
  const mgr=S.role==='manager'||S.role==='admin';
  el.innerHTML=`<style>${CSS}</style><div class="tqai">
  <div class="tqai-head"><h2>✨ پرسش</h2>
- <p>سؤال دینی و درسی خود را به دری یا English بپرسید.<br>جواب با منبع قرآن و حدیث، به زبان ساده.</p></div>
+ <p>سؤال دینی و درسی خود را به دری یا English بپرسید.<br>جواب با منبع قرآن و حدیث، به زبان ساده.<br>🔑 یک کلید مشترک مدرسه برای همه — شاگرد کلید شخصی نمی‌خواهد.</p></div>
  <div class="tqai-note">⚠️ این جواب برای <b>یادگیری</b> است، <b>فتوا نیست</b>. برای فتوا و مسئلهٔ شخصی از مدیر مدرسه بپرسید.
- ${S.remaining!==null?`<br>پرسش ماندهٔ امروز: <b>${fa(S.remaining)}</b> از ${fa(10)}`:''}</div>
+ ${S.remaining!==null?`<br>پرسش ماندهٔ امروز: <b>${fa(S.remaining)}</b> از ${fa(S.limit)}`:''}</div>
  ${S.ready===false?`<div class="tqai-note">🌙 پرسش هنوز آماده نیست — مدیر مدرسه باید کلید Gemini را داخل برنامه بگذارد.</div>`:''}
  ${mgr?`<div class="tqai-key"><b>🔑 کلید Gemini — فقط مدیر مدرسه / ادمین</b>
   <p style="font-size:13px;line-height:1.9;color:#cfe0d2">کلید را همین‌جا بچسپانید. کلید رمزگذاری می‌شود و هیچ شاگردی آن را نمی‌بیند. در چت نفرستید.</p>
   <input id="tqAiKey" type="password" autocomplete="off" placeholder="AIza…">
   <button id="tqAiSaveKey">ذخیرهٔ کلید ✓</button>
-  ${S.ready?'<button id="tqAiRemoveKey" class="ghost">حذف کلید</button>':''}</div>`:''}
+  ${S.ready?'<button id="tqAiRemoveKey" class="ghost">حذف کلید</button>':''}
+  <p style="font-size:13px;line-height:1.9;color:#cfe0d2;margin:12px 0 0">حد عادلانهٔ هر شاگرد در روز (۱ تا ۱۰۰):</p>
+  <input id="tqAiLimit" type="number" min="1" max="100" value="${S.limit}" style="direction:ltr;text-align:center">
+  <button id="tqAiSaveLimit" class="ghost">ذخیرهٔ حد ✓</button></div>`:''}
  <div class="tqai-chips">
   <button data-q="معنای سورهٔ فاتحه به زبان ساده چیست؟">معنای فاتحه</button>
   <button data-q="فضیلت نماز جماعت با حدیث صحیح چیست؟">فضیلت نماز جماعت</button>
@@ -81,6 +84,11 @@ function render(el){
    else toast(j.message||'کلید ذخیره نشد');
   }catch(e){toast('انترنت ضعیف است — دوباره کوشش کنید');}
   render(el);};
+ const slim=el.querySelector('#tqAiSaveLimit');
+ if(slim)slim.onclick=async()=>{const n=Math.min(100,Math.max(1,parseInt(el.querySelector('#tqAiLimit').value,10)||10));
+  try{const{status,j}=await api({action:'set_limit',limit:n});
+   if(status===200){S.limit=j.limit;toast('حد روزانه ذخیره شد ✓');}else toast(j.message||'ذخیره نشد');
+  }catch(e){toast('انترنت ضعیف است');}render(el);};
  const rem=el.querySelector('#tqAiRemoveKey');
  if(rem)rem.onclick=async()=>{try{await api({action:'remove_key'});S.ready=false;}catch(e){}render(el);};
  el.querySelector('#tqAiSend').onclick=()=>ask(el);
@@ -100,7 +108,7 @@ async function ask(el){
   const{status,j}=await api({action:'ask',question:q,history});
   if(status===200&&j.answer){
    const h=hist();h.push({q,a:j.answer,at:Date.now()});saveHist(h);
-   if(typeof j.remaining==='number')S.remaining=j.remaining;S.ready=true;
+   if(typeof j.remaining==='number')S.remaining=j.remaining;if(j.limit)S.limit=j.limit;S.ready=true;
   }else{
    if(status===503)S.ready=false;
    if(status===401&&window.openChat){toast(j.message||'وارد شوید');openChat();}
@@ -117,7 +125,7 @@ window.tqAiRender=async function(el){
  render(el);
  if(!token()){S.ready=null;return;}
  try{const{status,j}=await api({action:'status'},15000);
-  if(status===200){S.ready=!!j.ready;S.role=j.role||'member';S.remaining=j.remaining;render(el);}
+  if(status===200){S.ready=!!j.ready;S.role=j.role||'member';S.remaining=j.remaining;if(j.limit)S.limit=j.limit;render(el);}
  }catch(e){/* weak net: keep honest unknown state */}
 };
 })();

@@ -2,7 +2,8 @@
 // Gemini key pasted INSIDE app by مدیر مدرسه/admin only, AES-256-GCM
 // encrypted server-side (key derived from server secret material, never
 // returned/logged/in URL). Students never see key. Account required,
-// 10 asks/student/day (Asia/Kabul). No names/chat/profile sent to Gemini —
+// Shared madrasa key: one Gemini key for everyone, no personal keys.
+// Fair limit per student/day (Asia/Kabul), manager-configurable 1-100, default 10. No names/chat/profile sent to Gemini —
 // only the question + own recent پرسش history from that phone.
 const crypto=require('crypto');
 const DB=()=> (process.env.TAFHIM_DB_URL||process.env.DATABASE_URL||process.env.POSTGRES_URL||process.env.POSTGRES_PRISMA_URL||process.env.NEON_DATABASE_URL||'').replace(/^psql\s+/,'').replace(/^['"]|['"]$/g,'');
@@ -14,6 +15,7 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 let ready=false;
 async function ensure(){if(ready)return;
  await sql(`CREATE TABLE IF NOT EXISTS tq_ai_key(id INT PRIMARY KEY,salt TEXT NOT NULL,iv TEXT NOT NULL,tag TEXT NOT NULL,ct TEXT NOT NULL,updated_by BIGINT,updated_at TIMESTAMPTZ DEFAULT now())`);
+ await sql(`CREATE TABLE IF NOT EXISTS tq_ai_settings(id INT PRIMARY KEY,daily_limit INT DEFAULT 10)`);
  await sql(`CREATE TABLE IF NOT EXISTS tq_ai_usage(user_id BIGINT NOT NULL,day DATE NOT NULL,count INT DEFAULT 0,PRIMARY KEY(user_id,day))`);
  ready=true;}
 async function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');if(!t)return null;
@@ -65,6 +67,7 @@ async function gemini(key,prompt,history,test){
   finally{clearTimeout(to);}
  }
  return{error:last||{status:502,error:'upstream'}};}
+async function dailyLimit(){const r=(await sql(`SELECT daily_limit FROM tq_ai_settings WHERE id=1`))[0];const n=r?+r.daily_limit:10;return Math.min(100,Math.max(1,n||10));}
 const kabulDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kabul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
@@ -76,13 +79,17 @@ module.exports=async(req,res)=>{
   const b=req.body||{},a=b.action||'ask';
   const role=await roleFor(me);
   const keyRow=(await sql(`SELECT salt,iv,tag,ct,updated_at FROM tq_ai_key WHERE id=1`))[0]||null;
+  const limit=await dailyLimit();
   if(a==='status'){
    const day=kabulDay();
    const u=(await sql(`SELECT count FROM tq_ai_usage WHERE user_id=$1 AND day=$2`,[me.id,day]))[0];
-   return res.json({ok:1,ready:!!keyRow,role,used:u?u.count:0,limit:10,remaining:Math.max(0,10-(u?u.count:0))});}
-  if(a==='set_key'||a==='remove_key'){
+   return res.json({ok:1,ready:!!keyRow,shared:true,role,used:u?u.count:0,limit,remaining:Math.max(0,limit-(u?u.count:0))});}
+  if(a==='set_key'||a==='remove_key'||a==='set_limit'){
    if(role!=='manager'&&role!=='admin')
     return res.status(403).json({error:'manager-only',message:'فقط مدیر مدرسه یا ادمین می‌تواند کلید را بگذارد.'});
+   if(a==='set_limit'){const n=Math.min(100,Math.max(1,parseInt(b.limit,10)||10));
+    await sql(`INSERT INTO tq_ai_settings(id,daily_limit) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET daily_limit=$1`,[n]);
+    return res.json({ok:1,limit:n});}
    if(a==='remove_key'){await sql(`DELETE FROM tq_ai_key WHERE id=1`);return res.json({ok:1,ready:false});}
    const key=String(b.key||'').trim();
    if(!/^(AIza|AQ\.)[A-Za-z0-9._-]{10,}$/.test(key))
@@ -106,8 +113,8 @@ module.exports=async(req,res)=>{
   // Reserve one ask atomically; refund if Gemini fails.
   const u=(await sql(`INSERT INTO tq_ai_usage(user_id,day,count) VALUES($1,$2,1)
    ON CONFLICT(user_id,day) DO UPDATE SET count=tq_ai_usage.count+1
-   WHERE tq_ai_usage.count<10 RETURNING count`,[me.id,day]))[0];
-  if(!u)return res.status(429).json({error:'limit',message:'امروز ۱۰ پرسش تمام شد — فردا دوباره بپرسید. 🌙',remaining:0});
+   WHERE tq_ai_usage.count<$3 RETURNING count`,[me.id,day,limit]))[0];
+  if(!u)return res.status(429).json({error:'limit',message:'پرسش امروز شما تمام شد — فردا دوباره بپرسید. 🌙',remaining:0,limit});
   let key;try{key=decKey(keyRow);}catch(e){
    await sql(`UPDATE tq_ai_usage SET count=GREATEST(count-1,0) WHERE user_id=$1 AND day=$2`,[me.id,day]);
    return res.status(503).json({error:'key-locked',message:'کلید باز نشد — مدیر مدرسه کلید را دوباره بگذارد.'});}
@@ -117,7 +124,7 @@ module.exports=async(req,res)=>{
    const st=out.error.status;
    return res.status(st===429?429:502).json({error:out.error.error,
     message:st===429?'حد رایگان Gemini امروز تمام شد — فردا دوباره کوشش کنید.':'جواب نیامد — انترنت را بررسی کنید و دوباره کوشش کنید.'});}
-  return res.json({ok:1,answer:out.answer,model:out.model,used:u.count,remaining:10-u.count,
+  return res.json({ok:1,answer:out.answer,model:out.model,used:u.count,remaining:Math.max(0,limit-u.count),limit,
    note:'این جواب برای یادگیری است، فتوا نیست. برای فتوا از مدیر مدرسه بپرسید.'});
  }catch(e){return res.status(500).json({error:'server',message:'مشکل پیش آمد — دوباره کوشش کنید.'});}
 };
