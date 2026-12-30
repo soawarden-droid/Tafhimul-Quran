@@ -1,4 +1,4 @@
-// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v57 auth retry + session persist).
+// دارالحفاظ تفهیم القرآن — Chat, rebuilt clean (tq-v58 compact professional design; v57 auth/session kept).
 // One small file: auth, private chat, مدیر مدرسه inbox, channel, groups.
 // Backend: api/group.js (unchanged). Token key 'tq-token' (existing
 // accounts like @snow keep working). No inline onclick, no alert().
@@ -253,7 +253,56 @@ function injectCss() {
 .tc-cam{position:absolute;right:0;bottom:0;width:32px;height:32px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);display:grid;place-items:center;font-size:16px;border:2.5px solid #0b2b20}
 .tc-badge{display:inline-block;background:#c9a45c;color:#122a1e;font-weight:900;font-size:12px;border-radius:99px;padding:3px 11px}
 .tc-pin{margin:8px 12px 0;background:#0d2d21;border:1px solid #c9a45c44;border-radius:16px;padding:10px 14px;font-size:13.5px;color:#cfe0cf;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:760px){.tc-msgs,.tc-list{padding-left:max(12px,calc(50% - 380px));padding-right:max(12px,calc(50% - 380px))}}`;
+@media(min-width:760px){.tc-msgs,.tc-list{padding-left:max(12px,calc(50% - 380px));padding-right:max(12px,calc(50% - 380px))}}
+/* v58 compact professional chat — same system as app */
+.tcapp{background:radial-gradient(680px 360px at 50% -120px,#14532d55,transparent),#071a14;font-size:15px}
+.tc-top{gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.tc-top h1{font-size:17px}.tc-sub{font-size:12px}
+.tc-icon{width:36px;height:36px;flex-basis:36px;font-size:17px}
+.tc-signout{padding:7px 13px;font-size:13px}
+.tc-search{margin:9px 12px 2px;padding:0 13px}
+.tc-search input{padding:10px 0;font-size:14.5px}
+.tc-list{padding:5px 6px calc(20px + env(safe-area-inset-bottom))}
+.tc-sec{font-size:11px;margin:13px 11px 3px}
+.tc-row{gap:11px;padding:8px;border-radius:16px}
+.tc-row .tc-ava{width:42px;height:42px}
+.tc-nm{font-size:15px}.tc-pv{font-size:13px;margin-top:1px}.tc-tm{font-size:11.5px}
+.tc-unread{min-width:21px;height:21px;font-size:11.5px}
+.tc-mgr{gap:11px;border-radius:18px;padding:11px 12px;margin:8px 4px 2px;width:calc(100% - 8px)}
+.tc-mgr .tc-nm{font-size:15.5px}
+.tc-pill{padding:8px 13px;font-size:13.5px}
+.tc-fab{right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:17px;font-size:24px}
+.tc-auth{padding:18px 14px}
+.tc-card{width:min(330px,100%);border-radius:20px;padding:18px 17px 15px}
+.tc-logo{width:46px;height:46px}
+.tc-card h1{font-size:17.5px}
+.tc-label{margin:11px 2px 4px;font-size:12px}
+.tc-field{border-radius:11px;padding:10px 12px;font-size:14.5px}
+.tc-btn{border-radius:11px;padding:11.5px;font-size:14.5px;margin-top:13px}
+.tc-autherr{border-radius:13px;padding:9px 11px;font-size:13.5px}
+.tc-msgs{padding:11px 10px}
+.tc-day{font-size:11.5px;padding:3px 12px;margin:10px 0 5px}
+.tc-b{max-width:84%;padding:8px 11px 5px;border-radius:16px;font-size:15px;line-height:1.6}
+.tc-compose{padding:7px 9px calc(8px + env(safe-area-inset-bottom))}
+.tc-input{border-radius:20px;padding:10px 14px;font-size:15px}
+.tc-send{width:44px;height:44px;flex-basis:44px;font-size:18px}
+.tc-emoji button{font-size:22px}
+.tc-joinbar{padding:10px 12px calc(11px + env(safe-area-inset-bottom))}
+.tc-sheet{width:min(480px,100%);border-radius:22px 22px 0 0;padding:16px 17px calc(18px + env(safe-area-inset-bottom))}
+.tc-grab{margin-bottom:11px}
+.tc-popico{width:58px;height:58px;font-size:28px;margin-bottom:9px}
+.tc-sheet h3{font-size:16.5px}.tc-sheet p{font-size:14.5px}
+.tc-menu button{font-size:15px;padding:11px 9px;border-radius:12px}
+.tc-reactrow button{font-size:24px;width:46px;height:46px}
+.tc-toast{padding:10px 15px 10px 10px;border-radius:18px;font-size:14px}
+.tc-toast .ico{flex-basis:30px;width:30px;height:30px}
+.tc-empty{padding:34px 20px;font-size:14.5px}
+.tc-banner{margin:7px 12px 2px;border-radius:11px;padding:6px 11px;font-size:12.5px}
+.tc-prof{padding:15px 14px calc(24px + env(safe-area-inset-bottom))}
+.tc-avedit{width:84px;height:84px}.tc-avedit .tc-ava{width:84px;height:84px;font-size:30px}
+.tc-cam{width:29px;height:29px;font-size:14px}
+.tc-pin{margin:7px 10px 0;border-radius:13px;padding:8px 12px;font-size:13px}
+`;
   document.head.appendChild(st);
 }
 
@@ -323,6 +372,7 @@ function closeSheetDom() {
 }
 function closeSheet() {
   if (!S.sheetOpen) return;
+  if (S._mgrGate) { S._mgrGate = false; S.pendingManager = false; }
   closeSheetDom();
   S.suppressPop++; try { history.back(); } catch (e) { S.suppressPop--; }
 }
@@ -343,7 +393,7 @@ function renderAuth() {
   <div class="tc-auth"><div class="tc-card">
     <img class="tc-logo" src="assets/logo.png" alt="">
     <h1>دارالحفاظ تفهیم القرآن</h1>
-    <div class="tc-sub2">${reg ? 'حساب تازه بسازید · Create account' : 'ورود · Sign in'}</div>
+    <div class="tc-sub2">${S.pendingManager ? '🕌 برای پیام به مدیر مدرسه، اول حساب بسازید' : reg ? 'حساب تازه بسازید · Create account' : 'ورود · Sign in'}</div>
     ${reg ? `<label class="tc-label" for="tcName">نام شما · Your name</label>
     <input class="tc-field" id="tcName" placeholder="مثال: گل" autocomplete="off" dir="auto">` : ''}
     <label class="tc-label" for="tcUser">${reg ? 'نام کاربری · @username' : 'نام کاربری · @username'}</label>
@@ -445,7 +495,7 @@ async function doAuth() {
     toast('خوش آمدید، ' + S.me.name + ' 🌙');
     startTimers();
     await loadHome(true);
-    if (S.pendingManager) { S.pendingManager = false; openManager(); }
+    if (S.pendingManager) { S.pendingManager = false; openManager(true); }
   } catch (e) {
     let m = errText(e);
     if (e.message === 'username-exists' && e.j && e.j.suggestions && e.j.suggestions.length)
@@ -507,7 +557,7 @@ function signOutSilent() {
   setToken(''); S.me = null; S.home = null;
   stopTimers(); S.authMode = 'login';
   navTo({ name: 'auth' }, true);
-  toast(ERR.login);
+  if (S.pendingManager) managerNeedsAccount(); else toast(ERR.login);
 }
 function roleBadge() {
   const r = S.home && S.home.owner && S.home.owner.role;
@@ -642,11 +692,28 @@ function openThread(t) {
   navTo({ name: 'thread' });
   loadThread(true).catch(e => toast(errText(e)));
 }
-function openManager() {
+/* Zain rule: messaging مدیر مدرسه requires an account. Signed out ->
+   beautiful gate sheet -> register/login -> straight into manager thread. */
+function managerNeedsAccount() {
+  S.pendingManager = true;
+  S.authMode = 'register';
+  if (!S.root) { window.openChat(); }
+  if (currentView().name !== 'auth') navTo({ name: 'auth' }, true); else renderAuth();
+  S._mgrGate = true;
+  sheet(`<div style="text-align:center"><div class="tc-popico">🕌</div>
+    <h3>برای پیام، اول حساب بسازید</h3>
+    <p dir="auto">پیام به مدیر مدرسه خصوصی است — فقط او آن را می‌خواند.<br>برای فرستادن پیام، اول یک حساب بسازید. یک دقیقه طول می‌کشد.</p>
+    <p dir="auto" style="color:#8fa58f">${esc(MGR)}</p>
+    <button class="tc-btn" data-act="mgr-register">ساختن حساب ✓</button>
+    <button class="tc-btn ghost" data-act="mgr-login">حساب دارم · ورود</button>
+    <button class="tc-btn ghost" data-act="mgr-cancel">لغو</button></div>`);
+}
+function openManager(skipExplain) {
+  if (!S.token || !S.me) return managerNeedsAccount();
   let seenExplain = false;
   try { seenExplain = localStorage.getItem('tc-mgr-explain') === '1'; } catch (e) {}
   const go = () => openThread({ kind: 'dm', title: 'پیام به مدیر مدرسه', subtitle: MGR + ' 🔒' });
-  if (seenExplain) return go();
+  if (seenExplain || skipExplain) return go();
   S._confirmCb = () => { try { localStorage.setItem('tc-mgr-explain', '1'); } catch (e) {} go(); };
   sheet(`<div style="text-align:center"><div class="tc-popico">🕌</div>
     <h3>پیام به مدیر مدرسه</h3>
@@ -1169,6 +1236,11 @@ async function onAct(act, el) {
     case 'retry-search': S.searchState = 'loading'; S.listSig = ''; renderListBody(); runSearch(S.searchQ.replace(/^@/, '').toLowerCase()); break;
     case 'open-profile': closeSheetDom(); navTo({ name: 'profile' }); break;
     case 'open-manager': closeSheetDom(); openManager(); break;
+    case 'mgr-register': S._mgrGate = false; S.authMode = 'register'; closeSheet(); renderAuth();
+      { const n = $('tcName'); if (n) n.focus(); } break;
+    case 'mgr-login': S._mgrGate = false; S.authMode = 'login'; closeSheet(); renderAuth();
+      { const u = $('tcUser'); if (u) u.focus(); } break;
+    case 'mgr-cancel': closeSheet(); break;
     case 'open-inbox': closeSheetDom(); loadInbox(true).catch(e => toast(errText(e))); break;
     case 'open-dm-thread': openThread({ kind: 'dm', threadId: +el.dataset.thread, title: el.dataset.name }); break;
     case 'open-channel': closeSheetDom(); loadChannel(true).catch(e => toast(errText(e))); break;
@@ -1474,7 +1546,7 @@ window.openChat = function () {
   else root.innerHTML = '<div class="tc-empty" style="margin:auto">💬<br>گفتگو باز می‌شود…<br>یک لحظه 🌙</div>';
   startTimers();
   loadHome(true).then(async () => {
-    if (S.pendingManager) { S.pendingManager = false; openManager(); return; }
+    if (S.pendingManager) { S.pendingManager = false; openManager(true); return; }
     if (params.get('channel')) {
       await loadChannel(true).catch(() => {});
       const postId = params.get('post');
@@ -1497,13 +1569,15 @@ window.openChat = function () {
   }).catch(() => {});
 };
 window.tqMessageManager = function () {
+  if (S.root && S.me) { openManager(); return; }
   S.pendingManager = true;
-  if (S.root && S.me) { S.pendingManager = false; openManager(); return; }
   window.openChat();
-  if (!S.token) toast('اول حساب بسازید، بعد پیام شما خصوصی به مدیر مدرسه می‌رود 🕌');
+  if (!S.token) managerNeedsAccount();
+  // token but me not loaded yet: loadHome pending road opens the thread;
+  // expired token: signOutSilent shows the gate sheet.
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
 window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, onSearchInput, runSearch };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
-if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => window.openChat(), 0); }
+if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => { window.openChat(); if (!S.token && S.pendingManager) managerNeedsAccount(); }, 0); }
 })();

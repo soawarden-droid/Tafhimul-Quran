@@ -119,8 +119,98 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 .tqtoast{pointer-events:none;position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);z-index:210;display:flex;gap:11px;align-items:center;background:linear-gradient(160deg,#123d2bee,#0a271cf2);backdrop-filter:blur(18px);color:#f3efe4;border:1px solid #c9a45c66;padding:13px 18px 13px 13px;border-radius:22px;font-weight:700;box-shadow:0 18px 44px #000c;opacity:0;transition:.25s;max-width:92vw}
 .tqtoast.show{opacity:1;transform:translate(-50%,0)}
 .tqtoast .ico{flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;display:grid;place-items:center;font-weight:900}
+
+/* ===== v58 compact professional system — smaller, calm, gold whisper ===== */
+:root{--bg:#051612;--panel:#0a241c;--panel2:#0d2d21;--line:#ffffff14;--gold:#c9a45c;--gold2:#e8cf96;--ink:#f2ead8;--mut:#a7bba9;--r:18px}
+body{font-size:15px;line-height:1.8;background:radial-gradient(720px 380px at 50% -120px,#14532d66,transparent),var(--bg)}
+.wrap{max-width:560px;padding:10px 14px 96px}
+header{padding:18px 8px 2px}
+.logo img{width:76px;height:76px;border-width:2px;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 5px rgba(232,207,150,.10)}
+.title{font-size:27px;line-height:1.5;margin:2px 0 0}
+.sub{font-size:13px}.date{font-size:13px;margin-top:2px}
+.ver{margin-top:6px;padding:2px 11px;font-size:11.5px}
+#refreshBtn{padding:3px 12px!important;font-size:12px!important}
+.weather{font-size:12.5px;padding:5px 13px;margin-top:9px}
+.offlinebar{font-size:13px;padding:8px 13px;border-radius:14px}
+.hero{border-radius:20px;padding:52px 16px 14px;margin:12px 0 10px;border-color:#c9a45c33;box-shadow:0 12px 32px #0007}
+.hero .arabic{font-size:20px;line-height:2}
+.hero p{font-size:13.5px;margin:4px 0 2px}
+.card,.install,.sections,.libcard{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0;box-shadow:0 8px 24px #0006;text-shadow:none}
+.card h2{font-size:17px;line-height:1.65;margin:2px 0}
+.sec{font-size:12px;letter-spacing:.01em}
+.muted{font-size:13px;line-height:1.75}
+.point{background:#05161299;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:8px;font-size:14px;line-height:1.8}
+.qa{border-radius:14px;padding:10px 13px;margin:9px 0}
+.bar{height:7px}
+input{padding:11px 14px;border-radius:14px;font-size:14.5px;background:var(--panel)}
+/* slim lesson rows */
+.card.lesson{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;cursor:pointer}
+.card.lesson:active{transform:scale(.995);background:linear-gradient(165deg,#103528,var(--panel))}
+.licon{flex:0 0 42px;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:21px;background:#05161299;border:1px solid #c9a45c2e}
+.lmain{flex:1;min-width:0}
+.lmain h2{font-size:16.5px}
+.lpoint{color:#cfe0d2;font-size:13.5px;line-height:1.75;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lside{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:8px}
+.chev{color:var(--gold);font-size:22px;line-height:1;font-weight:700}
+.card.lesson .cardacts{flex-direction:column;gap:6px;margin:0}
+.card.lesson .cardacts button{flex:0 0 auto;width:34px;height:34px;min-height:34px;padding:0;border-radius:11px;background:#05161299;border-color:#c9a45c33}
+.cardacts svg{width:16px;height:16px;flex-basis:16px}
+.cardacts button{min-height:42px;border-radius:12px;padding:9px 6px;font-size:13.5px}
+/* sections / library / install */
+.sections{padding:13px 11px 10px}.sections h2{font-size:16px;margin:0 4px 9px}
+.secgrid{gap:7px}
+.secgrid button{min-height:62px;padding:9px 2px 7px;border-radius:15px;font-size:13px;gap:2px;background:#05161299;border-color:var(--line)}
+.secgrid button .si{font-size:22px;line-height:1.15}
+.secgrid button .sc{font-size:10.5px}
+.libcard{gap:13px;padding:13px}
+.libcard img{width:62px;border-radius:8px}
+.libcard h2{font-size:19px}
+.libcard .open{padding:5px 14px;font-size:13px;margin-top:6px}
+.install h2{font-size:17px}
+#installBanner{margin:10px 0!important;border-radius:18px!important;padding:13px 14px!important;border-width:1px!important;box-shadow:0 10px 28px #0007!important}
+#installBanner img{width:42px!important;height:42px!important;border-radius:12px!important}
+.listhead{font-size:18px;margin:16px 4px 2px}
+.btn{border-radius:12px;padding:10px 18px;font-size:14.5px}
+.sharebar{gap:7px;margin:11px 0}.sharebar .btn{min-width:88px;padding:10px 6px}
+/* reader prose */
+.reader{padding:14px 14px 80px}.reader .in{max-width:560px}
+.reader h1{font-size:23px;line-height:1.65;margin:12px 0 4px;color:#fff6df}
+.reader p{font-size:15.5px;line-height:1.95;margin:11px 0}
+.rhero{height:118px;border-radius:18px;padding:12px 14px;margin:10px 0 4px}
+.rhero span{font-size:14px}
+.arabic{font-size:21px;line-height:2.05;border-radius:16px;padding:14px 16px;margin:12px 0}
+.rtool{margin:-14px -14px 10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.rtool .back{padding:7px 13px;min-height:38px;font-size:14px}
+.rtool .ic{width:38px;height:38px;flex-basis:38px}
+.rtool .ttl{font-size:13.5px}
+.term{font-size:12.5px;padding:2px 10px}
+.src{font-size:12.5px}
+/* exam / book */
+.exam-opt{border-radius:12px;padding:10px 14px;margin:6px 0;font-size:14.5px}
+.exam-head{font-size:14px}
+.bk-cover img{width:min(230px,68vw);border-radius:12px}
+.bk-title{font-size:28px;margin:10px 0 2px}
+.chap{border-radius:13px;padding:10px 14px;margin:6px 0;font-size:14.5px}
+.bk-page{border-radius:12px}
+.bk-text{border-radius:13px;padding:13px;font-size:14.5px}
+.bk-prog{height:7px}
+/* nav / footer / stats / popups */
+nav{bottom:10px;left:10px;right:10px;max-width:536px;border-radius:18px;padding:6px;gap:4px}
+nav button{font-size:11px;padding:6px 2px;border-radius:12px}
+nav button .ni{font-size:18px}
+footer{font-size:12.5px;padding:16px 14px 110px}
+#msgMgrBtn{padding:10px 20px!important;font-size:14px!important;margin-top:12px!important}
+#statsBtn{padding:8px 20px!important;font-size:13.5px!important}
+#statsPanel{border-radius:16px!important;padding:13px 14px!important;font-size:14px}
+.tqpop{width:min(440px,100%);padding:13px 18px calc(18px + env(safe-area-inset-bottom))}
+.tqpop .ico{width:58px;height:58px;font-size:28px;margin-bottom:9px}
+.tqpop h2{font-size:18px}.tqpop p{font-size:14.5px}
+.tqpop .btn{padding:11px;font-size:15px;border-radius:13px}
+.tqtoast{padding:10px 15px 10px 10px;border-radius:18px;font-size:14px}
+.tqtoast .ico{flex-basis:30px;width:30px;height:30px}
+@media(max-width:380px){.title{font-size:24px}.secgrid{grid-template-columns:repeat(3,1fr)}.card.lesson{padding:12px}.licon{flex-basis:38px;width:38px;height:38px;font-size:19px}}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۵۷ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۵۸ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div id="installBanner" hidden style="margin:14px 0;background:linear-gradient(145deg,#14532d,#0a271c);border:1.5px solid #c9a45c;border-radius:22px;padding:16px 18px;box-shadow:0 16px 44px #0009">
 <div style="display:flex;gap:13px;align-items:center"><img src="assets/logo.png" alt="" style="width:54px;height:54px;border-radius:16px;background:#fff;object-fit:cover">
 <div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17px;color:#f6e7bd">دارالحفاظ تفهیم القرآن</div>
@@ -133,7 +223,7 @@ nav button.chatbtn{background:linear-gradient(145deg,#1d5c3a,#0d2d21);border:1px
 <section class="libcard" onclick="openLibrary()" aria-label="کتابخانهٔ دارالحفاظ"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>مدیر مدرسه · عزت الله متواضع<br>نسخه ۵۷ (tq-v57)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر از IP تقریبی، VPN ممکن است شهر را بدل کند، موقعیت دقیق گرفته نمی‌شود؛ مدیرها دستگاه‌ها را می‌بینند.</div><button id="msgMgrBtn" onclick="tqMessageManager&&tqMessageManager()" style="margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:99px;padding:13px 28px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0008">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button><br><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>مدیر مدرسه · عزت الله متواضع<br>نسخه ۵۸ (tq-v58)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر از IP تقریبی، VPN ممکن است شهر را بدل کند، موقعیت دقیق گرفته نمی‌شود؛ مدیرها دستگاه‌ها را می‌بینند.</div><button id="msgMgrBtn" onclick="tqMessageManager&&tqMessageManager()" style="margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:99px;padding:13px 28px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0008">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button><br><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null;
@@ -175,18 +265,19 @@ copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2
 share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6 15.4 6.4M8.6 13.4l6.8 4.2"/></svg>',
 wa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.8 8.6c.3-.7 1.4-.7 1.7 0l.4 1.2c.1.4 0 .8-.3 1.1.8 1.4 1.9 2.5 3.3 3.3.3-.3.7-.4 1.1-.3l1.2.4c.7.3.7 1.4 0 1.7-3.6 1.7-9.1-3.8-7.4-7.4Z" fill="currentColor" stroke="none"/></svg>',
 back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="width:19px;height:19px"><path d="M9 5l7 7-7 7"/></svg>'};
-function card(x){return `<article class="card bg-${x.section}" onclick="cardTap(event,'${x.id}')">
-<div class="sec">${x.icon} ${x.sectionName} ${read().includes(x.id)?'· ✓ خوانده شد':''}</div><h2>${x.title}</h2>
-<div class="muted">${x.subtitle}${x._label?' · '+x._label:''}</div><div class="point">🎯 ${x.point}</div>
-<div class="point">🌱 ${x.moral}</div>
-<div class="cardacts"><button onclick="event.stopPropagation();copyLesson('${x.id}')">${ICO.copy} کاپی</button><button onclick="event.stopPropagation();shareLesson('${x.id}')">${ICO.share} اشتراک</button><button onclick="event.stopPropagation();whatsLesson('${x.id}')">${ICO.wa} واتساپ</button></div></article>`;}
+function card(x){return `<article class="card lesson" onclick="cardTap(event,'${x.id}')">
+<div class="licon" aria-hidden="true">${x.icon}</div>
+<div class="lmain"><div class="sec">${x.sectionName} ${read().includes(x.id)?'· ✓ خوانده شد':''}</div><h2>${x.title}</h2>
+<div class="muted">${x.subtitle}${x._label?' · '+x._label:''}</div><div class="lpoint">🎯 ${x.point}</div></div>
+<div class="lside"><span class="chev" aria-hidden="true">‹</span>
+<div class="cardacts"><button aria-label="کاپی" title="کاپی" onclick="event.stopPropagation();copyLesson('${x.id}')">${ICO.copy}</button><button aria-label="اشتراک" title="اشتراک" onclick="event.stopPropagation();shareLesson('${x.id}')">${ICO.share}</button><button aria-label="واتساپ" title="واتساپ" onclick="event.stopPropagation();whatsLesson('${x.id}')">${ICO.wa}</button></div></div></article>`;}
 function cardTap(e,id){const sel=window.getSelection&&window.getSelection().toString().trim();if(sel)return;openItem(id);}
 function render(){const q=document.getElementById('q').value.trim();
 const match=x=>!q||(x.title+x.subtitle+x.point+x.moral).includes(q);
 let html='';
 if(filter==='exam'&&!q){html=examHome();document.getElementById('list').innerHTML=html;counter();return;}
 if(filter==='library'&&!q){const past=DAYS.slice();
-html=past.length?past.map(day=>`<h2 style="color:#e8cf96;margin:26px 4px 4px">📅 ${day.label}${day.date===TODAY?' · امروز':''}</h2><div class="muted" style="margin:0 4px">${day.items.filter(x=>read().includes(x.id)).length} از ${day.items.length} درس این روز خوانده شد</div>`+day.items.map(card).join('')).join('')
+html=past.length?past.map(day=>`<h2 style="color:#e8cf96;margin:18px 4px 2px;font-size:17px">📅 ${day.label}${day.date===TODAY?' · امروز':''}</h2><div class="muted" style="margin:0 4px">${day.items.filter(x=>read().includes(x.id)).length} از ${day.items.length} درس این روز خوانده شد</div>`+day.items.map(card).join('')).join('')
 :'<div class="card" style="cursor:default"><h2>📚 آرشیف درس‌ها</h2><p class="muted">هنوز درسی در آرشیف نیست. یک بار با انترنت برنامه را باز کن تا همهٔ روزها بیایند. 🌙</p></div>';}
 else{let items=ALL.filter(x=>(filter==='today'?x._date===TODAY:filter==='library'?true:x.section===filter)&&match(x));
 html=items.map(card).join('');}
@@ -380,7 +471,7 @@ else{el.innerHTML='📴 انترنت نیست — آخرین درس ذخیره�
 // checked on open/focus/online/every 60s; a newer server version clears
 // Cache Storage, updates the SW and reloads to ?v=<server> by itself.
 // localStorage (chat sign-in, stats unlock, progress) is NEVER cleared.
-const TQ_VERSION=57;let tqUpdating=false,tqLastVerCheck=0;
+const TQ_VERSION=58;let tqUpdating=false,tqLastVerCheck=0;
 async function tqServerVersion(){const ctl=('AbortController' in window)?new AbortController():null;
 const t=ctl?setTimeout(()=>ctl.abort(),8000):null;
 try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});
@@ -651,7 +742,7 @@ p.innerHTML='<div style="text-align:center;padding:4px 0 2px">'
 p.scrollIntoView({behavior:'smooth',block:'center'});}
 if('serviceWorker' in navigator){let swReg=null;
 function tqSwCheck(){if(swReg&&navigator.onLine)swReg.update().catch(()=>{});}
-navigator.serviceWorker.register('sw.js?v=57').then(r=>{swReg=r;tqSwCheck();
+navigator.serviceWorker.register('sw.js?v=58').then(r=>{swReg=r;tqSwCheck();
 r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{
 if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'tq-skip-waiting'});});});}).catch(()=>{});
 setInterval(tqSwCheck,180000);
@@ -682,7 +773,7 @@ window.__tqChatPending=false;window.__tqChatLoading=false;window.tqMessageManage
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">گفتگو باز می‌شود…</h2><p class="muted">یک لحظه صبر کن 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">برگشت به درس‌ها</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=57';
+ const sc=document.createElement('script');sc.src='js/chat.js?v=58';
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='گفتگو باز نشد — انترنت را بررسی کن و دوباره روی گفتگو بزن.';};
