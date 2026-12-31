@@ -1,4 +1,4 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v80 small draggable
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v81 beautiful AI redesign; v80 small draggable
    ✨ icon, hides under sheets/modals; v76 Hanafi fiqh; v75 clean student view).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
@@ -102,7 +102,39 @@ body:has(.tc-call) #tqAiFab,body:has(#tqAiOverlay) #tqAiFab{display:none}
 @keyframes tqaiDot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
 .tqai-err{background:#7f1d1d33;border:1px solid #fca5a566;color:#fecaca}
 .tqai-fatwa{color:#7d927f;font-size:10.5px;margin:-2px 0 6px}
-.tqai-hint{text-align:center;color:#7d927f;font-size:10.5px;margin-top:5px}`;
+.tqai-hint{text-align:center;color:#7d927f;font-size:10.5px;margin-top:5px}
+#tqAiOverlay{background:radial-gradient(700px 420px at 85% -80px,#c9a45c2e,transparent 60%),radial-gradient(640px 520px at 10% 110%,#14532d55,transparent 60%),linear-gradient(180deg,#071f17,#04120d)}
+.tqai-top{border-bottom:1px solid #ffffff14;background:#071f17cc;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}
+.tqai-back{background:#ffffff0d;border:1px solid #ffffff1f;color:#f3efe4;border-radius:99px;padding:8px 15px;backdrop-filter:blur(10px)}
+.tqai-orb{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:#07201a;background:radial-gradient(circle at 32% 28%,#fff3cf,#e3c47c 45%,#9a742f);box-shadow:0 0 0 5px #c9a45c1f,0 8px 22px #0009}
+.tqai-title{text-align:right}.tqai-title b{font-size:16px;color:#fff}.tqai-title span{color:#a9c2ae}
+.tqai-keybtn{background:#ffffff0d;border:1px solid #ffffff1f}
+.tqai-body{padding:18px 16px 12px}
+.tqai-hero{text-align:center;padding:26px 8px 8px}
+.tqai-hero .bigorb{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font-size:34px;color:#07201a;background:radial-gradient(circle at 32% 26%,#fff8dd,#ecd28f 42%,#a87f35 78%);box-shadow:0 0 0 12px #c9a45c14,0 0 70px #c9a45c55,0 20px 44px #000a;animation:tqaiFloat 4.5s ease-in-out infinite}
+@keyframes tqaiFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.tqai-hero h2{margin:0;color:#fff;font-size:23px;line-height:1.6;font-weight:800}
+.tqai-hero p{margin:6px auto 0;color:#a9c2ae;font-size:13.5px;line-height:1.9;max-width:330px}
+.tqai-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 6px}
+.tqai-cards button{text-align:right;background:linear-gradient(160deg,#ffffff10,#ffffff05);border:1px solid #ffffff1a;border-radius:20px;padding:15px 14px;color:#f3efe4;font:inherit;cursor:pointer;backdrop-filter:blur(8px);transition:transform .15s,border-color .15s}
+.tqai-cards button:active{transform:scale(.97);border-color:#c9a45c88}
+.tqai-cards .ic{font-size:21px;display:block;margin-bottom:8px}
+.tqai-cards b{display:block;font-size:14px;line-height:1.7}
+.tqai-cards span{display:block;color:#93ad99;font-size:11.5px;line-height:1.7;margin-top:2px}
+.tqai-msg{border-radius:22px;padding:12px 16px;font-size:15px;box-shadow:0 10px 26px #0006;animation:tqaiMsg .25s ease}
+@keyframes tqaiMsg{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.tqai-q{background:linear-gradient(145deg,#2e7d5b,#14532d);border:1px solid #ffffff22}
+.tqai-a{background:#ffffff0a;border:1px solid #ffffff17;backdrop-filter:blur(8px)}
+.tqai-foot{background:linear-gradient(180deg,transparent,#04120df2 30%);border-top:0;padding-top:14px}
+.tqai-composer{background:#ffffff0d;border:1px solid #ffffff24;border-radius:28px;padding:6px;backdrop-filter:blur(16px);box-shadow:0 18px 44px #000a;align-items:center}
+.tqai-composer textarea{background:transparent;border:0;padding:10px 14px;min-height:42px}
+.tqai-composer textarea:focus{outline:none}
+.tqai-composer:focus-within{border-color:#c9a45c99}
+.tqai-send{flex-basis:44px;width:44px;height:44px;font-size:18px}
+.tqai-acts button{background:#ffffff08;border:1px solid #ffffff1a;color:#d8c690;padding:5px 13px}
+.tqai-src a,.tqai-src span{background:#c9a45c17;border:1px solid #c9a45c44}
+@media(max-width:360px){.tqai-cards{grid-template-columns:1fr 1fr}.tqai-hero h2{font-size:20px}}
+`;
 const isMgr=()=>S.role==='manager'||S.role==='admin';
 function toast(m){if(window.tqToast)tqToast(m);}
 function richText(a){
@@ -143,18 +175,23 @@ function render(opts){
  ov.innerHTML=`<style>${CSS}</style>
  <div class="tqai-top" id="tqAiTop">
   <button class="tqai-back" id="tqAiBack">برگشت ›</button>
-  <div class="tqai-title"><b>✨ پرسش AI</b><span>${S.remaining!==null?'ماندهٔ امروز '+fa(S.remaining):''}</span></div>
+  <div class="tqai-orb">✨</div><div class="tqai-title"><b>پرسش AI</b><span>${S.remaining!==null?'ماندهٔ امروز '+fa(S.remaining):''}</span></div>
   ${isMgr()?'<button class="tqai-keybtn" id="tqAiKeyToggle" aria-label="تنظیمات پرسش AI">🔑</button>':'<span style="flex:0 0 38px"></span>'}
  </div>
  <div class="tqai-body" id="tqAiBody">
   ${keyHtml()}
-  ${h.length?'':`<div class="tqai-welcome"><b>سلام 🌙 سؤال دینی یا درسی بپرسید</b></div>`}
+  ${h.length?'':`<div class="tqai-hero"><div class="bigorb">✨</div><h2>سلام 🌙</h2><p>سؤال دینی یا درسی بپرسید — جواب ساده، با منبع قرآن و حدیث.</p></div>`}
   ${S.ready===false&&!isMgr()?`<div class="tqai-note">🌙 پرسش هنوز آماده نیست.</div>`:''}
-  <div class="tqai-chips">
+  ${h.length?`<div class="tqai-chips">
    <button data-q="معنای سورهٔ فاتحه به زبان ساده چیست؟">معنای فاتحه</button>
    <button data-q="فضیلت نماز جماعت با حدیث صحیح چیست؟">فضیلت نماز جماعت</button>
    <button data-q="What does the Quran say about patience?">Patience in Quran</button>
-  </div>
+  </div>`:`<div class="tqai-cards">
+   <button data-q="معنای سورهٔ فاتحه به زبان ساده چیست؟"><span class="ic">📖</span><b>معنای فاتحه</b><span>به زبان ساده</span></button>
+   <button data-q="فضیلت نماز جماعت با حدیث صحیح چیست؟"><span class="ic">🕌</span><b>نماز جماعت</b><span>با حدیث صحیح</span></button>
+   <button data-q="حکم نماز وتر به مذهب حنفی چیست؟"><span class="ic">⚖️</span><b>حکم نماز وتر</b><span>به مذهب حنفی</span></button>
+   <button data-q="What does the Quran say about patience?"><span class="ic">🌿</span><b>Patience</b><span>In the Quran</span></button>
+  </div>`}
   <div id="tqAiList">${h.map((m,i)=>msgHtml(m,i,i===h.length-1)).join('')}
   ${S.pending?`<div class="tqai-msg tqai-q" dir="auto">${esc(S.pending)}</div>
    <div class="tqai-msg tqai-a tqai-typing" dir="auto">📚 در شاملة و درس‌ها می‌گردم<span class="tqai-dots"><i></i><i></i><i></i></span></div>`:''}
@@ -165,7 +202,7 @@ function render(opts){
   ${h.length?'<div class="tqai-acts"><button id="tqAiClear">🗑 پاک کردن تاریخچهٔ این تلفن</button></div>':''}
  </div>
  <div class="tqai-foot"><div class="tqai-composer">
-  <textarea id="tqAiQ" maxlength="2000" rows="1" enterkeyhint="send" placeholder="سؤال خود را بنویسید… / Ask…"></textarea>
+  <textarea id="tqAiQ" maxlength="2000" rows="1" enterkeyhint="send" placeholder="سؤال خود را بنویسید…"></textarea>
   <button class="tqai-send${S.busy?' stop':''}" id="tqAiSend" aria-label="${S.busy?'متوقف کن':'بپرس'}">${S.busy?'⏹':'✨'}</button>
  </div><div class="tqai-hint">Enter = فرستادن · Shift+Enter = خط تازه</div></div>`;
  const box=ov.querySelector('#tqAiQ');box.value=draft;
@@ -176,7 +213,7 @@ function render(opts){
  const top=ov.querySelector('#tqAiTop');let y0=null;
  top.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;},{passive:true});
  top.addEventListener('touchmove',e=>{if(y0!==null&&e.touches[0].clientY-y0>80){y0=null;closeAi();}},{passive:true});
- ov.querySelectorAll('.tqai-chips button').forEach(b=>b.onclick=()=>ask(b.dataset.q));
+ ov.querySelectorAll('.tqai-chips button,.tqai-cards button').forEach(b=>b.onclick=()=>ask(b.dataset.q));
  ov.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
   const m=hist()[+b.dataset.copy];if(!m)return;
   try{await navigator.clipboard.writeText(m.q+'\n\n'+m.a);toast('کاپی شد 📋');}catch(e){toast('کاپی نشد');}});
