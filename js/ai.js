@@ -1,4 +1,5 @@
-/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v76 Hanafi fiqh; v75 clean student view).
+/* دارالحفاظ تفهیم القرآن — پرسش AI assistant overlay (v80 small draggable
+   ✨ icon, hides under sheets/modals; v76 Hanafi fiqh; v75 clean student view).
    Floating ✨ icon (home + chat) -> full-screen AI chat. Back / Android
    back / swipe-down closes, returning to the exact previous screen.
    Account required. Key paste only مدیر مدرسه/admin, inside overlay.
@@ -23,16 +24,19 @@ async function api(body,timeout,signal){
   const j=await r.json().catch(()=>({}));return{status:r.status,j};}
  finally{clearTimeout(to);}}
 const CSS=`
-#tqAiFab{position:fixed;left:14px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:95;
- width:54px;height:54px;border-radius:50%;border:1.5px solid #f0dca8;cursor:pointer;
- background:linear-gradient(145deg,#e9cd85,#b98f3e);color:#07201a;font-size:25px;line-height:1;
- box-shadow:0 12px 30px #000a;display:grid;place-items:center;font-family:inherit;
- transition:transform .18s,opacity .18s}
-#tqAiFab:active{transform:scale(.92)}
-#tqAiFab .lbl{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);
+/* v80: small 44px draggable icon; never above a sheet/modal/call/AI screen */
+#tqAiFab{position:fixed;left:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:95;
+ width:44px;height:44px;border-radius:50%;border:1.5px solid #f0dca8;cursor:grab;padding:0;
+ background:linear-gradient(145deg,#e9cd85,#b98f3e);color:#07201a;font-size:19px;line-height:1;
+ box-shadow:0 8px 22px #0009;display:grid;place-items:center;font-family:inherit;
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ -webkit-tap-highlight-color:transparent;transition:transform .15s,opacity .15s}
+#tqAiFab:active{transform:scale(.94)}
+#tqAiFab.dragging{cursor:grabbing;transform:scale(1.08);transition:none;opacity:.95}
+#tqAiFab .lbl{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);pointer-events:none;
  background:#07201a;color:#e8cf96;border:1px solid #c9a45c88;border-radius:99px;
- font-size:10px;font-weight:800;padding:1px 8px;white-space:nowrap}
-body:has(.tcapp) #tqAiFab{bottom:calc(92px + env(safe-area-inset-bottom))}
+ font-size:9px;font-weight:800;padding:0 6px;line-height:1.7;white-space:nowrap}
+body:has(.tc-sheetwrap) #tqAiFab,body:has(.tqpopwrap) #tqAiFab,
 body:has(.tc-call) #tqAiFab,body:has(#tqAiOverlay) #tqAiFab{display:none}
 #tqAiOverlay{position:fixed;inset:0;z-index:150;height:100dvh;display:flex;flex-direction:column;
  background:radial-gradient(560px 340px at 50% -60px,#14532d66,transparent),#051612;
@@ -271,14 +275,73 @@ async function openAi(){
  }catch(e){S.loaded=true;S.keyOpen=false;}
  if(S.open)render();
 }
+/* v80 drag: pointer events (touch + mouse), tap opens, drag only moves.
+   Position remembered per device as a fraction, clamped in viewport. */
+const FAB_KEY='tq-ai-fab-pos';
+function fabMoved(dx,dy){return dx*dx+dy*dy>36;} /* >6px = drag, not tap */
+function fabClamp(x,y,w,h,vw,vh,ins){ins=ins||{};const m=8;
+ const minX=m+(ins.l||0),minY=m+(ins.t||0);
+ const maxX=Math.max(minX,vw-w-m-(ins.r||0));
+ const maxY=Math.max(minY,vh-h-m-6-(ins.b||0)); /* 6px for the tiny label */
+ return{x:Math.min(Math.max(x,minX),maxX),y:Math.min(Math.max(y,minY),maxY)};}
+function safeInsets(){try{const p=document.createElement('div');
+ p.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+ document.body.appendChild(p);const c=getComputedStyle(p);
+ const v={t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,
+  b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0};
+ p.remove();return v;}catch(e){return{t:0,r:0,b:0,l:0};}}
+function placeFab(b,x,y){
+ const p=fabClamp(x,y,b.offsetWidth||44,b.offsetHeight||44,
+  window.innerWidth,window.innerHeight,safeInsets());
+ b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.bottom='auto';return p;}
+function loadFab(){try{const p=JSON.parse(localStorage.getItem(FAB_KEY)||'null');
+ if(p&&isFinite(p.fx)&&isFinite(p.fy))return{fx:Math.min(1,Math.max(0,p.fx)),fy:Math.min(1,Math.max(0,p.fy))};
+ }catch(e){}return null;}
+function placeFabFrac(b,p){
+ placeFab(b,p.fx*Math.max(0,window.innerWidth-(b.offsetWidth||44)),
+  p.fy*Math.max(0,window.innerHeight-(b.offsetHeight||44)));}
+function saveFab(b){try{const r=b.getBoundingClientRect();
+ localStorage.setItem(FAB_KEY,JSON.stringify({
+  fx:r.left/Math.max(1,window.innerWidth-r.width),
+  fy:r.top/Math.max(1,window.innerHeight-r.height)}));}catch(e){}}
 function mountFab(){
  if(document.getElementById('tqAiFab'))return;
  const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
  const b=document.createElement('button');b.id='tqAiFab';
  b.setAttribute('aria-label','پرسش AI — دستیار');
- b.innerHTML='✨<span class="lbl">پرسش AI</span>';
- b.onclick=openAi;document.body.appendChild(b);
+ b.innerHTML='✨<span class="lbl">پرسش</span>';
+ document.body.appendChild(b);
+ const saved=loadFab();if(saved)placeFabFrac(b,saved);
+ let drag=null,suppressClick=0;
+ b.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button>0)return;
+  const r=b.getBoundingClientRect();
+  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:r.left,oy:r.top,moved:false};
+  try{b.setPointerCapture(e.pointerId);}catch(err){}
+  e.preventDefault();});
+ b.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(!drag.moved&&fabMoved(dx,dy)){drag.moved=true;b.classList.add('dragging');}
+  if(drag.moved){placeFab(b,drag.ox+dx,drag.oy+dy);e.preventDefault();}});
+ const endDrag=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const wasDrag=drag.moved;drag=null;b.classList.remove('dragging');
+  suppressClick=Date.now()+400; /* the click after pointerup must not reopen */
+  if(wasDrag)saveFab(b);
+  else if(e.type==='pointerup')openAi();};
+ b.addEventListener('pointerup',endDrag);
+ b.addEventListener('pointercancel',endDrag);
+ b.addEventListener('click',e=>{ /* keyboard Enter/Space only */
+  if(Date.now()<suppressClick)return;if(e.detail===0)openAi();});
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+ const reclamp=()=>{const p=loadFab();
+  if(p)placeFabFrac(b,p);
+  else if(b.style.left)placeFab(b,parseFloat(b.style.left)||12,parseFloat(b.style.top)||12);};
+ addEventListener('resize',reclamp);
+ addEventListener('orientationchange',reclamp);
 }
+window.__tqAiFab={clamp:fabClamp,moved:fabMoved};
 window.tqAiOpen=openAi;window.tqAiClose=closeAi;
 window.tqAiRender=function(){openAi();}; /* legacy section road -> overlay */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountFab);

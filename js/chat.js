@@ -625,6 +625,26 @@ function injectCss() {
 .tc-newpill{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:6;border:0;border-radius:99px;padding:9px 18px;font:inherit;font-weight:900;font-size:14px;background:linear-gradient(145deg,#e3c47c,#b98f3e);color:#122a1e;box-shadow:0 10px 26px #000a;cursor:pointer}
 .tc-threadwrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}.tc-threadwrap .tc-msgs{min-height:0}
 @media(prefers-reduced-motion:reduce){.tc-giftbig .tc-giftart,.tc-giftbig .tc-giftshine{animation:none}}
+/* v80 professional message menu: compact sheet, reaction pill, grouped
+   Dari rows with clean SVG icons (no emoji icons, no mixed labels).
+   Dim backdrop only — no backdrop blur (v79 lightness lesson). */
+.tc-sheetwrap{background:rgba(0,0,0,.55)}
+.tc-sheet{width:min(430px,100%);border-radius:20px 20px 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+.tc-grab{width:38px;height:4px;margin:0 auto 10px}
+.tc-msgmenu{direction:rtl;text-align:right}
+.tc-reactrow{display:flex;gap:2px;justify-content:space-between;background:#ffffff0d;border:1px solid #ffffff14;border-radius:99px;padding:4px;margin:0 2px 2px}
+.tc-reactrow button{flex:1;max-width:52px;height:40px;font-size:21px;background:none;border:0;border-radius:99px;cursor:pointer;padding:0;line-height:1}
+.tc-reactrow button:active{background:#ffffff1c;transform:scale(1.12)}
+.tc-reactrow button.on{background:#c9a45c33;box-shadow:inset 0 0 0 1.5px #c9a45c}
+.tc-mgroup{background:#ffffff08;border:1px solid #ffffff10;border-radius:16px;overflow:hidden;margin-top:8px}
+.tc-mgroup button{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;background:none;border:0;color:#f3efe4;font:inherit;font-size:15.5px;padding:0 14px;cursor:pointer;text-align:right}
+.tc-mgroup button+button{border-top:1px solid #ffffff0f}
+.tc-mgroup button:active{background:#ffffff12}
+.tc-mgroup button.danger{color:#ff8f8f}
+.tc-mico{flex:0 0 22px;width:22px;height:22px;display:grid;place-items:center;opacity:.85}
+.tc-mico svg{width:21px;height:21px;display:block}
+.tc-mgroup button.danger .tc-mico{opacity:1}
+@media(max-width:340px){.tc-reactrow button{font-size:19px;height:38px}.tc-mgroup button{font-size:15px;padding:0 12px}}
 `;
   document.head.appendChild(st);
 }
@@ -765,7 +785,7 @@ function sheet(html) {
   closeSheetDom();
   const w = document.createElement('div');
   w.className = 'tc-sheetwrap'; w.id = 'tcSheetWrap';
-  w.innerHTML = `<div class="tc-sheet" role="dialog"><div class="tc-grab"></div>${html}</div>`;
+  w.innerHTML = `<div class="tc-sheet" role="dialog" aria-modal="true"><div class="tc-grab"></div>${html}</div>`;
   w.addEventListener('click', e => { if (e.target === w) closeSheet(); });
   S.root.appendChild(w); S.sheetOpen = true;
   try { history.pushState({ tcSheet: 1 }, ''); } catch (e) {}
@@ -780,6 +800,9 @@ function closeSheet() {
   closeSheetDom();
   S.suppressPop++; try { history.back(); } catch (e) { S.suppressPop--; }
 }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.sheetOpen) closeSheet();
+});
 function confirmSheet(title, msg, okLabel, danger, onOk) {
   S._confirmCb = onOk;
   sheet(`<div style="text-align:center"><div class="tc-popico">${danger ? '⚠️' : '🌙'}</div>
@@ -1055,7 +1078,7 @@ function renderList() {
   S.root.innerHTML = `
   <div class="tc-top"><button class="tc-icon" data-act="back" aria-label="Back">←</button>
     <div class="tc-grow"><h1>Chats · گفتگو</h1>
-    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۷۹${roleBadge()}</div></div>
+    <div class="tc-sub" dir="auto">${esc(me.name || '')}${me.username ? ' · @' + esc(me.username) : ''} · online · نسخه ۸۰${roleBadge()}</div></div>
     <button class="tc-icon" data-act="themes" aria-label="Themes" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px;font-weight:800">🎨 تم</button>
     <button class="tc-icon" data-act="open-profile" aria-label="Profile">${me.avatar ? `<img class="tc-ava" style="--s:34px;width:34px;height:34px" src="${esc(me.avatar)}" alt="">` : '👤'}</button>
 </div>
@@ -1505,6 +1528,19 @@ async function sendMessage(kind, body, meta) {
     toast(errText(e) + ' — روی پیام بزنید تا دوباره فرستاده شود');
   }
 }
+/* v80 menu icons: clean inline SVG, stroke = currentColor */
+const _svg = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const MICO = {
+  reply: _svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 7 7v3"/>'),
+  copy: _svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
+  edit: _svg('<path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5Z"/>'),
+  trash: _svg('<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/>'),
+  gift: _svg('<rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8s-4.5.2-4.5-2.3C7.5 3.6 12 3.4 12 8Zm0 0s4.5.2 4.5-2.3C16.5 3.6 12 3.4 12 8Z"/>'),
+  pin: _svg('<path d="M9 4h6l-1 7 3 3H7l3-3Z"/><path d="M12 14v7"/>'),
+  link: _svg('<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+  x: _svg('<path d="M6 6l12 12M18 6 6 18"/>')
+};
+const mico = n => `<span class="tc-mico" aria-hidden="true">${MICO[n]}</span>`;
 function msgMenu(m) {
   const t = S.thread, mine = +m.sender === +S.me.id;
   if (m._temp) {
@@ -1517,18 +1553,24 @@ function msgMenu(m) {
     return;
   }
   S._menuMsg = m;
-  sheet(`<div class="tc-reactrow">${['🤲', '❤️', '👍', '😂', '😢', '🙏'].map(e =>
-      `<button data-act="react" data-e="${e}">${e}</button>`).join('')}</div>
-    <div class="tc-menu">
-      <button data-act="msg-reply">↩️ Reply · جواب</button>
-      ${m.kind === 'gift' && !m.deleted ? '<button data-act="gift-view">🎁 دیدن هدیه</button>' : ''}
-      ${m.kind === 'gift' && !m.deleted && !mine ? `<button data-act="gift-pin" data-id="${esc(m.body)}">${giftShelf().includes(m.body) ? '📌 برداشتن از قفسهٔ پروفایل' : '📌 سنجاق در قفسهٔ پروفایل'}</button>` : ''}
-      ${m.kind === 'text' && !m.deleted ? '<button data-act="msg-copy">📋 Copy · کاپی</button>' : ''}
-      ${mine && m.kind === 'text' && !m.deleted ? '<button data-act="msg-edit">✏️ Edit · ویرایش</button>' : ''}
-      ${!m.deleted ? '<button class="danger" data-act="msg-delete-me">🗑️ حذف برای من · Delete for me</button>' : ''}
-      ${mine && !m.deleted ? '<button class="danger" data-act="msg-delete-both">🗑️ حذف برای هر دو · Delete for everyone</button>' : ''}
-      <button data-act="sheet-close">✕ بستن</button>
-    </div>`);
+  const myReact = (m.reactions || []).find(r => +r.user_id === +S.me.id);
+  const delRows = [
+    !m.deleted ? `<button class="danger" data-act="msg-delete-me">${mico('trash')}حذف برای من</button>` : '',
+    mine && !m.deleted ? `<button class="danger" data-act="msg-delete-both">${mico('trash')}حذف برای همه</button>` : ''
+  ].join('');
+  sheet(`<div class="tc-msgmenu" dir="rtl">
+    <div class="tc-reactrow">${['🤲', '❤️', '👍', '😂', '😢', '🙏'].map(e =>
+      `<button data-act="react" data-e="${e}" class="${myReact && myReact.emoji === e ? 'on' : ''}" aria-label="واکنش ${e}">${e}</button>`).join('')}</div>
+    <div class="tc-menu tc-mgroup">
+      <button data-act="msg-reply">${mico('reply')}جواب</button>
+      ${m.kind === 'gift' && !m.deleted ? `<button data-act="gift-view">${mico('gift')}دیدن هدیه</button>` : ''}
+      ${m.kind === 'gift' && !m.deleted && !mine ? `<button data-act="gift-pin" data-id="${esc(m.body)}">${mico('pin')}${giftShelf().includes(m.body) ? 'برداشتن از قفسهٔ پروفایل' : 'سنجاق در قفسهٔ پروفایل'}</button>` : ''}
+      ${m.kind === 'text' && !m.deleted ? `<button data-act="msg-copy">${mico('copy')}کاپی</button>` : ''}
+      ${mine && m.kind === 'text' && !m.deleted ? `<button data-act="msg-edit">${mico('edit')}ویرایش</button>` : ''}
+    </div>
+    ${delRows ? `<div class="tc-menu tc-mgroup">${delRows}</div>` : ''}
+    <div class="tc-menu tc-mgroup"><button data-act="sheet-close">${mico('x')}بستن</button></div>
+  </div>`);
 }
 async function reactMsg(m, emoji) {
   const t = S.thread;
@@ -1713,13 +1755,16 @@ function channelInfoSheet() {
 function postMenu(p) {
   const ch = S.channel, mine = +p.author === +S.me.id;
   S._menuPost = p;
-  sheet(`<div class="tc-menu">
-    <button data-act="post-copy">📋 Copy · کاپی</button>
-    <button data-act="post-share">🔗 Copy post link</button>
-    ${mine ? '<button data-act="post-edit">✏️ Edit · ویرایش</button>' : ''}
-    ${ch.can_post ? `<button data-act="post-pin">${p.pinned ? '📌 Unpin' : '📌 Pin · سنجاق'}</button>` : ''}
-    ${(mine || ch.is_owner) ? '<button class="danger" data-act="post-delete">🗑️ Delete · حذف</button>' : ''}
-    <button data-act="sheet-close">✕ بستن</button></div>`);
+  sheet(`<div class="tc-msgmenu" dir="rtl">
+    <div class="tc-menu tc-mgroup">
+      <button data-act="post-copy">${mico('copy')}کاپی</button>
+      <button data-act="post-share">${mico('link')}کاپی لینک پست</button>
+      ${mine ? `<button data-act="post-edit">${mico('edit')}ویرایش</button>` : ''}
+      ${ch.can_post ? `<button data-act="post-pin">${mico('pin')}${p.pinned ? 'برداشتن سنجاق' : 'سنجاق'}</button>` : ''}
+    </div>
+    ${(mine || ch.is_owner) ? `<div class="tc-menu tc-mgroup"><button class="danger" data-act="post-delete">${mico('trash')}حذف</button></div>` : ''}
+    <div class="tc-menu tc-mgroup"><button data-act="sheet-close">${mico('x')}بستن</button></div>
+  </div>`);
 }
 
 /* ---------- profile / roles ---------- */
@@ -1758,7 +1803,9 @@ function renderProfile() {
       <button class="tc-btn ghost" data-act="admin-promote">⭐ ادمین شود</button>
       <button class="tc-btn ghost" data-act="admin-demote">حذف ادمین</button>
       <button class="tc-btn ghost" data-act="open-inbox">📥 صندوق مدیر مدرسه</button>
+      <button class="tc-btn ghost" data-act="open-stats">📊 آمار خصوصی</button>
     </div>` : ''}
+    ${role === 'admin' ? `<button class="tc-btn ghost" data-act="open-stats">📊 آمار خصوصی</button>` : ''}
     ${giftShelfHtml(giftShelf(), true)}
     <label class="tc-label">تم گفتگو · Chat theme</label>
     <div class="tc-themes">${THEMES.map(([k, label]) => `<button class="tc-theme ${getTheme() === k ? 'on' : ''}" data-act="theme-set" data-th="${k}">${label}</button>`).join('')}</div>
@@ -2198,6 +2245,7 @@ async function onAct(act, el) {
       { const u = $('tcUser'); if (u) u.focus(); } break;
     case 'mgr-cancel': closeSheet(); break;
     case 'open-inbox': closeSheetDom(); loadInbox(true).catch(e => toast(errText(e))); break;
+    case 'open-stats': closeChat(); setTimeout(() => { if (window.tqAdminEntry) tqAdminEntry(); }, 60); break;
     case 'open-dm-thread': { const u = S.inbox.find(x => +x.id === +el.dataset.thread);
       openThread({ kind: 'dm', threadId: +el.dataset.thread, title: el.dataset.name, isOwner: true,
         other: u ? { id: u.user_id, name: u.name, username: u.username, avatar: u.avatar, last_seen: u.last_seen } : null }); break; }
@@ -2643,7 +2691,7 @@ window.tqMessageManager = function () {
   // expired token: signOutSilent shows the gate sheet.
 };
 /* test hooks (harmless): lets the DOM harness drive real clicks */
-window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches, GIFTS, giftSvg, giftCardHtml, giftMiniHtml, giftShelf, toggleGiftPin, preview };
+window.__tc = { S, signOut, api, apiRetry, authApi, setToken, openThread, loadHome, loadThread, onSearchInput, runSearch, onStreamChange, flushOutbox, outboxAll, sendMessage, resetAccountState, wipeAccountCaches, GIFTS, giftSvg, giftCardHtml, giftMiniHtml, giftShelf, toggleGiftPin, preview, sheet, closeSheet, msgMenu, bindEvents, injectCss };
 if (window.__tqPendingManager) { S.pendingManager = true; window.__tqPendingManager = false; }
 if (window.__tqChatPending) { window.__tqChatPending = false; setTimeout(() => { window.openChat(); if (!S.token && S.pendingManager) managerNeedsAccount(); }, 0); }
 })();

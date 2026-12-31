@@ -200,8 +200,8 @@ nav button{font-size:11px;padding:6px 2px;border-radius:12px}
 nav button .ni{font-size:18px}
 footer{font-size:12.5px;padding:16px 14px 110px}
 #msgMgrBtn{padding:10px 20px!important;font-size:14px!important;margin-top:12px!important}
-#statsBtn{padding:8px 20px!important;font-size:13.5px!important}
-#statsPanel{border-radius:16px!important;padding:13px 14px!important;font-size:14px}
+#adminLink{min-height:48px;padding:12px 26px!important;font-size:15px!important}
+#statsPanel{border-radius:16px!important;padding:13px 14px!important;font-size:14px;scroll-margin-top:14px}
 .tqpop{width:min(440px,100%);padding:13px 18px calc(18px + env(safe-area-inset-bottom))}
 .tqpop .ico{width:58px;height:58px;font-size:28px;margin-bottom:9px}
 .tqpop h2{font-size:18px}.tqpop p{font-size:14.5px}
@@ -212,7 +212,7 @@ footer{font-size:12.5px;padding:16px 14px 110px}
 nav button{min-width:0}nav button .nl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:430px){nav{gap:2px;padding:5px}nav button{font-size:10.5px;padding:6px 1px}nav button .ni{font-size:17px}}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۷۹ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۸۰ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div id="installBanner" hidden style="margin:14px 0;background:linear-gradient(145deg,#14532d,#0a271c);border:1.5px solid #c9a45c;border-radius:22px;padding:16px 18px;box-shadow:0 16px 44px #0009">
 <div style="display:flex;gap:13px;align-items:center"><img src="assets/logo.png" alt="" style="width:54px;height:54px;border-radius:16px;background:#fff;object-fit:cover">
 <div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17px;color:#f6e7bd">دارالحفاظ تفهیم القرآن</div>
@@ -225,7 +225,7 @@ nav button{min-width:0}nav button .nl{white-space:nowrap;overflow:hidden;text-ov
 <section class="libcard" onclick="openLibrary()" aria-label="کتابخانهٔ دارالحفاظ"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>مدیر مدرسه · عزت الله متواضع<br>نسخه ۷۹ (tq-v79)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — شهر از IP تقریبی، VPN ممکن است شهر را بدل کند، موقعیت دقیق گرفته نمی‌شود؛ مدیرها دستگاه‌ها را می‌بینند.</div><button id="msgMgrBtn" onclick="tqMessageManager&&tqMessageManager()" style="margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:99px;padding:13px 28px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0008">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button><br><button id="statsBtn" onclick="openStats()" hidden style="margin-top:14px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:10px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">📊 آمار خصوصی</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:12px;background:none;border:0;color:#7d927f;font:inherit;font-size:12px;opacity:.75;cursor:pointer">🔒 ورود مدیر</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>مدیر مدرسه · عزت الله متواضع<br>نسخه ۸۰ (tq-v80)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — موقعیت دقیق گرفته نمی‌شود.</div><button id="msgMgrBtn" onclick="tqMessageManager&&tqMessageManager()" style="margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:99px;padding:13px 28px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0008">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:14px;min-height:48px;background:#0a2a21;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:12px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">🔒 ورود مدیر · آمار خصوصی</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null;
@@ -277,7 +277,7 @@ function cardTap(e,id){const sel=window.getSelection&&window.getSelection().toSt
 function render(){const q=document.getElementById('q').value.trim();
 const match=x=>!q||(x.title+x.subtitle+x.point+x.moral).includes(q);
 let html='';
-if(filter==='hifz'&&!q){const el=document.getElementById('list');if(window.tqHifzRender){tqHifzRender(el);counter();return;}el.innerHTML='<p class="muted">🌿 دفتر حفظ باز می‌شود… یک لحظه</p>';const sc=document.createElement('script');sc.src='js/hifz.js?v=79';sc.onload=()=>{if(filter==='hifz')render();};sc.onerror=()=>{el.innerHTML='<div class="card" style="cursor:default"><h2>🌿 حفظ قرآن</h2><p class="muted">دفتر حفظ بار نشد — یک بار با انترنت باز کن، بعد بدون انترنت هم کار می‌کند.</p></div>';};document.head.appendChild(sc);counter();return;}
+if(filter==='hifz'&&!q){const el=document.getElementById('list');if(window.tqHifzRender){tqHifzRender(el);counter();return;}el.innerHTML='<p class="muted">🌿 دفتر حفظ باز می‌شود… یک لحظه</p>';const sc=document.createElement('script');sc.src='js/hifz.js?v=80';sc.onload=()=>{if(filter==='hifz')render();};sc.onerror=()=>{el.innerHTML='<div class="card" style="cursor:default"><h2>🌿 حفظ قرآن</h2><p class="muted">دفتر حفظ بار نشد — یک بار با انترنت باز کن، بعد بدون انترنت هم کار می‌کند.</p></div>';};document.head.appendChild(sc);counter();return;}
 if(filter==='exam'&&!q){html=examHome();document.getElementById('list').innerHTML=html;counter();return;}
 if(filter==='library'&&!q){const past=DAYS.slice();
 html=past.length?past.map(day=>`<h2 style="color:#e8cf96;margin:18px 4px 2px;font-size:17px">📅 ${day.label}${day.date===TODAY?' · امروز':''}</h2><div class="muted" style="margin:0 4px">${day.items.filter(x=>read().includes(x.id)).length} از ${day.items.length} درس این روز خوانده شد</div>`+day.items.map(card).join('')).join('')
@@ -474,7 +474,7 @@ else{el.innerHTML='📴 انترنت نیست — آخرین درس ذخیره�
 // checked on open/focus/online/every 60s; a newer server version clears
 // Cache Storage, updates the SW and reloads to ?v=<server> by itself.
 // localStorage (chat sign-in, stats unlock, progress) is NEVER cleared.
-const TQ_VERSION=79;let tqUpdating=false,tqLastVerCheck=0;
+const TQ_VERSION=80;let tqUpdating=false,tqLastVerCheck=0;
 async function tqServerVersion(){const ctl=('AbortController' in window)?new AbortController():null;
 const t=ctl?setTimeout(()=>ctl.abort(),8000):null;
 try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});
@@ -660,12 +660,13 @@ const u=localStorage.getItem('tq-stats-token');if(u)h['x-tq-stats-token']=u;retu
 async function tqStatsFetch(){const h=tqStatsHeaders();h['x-tq-device']=tqDeviceId();if(!h.Authorization&&!h['x-tq-stats-token'])return null;
 try{const r=await fetch('api/stats',{headers:h});if(!r.ok)return null;return await r.json();}catch(e){return null;}}
 window._tqIsZain=false;
-async function tqStatsProbe(){const h=tqStatsHeaders();h['x-tq-device']=tqDeviceId();const b=document.getElementById('statsBtn');
-if(!h.Authorization&&!h['x-tq-stats-token']){window._tqIsZain=false;if(b)b.hidden=true;return false;}
+async function tqStatsProbe(){const h=tqStatsHeaders();h['x-tq-device']=tqDeviceId();const b=document.getElementById('adminLink');
+const label=z=>{if(b)b.textContent=z?'📊 آمار خصوصی':'🔒 ورود مدیر · آمار خصوصی';};
+if(!h.Authorization&&!h['x-tq-stats-token']){window._tqIsZain=false;label(false);return false;}
 try{const r=await fetch('api/stats?probe=1',{headers:h});
-if(!r.ok){window._tqIsZain=false;if(b)b.hidden=true;return false;}
+if(!r.ok){window._tqIsZain=false;label(false);return false;}
 const d=await r.json();window._tqIsZain=!!d.is_zain;window._tqStatsUser=d.username||null;
-if(b)b.hidden=!d.is_zain;return !!d.is_zain;}catch(e){return false;}}
+label(!!d.is_zain);return !!d.is_zain;}catch(e){label(false);return false;}}
 window.tqStatsProbe=tqStatsProbe;
 tqStatsProbe();
 addEventListener('focus',tqStatsProbe);
@@ -684,12 +685,14 @@ else await tqPopup({icon:'🔒',title:'کد درست نیست',msg:d.error==='cl
 catch(e){await tqPopup({icon:'📴',title:'انترنت نیست',msg:'انترنت را بررسی کن و دوباره کوشش کن.',ok:'درست است'});}}
 window.tqAdminEntry=tqAdminEntry;
 function tqStatsLock(){try{localStorage.removeItem('tq-stats-token');}catch(e){}
-const p=document.getElementById('statsPanel');if(p){p.hidden=true;p.innerHTML='';}tqStatsProbe();}
+const p=document.getElementById('statsPanel');if(p){p.hidden=true;p.innerHTML='';}
+const b=document.getElementById('adminLink');if(b)b.textContent='🔒 ورود مدیر · آمار خصوصی';tqStatsProbe();}
 window.tqStatsLock=tqStatsLock;
 function tqDevToggle(i){const e=document.getElementById('tqDev'+i);if(e)e.hidden=!e.hidden;}
 window.tqDevToggle=tqDevToggle;
 async function openStats(){const p=document.getElementById('statsPanel');if(!p)return;p.hidden=false;p.innerHTML='<div style="text-align:center;padding:18px"><div style="font-size:36px">📊</div><div style="margin-top:8px">در حال گرفتن آمار…</div></div>';
-const d=await tqStatsFetch();if(!d||!d.ok){p.innerHTML='<div style="text-align:center;padding:18px"><div style="font-size:36px">📴</div><div style="margin-top:8px;line-height:1.9">آمار حالا در دسترس نیست.<br>انترنت را بررسی کن و دوباره کوشش کن.</div></div>';return;}
+p.scrollIntoView({behavior:'smooth',block:'start'});
+const d=await tqStatsFetch();if(!d||!d.ok){p.innerHTML='<div style="text-align:center;padding:18px"><div style="font-size:36px">📴</div><div style="margin-top:8px;line-height:1.9">آمار حالا در دسترس نیست.<br>انترنت را بررسی کن و دوباره کوشش کن.</div><button onclick="tqAdminEntry()" style="margin-top:12px;min-height:48px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:12px 28px;font:inherit;font-size:15px;font-weight:900;cursor:pointer">🔄 دوباره کوشش کن</button></div>';p.scrollIntoView({behavior:'smooth',block:'start'});return;}
 const st=d.stats||{},fa=n=>String(n??0).replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c]);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names={app:'باز کردن برنامه',today:'امروز',quran:'قرآن',hadith:'حدیث',aqeedah:'عقیده',book:'کتاب روز',science:'علم و قرآن',seerah:'سیرت',dua:'دعا و ذکر',exam:'امتحان هفته',library:'آرشیف درس‌ها',siraj:'سراج التجوید',hifz:'حفظ قرآن',ai:'پرسش AI',chat:'Chat'};
@@ -742,10 +745,10 @@ p.innerHTML='<div style="text-align:center;padding:4px 0 2px">'
 +'<div style="margin-top:8px">'+(rows||'<div style="text-align:center;opacity:.7;padding:14px">هنوز دستگاهی ثبت نشده.</div>')+'</div>'
 +'<div style="opacity:.55;font-size:12px;margin-top:12px;line-height:1.9">روی هر دستگاه بزن تا جزئیاتش باز شود. شمارش از '+esc(st.counting_since||'امروز')+' شروع شده. شهر از IP تقریبی، VPN ممکن است شهر را بدل کند، موقعیت دقیق گرفته نمی‌شود. 🛡️ یعنی ساعت تلفن و IP یک‌جا را نشان نمی‌دهند. یک نفر با دو تلفون = دو دستگاه.</div>'
 +'<div style="text-align:center"><button onclick="tqStatsLock()" style="margin-top:10px;background:none;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:6px 18px;font:inherit;font-size:13px;cursor:pointer">🔒 بستن روی این دستگاه</button></div>';
-p.scrollIntoView({behavior:'smooth',block:'center'});}
+p.scrollIntoView({behavior:'smooth',block:'start'});}
 if('serviceWorker' in navigator){let swReg=null;
 function tqSwCheck(){if(swReg&&navigator.onLine)swReg.update().catch(()=>{});}
-navigator.serviceWorker.register('sw.js?v=79').then(r=>{swReg=r;tqSwCheck();
+navigator.serviceWorker.register('sw.js?v=80').then(r=>{swReg=r;tqSwCheck();
 r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{
 if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'tq-skip-waiting'});});});}).catch(()=>{});
 setInterval(tqSwCheck,180000);
@@ -776,11 +779,11 @@ window.__tqChatPending=false;window.__tqChatLoading=false;window.tqMessageManage
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">گفتگو باز می‌شود…</h2><p class="muted">یک لحظه صبر کن 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">برگشت به درس‌ها</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=79';
+ const sc=document.createElement('script');sc.src='js/chat.js?v=80';
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='گفتگو باز نشد — انترنت را بررسی کن و دوباره روی گفتگو بزن.';};
  document.body.appendChild(sc);
  setTimeout(()=>{const w=document.getElementById('tqChatWait');
   if(w&&window.__tqChatPending)w.textContent='هنوز در راه است… انترنت ضعیف است، کمی صبر کن.';},6000);};
-</script><script defer src="js/ai.js?v=79"></script></body></html>
+</script><script defer src="js/ai.js?v=80"></script></body></html>
