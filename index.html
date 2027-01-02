@@ -212,7 +212,7 @@ footer{font-size:12.5px;padding:16px 14px 110px}
 nav button{min-width:0}nav button .nl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:430px){nav{gap:2px;padding:5px}nav button{font-size:10.5px;padding:6px 1px}nav button .ni{font-size:17px}}
 </style></head><body><div class="wrap">
-<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۸۱ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
+<header><div class="logo"><img src="assets/logo.png" alt="دارالحفاظ تفهیم القرآن"></div><div class="title">دارالحفاظ تفهیم القرآن</div><div class="sub">قرآن، حدیث، عقیده و کتاب‌های اسلامی — به زبان سادهٔ دری</div><div class="date" id="date"></div><div class="ver" id="verBadge">نسخه ۸۲ · به‌روزرسانی خودکار 🔄</div> <button id="refreshBtn" onclick="tqRefresh(this)" style="margin-top:8px;background:#c9a45c;color:#07201a;border:0;border-radius:99px;padding:5px 16px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer">🔄 تازه کن</button><div class="weather" id="weather" aria-live="polite"></div><div class="offlinebar" id="offlineBar" aria-live="polite"></div></header>
 <div id="installBanner" hidden style="margin:14px 0;background:linear-gradient(145deg,#14532d,#0a271c);border:1.5px solid #c9a45c;border-radius:22px;padding:16px 18px;box-shadow:0 16px 44px #0009">
 <div style="display:flex;gap:13px;align-items:center"><img src="assets/logo.png" alt="" style="width:54px;height:54px;border-radius:16px;background:#fff;object-fit:cover">
 <div style="flex:1;min-width:0"><div style="font-weight:900;font-size:17px;color:#f6e7bd">دارالحفاظ تفهیم القرآن</div>
@@ -222,10 +222,11 @@ nav button{min-width:0}nav button .nl{white-space:nowrap;overflow:hidden;text-ov
 <div class="hero"><div class="arabic">أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ</div><p>بدانید که تنها با یاد خدا دل‌ها آرام می‌گیرند. (رعد: ۲۸)</p></div>
 <div class="install" id="install"><div class="sec">📲 نصب برنامه</div><h2>دارالحفاظ تفهیم القرآن را در تلفونت نصب کن</h2><p class="muted">مثل برنامه‌های دیگر روی صفحهٔ تلفونت می‌نشیند و بدون انترنت هم باز می‌شود.</p><button class="btn" onclick="openInstallSheet()">📲 نصب برنامه</button><div id="installBody"></div></div>
 <section class="sections" aria-label="بخش‌ها"><h2>🌙 بخش‌ها</h2><div class="secgrid" id="secgrid"></div></section>
-<section class="libcard" onclick="openLibrary()" aria-label="کتابخانهٔ دارالحفاظ"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
+<section class="libcard" onclick="openBook('ramadan')" aria-label="شرح و ترجمهٔ احادیث ماه مبارک رمضان"><img src="assets/ramadan/p-01.jpg" alt="شرح و ترجمهٔ احادیث ماه مبارک رمضان"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ · کتاب تازه 🌙</div><h2>شرح و ترجمهٔ احادیث ماه مبارک رمضان</h2><div class="muted">۵۷ حدیث رمضان و روزه با ترجمهٔ ساده، شرح مختصر و فقه حدیث<br>تهیه و ترتیب: عزت‌الله متواضع · ۶۴ صفحه · سؤال مسابقه و پاسخ</div><span class="open">📖 باز کردن کتاب</span></div></section>
+<section class="libcard" onclick="openBook('siraj')" aria-label="سراج التجوید"><img src="assets/siraj/p-01.jpg" alt="سراج التجوید"><div><div class="sec">📚 کتابخانهٔ دارالحفاظ</div><h2>سِرَاجُ التَّجْوِيد</h2><div class="muted">تجوید مختصر برای شاگردان به روایت حفص عن عاصم<br>تهیه و ترتیب: عزت‌الله متواضع · ۳۲ صفحه · سؤال و جواب</div><span class="open">📖 باز کردن کتاب</span></div></section>
 <div class="card" style="cursor:default"><div class="sec">📖 پیشرفت خواندن تو</div><h2 id="count">…</h2><div class="bar"><i id="bar" style="width:0%"></i></div><div class="muted" id="left"></div></div>
 <input id="q" placeholder="🔍 جستجو در درس‌ها…"><h2 class="listhead" id="listhead">🏠 درس‌های امروز</h2><main id="list"></main>
-<footer>دارالحفاظ تفهیم القرآن<br>مدیر مدرسه · عزت الله متواضع<br>نسخه ۸۱ (tq-v81)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — موقعیت دقیق گرفته نمی‌شود.</div><button id="msgMgrBtn" onclick="tqMessageManager&&tqMessageManager()" style="margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:99px;padding:13px 28px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0008">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:14px;min-height:48px;background:#0a2a21;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:12px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">🔒 ورود مدیر · آمار خصوصی</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
+<footer>دارالحفاظ تفهیم القرآن<br>مدیر مدرسه · عزت الله متواضع<br>نسخه ۸۲ (tq-v82)<br><div style="font-size:12px;opacity:.6;margin-top:8px">آمار ناشناس برای بهبود برنامه — موقعیت دقیق گرفته نمی‌شود.</div><button id="msgMgrBtn" onclick="tqMessageManager&&tqMessageManager()" style="margin-top:16px;background:linear-gradient(145deg,#e3c47c,#b98f3e);border:0;color:#07201a;border-radius:99px;padding:13px 28px;font:inherit;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0008">🕌 پیام به مدیر مدرسه · عزت الله متواضع</button><br><button id="adminLink" onclick="tqAdminEntry()" style="margin-top:14px;min-height:48px;background:#0a2a21;border:1px solid #c9a45c66;color:#e8cf96;border-radius:99px;padding:12px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer">🔒 ورود مدیر · آمار خصوصی</button><div id="statsPanel" hidden style="max-width:440px;margin:12px auto;text-align:right;background:#0a2a21;border:1px solid #c9a45c44;border-radius:18px;padding:16px 18px;color:#eef3e6"></div></footer></div>
 <nav id="nav"></nav><div id="reader"></div>
 <script>
 let ALL=[],DAYS=[],TODAY='',filter='today',EXAM=null;
@@ -254,9 +255,9 @@ function tqToast(msg,icon){document.querySelectorAll('.tqtoast').forEach(x=>x.re
 window.tqPopup=tqPopup;window.tqToast=tqToast;
 let __tqErrT=0;addEventListener('error',()=>{const n=Date.now();if(n-__tqErrT>5000){__tqErrT=n;tqToast('یک مشکل پیش آمد — دوباره کوشش کنید','⚠️');}});
 try{setHeaderDate(null)}catch(e){} // header date = phone's own today at once, never cached daily // EXAM declared here: drawSections() reads it before the exam block below (TDZ crash killed the whole script in v23)
-const SECTIONS=[['today','🏠','امروز'],['quran','📖','قرآن'],['hadith','🌙','حدیث'],['aqeedah','🕌','عقیده'],['book','📚','کتاب روز'],['science','🔭','علم و قرآن'],['seerah','🕋','سیرت'],['dua','🤲','دعا و ذکر'],['exam','📝','امتحان هفته'],['library','📅','آرشیف درس‌ها'],['siraj','📚','سراج التجوید'],['hifz','🌿','حفظ قرآن'],['chat','💬','Chat']];
+const SECTIONS=[['today','🏠','امروز'],['quran','📖','قرآن'],['hadith','🌙','حدیث'],['aqeedah','🕌','عقیده'],['book','📚','کتاب روز'],['science','🔭','علم و قرآن'],['seerah','🕋','سیرت'],['dua','🤲','دعا و ذکر'],['exam','📝','امتحان هفته'],['library','📅','آرشیف درس‌ها'],['siraj','📚','کتابخانه'],['hifz','🌿','حفظ قرآن'],['chat','💬','Chat']];
 function secCount(f){if(f==='today')return ALL.filter(x=>x._date===TODAY).length;if(f==='library')return DAYS.length;if(f==='exam')return EXAM?EXAM.questions.length:0;if(f==='chat'||f==='hifz'||f==='ai')return '';return ALL.filter(x=>x.section===f).length;}
-function drawSections(){const fa2=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);document.getElementById('secgrid').innerHTML=SECTIONS.map(s=>{const c=secCount(s[0]);const sub=s[0]==='chat'?'گفتگو':s[0]==='hifz'?'دفتر حفظ':s[0]==='siraj'?'۳۲ صفحه':s[0]==='library'?fa2(c)+' روز':s[0]==='exam'?fa2(c)+' سؤال':fa2(c)+' درس';return `<button data-f="${s[0]}" class="${s[0]==='chat'?'chat-tile':''} ${filter===s[0]?'on':''}" onclick="setF('${s[0]}',true)"><span class="si">${s[1]}</span>${s[2]}<span class="sc">${sub}</span></button>`;}).join('');}
+function drawSections(){const fa2=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);document.getElementById('secgrid').innerHTML=SECTIONS.map(s=>{const c=secCount(s[0]);const sub=s[0]==='chat'?'گفتگو':s[0]==='hifz'?'دفتر حفظ':s[0]==='siraj'?'۲ کتاب':s[0]==='library'?fa2(c)+' روز':s[0]==='exam'?fa2(c)+' سؤال':fa2(c)+' درس';return `<button data-f="${s[0]}" class="${s[0]==='chat'?'chat-tile':''} ${filter===s[0]?'on':''}" onclick="setF('${s[0]}',true)"><span class="si">${s[1]}</span>${s[2]}<span class="sc">${sub}</span></button>`;}).join('');}
 const read=()=>{try{return JSON.parse(localStorage.getItem('tq-read')||'[]')}catch(e){return[]}};
 function counter(){const r=read().filter(id=>ALL.some(x=>x.id===id)).length,t=ALL.length;
 document.getElementById('count').textContent=r+' از '+t+' درس خوانده شد';
@@ -277,7 +278,7 @@ function cardTap(e,id){const sel=window.getSelection&&window.getSelection().toSt
 function render(){const q=document.getElementById('q').value.trim();
 const match=x=>!q||(x.title+x.subtitle+x.point+x.moral).includes(q);
 let html='';
-if(filter==='hifz'&&!q){const el=document.getElementById('list');if(window.tqHifzRender){tqHifzRender(el);counter();return;}el.innerHTML='<p class="muted">🌿 دفتر حفظ باز می‌شود… یک لحظه</p>';const sc=document.createElement('script');sc.src='js/hifz.js?v=81';sc.onload=()=>{if(filter==='hifz')render();};sc.onerror=()=>{el.innerHTML='<div class="card" style="cursor:default"><h2>🌿 حفظ قرآن</h2><p class="muted">دفتر حفظ بار نشد — یک بار با انترنت باز کن، بعد بدون انترنت هم کار می‌کند.</p></div>';};document.head.appendChild(sc);counter();return;}
+if(filter==='hifz'&&!q){const el=document.getElementById('list');if(window.tqHifzRender){tqHifzRender(el);counter();return;}el.innerHTML='<p class="muted">🌿 دفتر حفظ باز می‌شود… یک لحظه</p>';const sc=document.createElement('script');sc.src='js/hifz.js?v=82';sc.onload=()=>{if(filter==='hifz')render();};sc.onerror=()=>{el.innerHTML='<div class="card" style="cursor:default"><h2>🌿 حفظ قرآن</h2><p class="muted">دفتر حفظ بار نشد — یک بار با انترنت باز کن، بعد بدون انترنت هم کار می‌کند.</p></div>';};document.head.appendChild(sc);counter();return;}
 if(filter==='exam'&&!q){html=examHome();document.getElementById('list').innerHTML=html;counter();return;}
 if(filter==='library'&&!q){const past=DAYS.slice();
 html=past.length?past.map(day=>`<h2 style="color:#e8cf96;margin:18px 4px 2px;font-size:17px">📅 ${day.label}${day.date===TODAY?' · امروز':''}</h2><div class="muted" style="margin:0 4px">${day.items.filter(x=>read().includes(x.id)).length} از ${day.items.length} درس این روز خوانده شد</div>`+day.items.map(card).join('')).join('')
@@ -319,7 +320,7 @@ function closeReaderDom(){readerOpen=false;document.getElementById('reader').inn
 function closeR(){if(!tqNavBack('reader')&&!tqNavBack('chat'))closeReaderDom();}
 function toggleRead(id){let r=read();r=r.includes(id)?r.filter(x=>x!==id):[...r,id];
 localStorage.setItem('tq-read',JSON.stringify(r));openItem(id,false);counter();}
-const NAV=[['today','🏠','امروز'],['aqeedah','🕌','عقیده'],['hifz','🌿','حفظ'],['exam','📝','امتحان'],['library','📚','آرشیف'],['siraj','📚','سراج'],['chat','💬','Chat']];
+const NAV=[['today','🏠','امروز'],['aqeedah','🕌','عقیده'],['hifz','🌿','حفظ'],['exam','📝','امتحان'],['library','📚','آرشیف'],['siraj','📚','کتابخانه'],['chat','💬','Chat']];
 document.getElementById('nav').innerHTML=NAV.map(s=>`<button data-f="${s[0]}" class="${s[0]==='chat'?'chatbtn':''}" onclick="setF('${s[0]}')"><span class="ni">${s[1]}</span><span class="nl">${s[2]}</span></button>`).join('');
 drawSections();
 function setF(f,scroll,noPush){if(f==='ai'){if(window.tqAiOpen)tqAiOpen();return;}if(window.tqPing)tqPing(f);if(f==='chat'){openChat();return;}if(f==='siraj'){openLibrary();return;}
@@ -328,53 +329,67 @@ function setF(f,scroll,noPush){if(f==='ai'){if(window.tqAiOpen)tqAiOpen();return
 document.getElementById('q').oninput=render;
 
 
-/* ===== کتابخانهٔ دارالحفاظ — سراج التجوید ===== */
-let SIRAJ=null,bkPage=1;
+/* ===== کتابخانهٔ دارالحفاظ — سراج التجوید + احادیث رمضان ===== */
+const BOOKS={
+ siraj:{data:'data/siraj.json',dir:'assets/siraj',key:'tq-siraj-page',short:'سِرَاجُ التَّجْوِيد',meta:'۳۲ صفحه · سؤال و جواب'},
+ ramadan:{data:'data/ramadan.json',dir:'assets/ramadan',key:'tq-ramadan-page',short:'شرح و ترجمهٔ احادیث ماه مبارک رمضان',meta:'۶۴ صفحه · ۵۷ حدیث · سؤال مسابقه و پاسخ',pdf:'assets/ramadan-hadith.pdf'}};
+let BOOKDATA={},bkId='siraj',bkPage=1,SIRAJ=null;
 const bkFa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
-async function loadSiraj(){if(SIRAJ)return SIRAJ;const r=await fetch('data/siraj.json');SIRAJ=await r.json();return SIRAJ;}
-function bkSaved(){return Math.min(32,Math.max(1,parseInt(localStorage.getItem('tq-siraj-page')||'1',10)||1));}
-async function openLibrary(){const b=await loadSiraj();if(!readerOpen)tqNavPush('reader',closeReaderDom);readerOpen=true;
-const saved=bkSaved();
+async function loadBook(id){if(BOOKDATA[id])return BOOKDATA[id];const r=await fetch(BOOKS[id].data);BOOKDATA[id]=await r.json();if(id==='siraj')SIRAJ=BOOKDATA[id];return BOOKDATA[id];}
+async function loadSiraj(){return loadBook('siraj');}
+function bkSaved(id){const b=BOOKDATA[id];const max=b?b.pages:64;return Math.min(max,Math.max(1,parseInt(localStorage.getItem(BOOKS[id].key)||'1',10)||1));}
+function bkImg(id,n){return BOOKS[id].dir+'/p-'+String(n).padStart(2,'0')+'.jpg';}
+async function openLibrary(){if(!readerOpen)tqNavPush('reader',closeReaderDom);readerOpen=true;
+const ids=['ramadan','siraj'];const bs={};for(const id of ids)bs[id]=await loadBook(id);
 document.getElementById('reader').innerHTML=`<div class="reader"><div class="in">
-<div class="rtool"><button class="back" onclick="closeR()">${ICO.back} برگشت</button><span class="ttl">📚 کتابخانهٔ دارالحفاظ</span>
+<div class="rtool"><button class="back" onclick="closeR()">${ICO.back} برگشت</button><span class="ttl">📚 کتابخانهٔ دارالحفاظ</span></div>
+<p class="muted" style="text-align:center">کتاب‌های دارالحفاظ تفهیم القرآن — تهیه و ترتیب: عزت‌الله متواضع</p>
+${ids.map(id=>{const b=bs[id],sv=bkSaved(id);return `<section class="libcard" onclick="openBook('${id}')" aria-label="${b.title}"><img src="${bkImg(id,1)}" alt="${b.title}"><div><div class="sec">📚 ${BOOKS[id].meta}</div><h2>${b.title}</h2><div class="muted">${b.subtitle}<br>تهیه و ترتیب: ${b.author}${sv>1?' · ادامه از صفحهٔ '+bkFa(sv):''}</div><span class="open">📖 ${sv>1?'ادامهٔ خواندن':'باز کردن کتاب'}</span></div></section>`;}).join('')}
+</div></div>`;document.querySelector('.reader').scrollTop=0;}
+async function openBook(id){bkId=id;const b=await loadBook(id);if(!readerOpen)tqNavPush('reader',closeReaderDom);readerOpen=true;
+const saved=bkSaved(id);
+document.getElementById('reader').innerHTML=`<div class="reader"><div class="in">
+<div class="rtool"><button class="back" onclick="openLibrary()">${ICO.back} کتابخانه</button><span class="ttl">📚 کتابخانهٔ دارالحفاظ</span>
 <button class="ic" aria-label="اشتراک کتاب" onclick="shareBook()">${ICO.share}</button></div>
-<div class="bk-cover"><img src="assets/siraj/p-01.jpg" alt="جلد سراج التجوید"></div>
-<div class="bk-title">${b.title}</div><div class="bk-sub">${b.subtitle}<br>تهیه و ترتیب: ${b.author}</div>
-<div class="bk-prog"><i style="width:${saved/32*100}%"></i></div>
-<p class="muted" style="text-align:center">پیشرفت تو: صفحهٔ ${bkFa(saved)} از ${bkFa(32)} · ${bkFa(Math.round(saved/32*100))}٪</p>
+<div class="bk-cover"><img src="${bkImg(id,1)}" alt="جلد ${b.title}"></div>
+<div class="bk-title" style="font-size:${id==='ramadan'?'27px':'38px'};line-height:1.7">${b.title}</div><div class="bk-sub">${b.subtitle}<br>تهیه و ترتیب: ${b.author}</div>
+<div class="bk-prog"><i style="width:${saved/b.pages*100}%"></i></div>
+<p class="muted" style="text-align:center">پیشرفت تو: صفحهٔ ${bkFa(saved)} از ${bkFa(b.pages)} · ${bkFa(Math.round(saved/b.pages*100))}٪</p>
 <div class="bk-nav"><button class="btn" onclick="openBookPage(${saved})">📖 ${saved>1?'ادامه از صفحهٔ '+bkFa(saved):'شروع خواندن'}</button>
 <button class="btn ghost" onclick="openBookPage(1)">از آغاز</button></div>
-<input id="bkq" placeholder="🔍 جستجو در کتاب سراج التجوید…" oninput="bkSearch(this.value)"><div id="bkres"></div>
-<h2 style="color:#f6e7bd">🌙 فهرست درس‌ها</h2>
+${BOOKS[id].pdf?`<div class="bk-nav"><a class="btn ghost" style="text-align:center;text-decoration:none" href="${BOOKS[id].pdf}" download>⬇️ دانلود PDF کتاب (${bkFa(b.pages)} صفحه)</a></div>`:''}
+<input id="bkq" placeholder="🔍 جستجو در این کتاب…" oninput="bkSearch(this.value)"><div id="bkres"></div>
+<h2 style="color:#f6e7bd">🌙 فهرست ${id==='ramadan'?'احادیث':'درس‌ها'}</h2>
 ${b.chapters.map(c=>`<button class="chap" onclick="openBookPage(${c.page})"><b>${c.title}</b><span>صفحهٔ ${bkFa(c.page)}</span></button>`).join('')}
-<p class="src">این کتاب از دارالحفاظ تفهیم القرآن است و با اجازهٔ صاحب آن در برنامه گذاشته شده. منابع هر تعریف در خود درس نوشته شده است.</p>
+<p class="src">این کتاب از دارالحفاظ تفهیم القرآن است و با اجازهٔ صاحب آن در برنامه گذاشته شده. منابع هر حدیث در خود صفحه نوشته شده است.</p>
 </div></div>`;document.querySelector('.reader').scrollTop=0;
-for(let i=1;i<=32;i++){const im=new Image();im.src='assets/siraj/p-'+String(i).padStart(2,'0')+'.jpg';}}
-async function openBookPage(n){const b=await loadSiraj();bkPage=Math.min(32,Math.max(1,n));
-localStorage.setItem('tq-siraj-page',String(bkPage));readerOpen=true;
+for(let i=1;i<=Math.min(b.pages,saved+6);i++){const im=new Image();im.src=bkImg(id,i);}}
+async function openBookPage(n){const b=await loadBook(bkId);bkPage=Math.min(b.pages,Math.max(1,n));
+localStorage.setItem(BOOKS[bkId].key,String(bkPage));readerOpen=true;
 const ch=[...b.chapters].reverse().find(c=>c.page<=bkPage);
 document.getElementById('reader').innerHTML=`<div class="reader"><div class="in">
-<div class="rtool"><button class="back" onclick="openLibrary()">${ICO.back} فهرست</button><span class="ttl">${ch?ch.title:''}</span>
+<div class="rtool"><button class="back" onclick="openBook(bkId)">${ICO.back} فهرست</button><span class="ttl">${ch?ch.title:''}</span>
 <button class="ic" aria-label="کاپی صفحه" onclick="copyBookPage()">${ICO.copy}</button>
 <button class="ic" aria-label="اشتراک صفحه" onclick="shareBook()">${ICO.share}</button>
 <button class="ic" aria-label="واتساپ" onclick="whatsBook()">${ICO.wa}</button></div>
-<div class="bk-prog"><i style="width:${bkPage/32*100}%"></i></div>
-<p class="muted" style="text-align:center">سِرَاجُ التَّجْوِيد · صفحهٔ ${bkFa(bkPage)} از ${bkFa(32)}</p>
-<img class="bk-page" src="assets/siraj/p-${String(bkPage).padStart(2,'0')}.jpg" alt="صفحهٔ ${bkPage} سراج التجوید">
-<div class="bk-nav"><button class="btn ghost" ${bkPage>=32?'disabled style="opacity:.4"':''} onclick="openBookPage(${bkPage+1})">صفحهٔ بعد ←</button>
+<div class="bk-prog"><i style="width:${bkPage/b.pages*100}%"></i></div>
+<p class="muted" style="text-align:center">${BOOKS[bkId].short} · صفحهٔ ${bkFa(bkPage)} از ${bkFa(b.pages)}</p>
+<img class="bk-page" src="${bkImg(bkId,bkPage)}" alt="صفحهٔ ${bkPage} ${b.title}">
+<div class="bk-nav"><button class="btn ghost" ${bkPage>=b.pages?'disabled style="opacity:.4"':''} onclick="openBookPage(${bkPage+1})">صفحهٔ بعد ←</button>
 <button class="btn ghost" ${bkPage<=1?'disabled style="opacity:.4"':''} onclick="openBookPage(${bkPage-1})">→ صفحهٔ قبل</button></div>
 <details><summary style="color:#e8cf96;font-weight:700;cursor:pointer;padding:10px 0">✂️ متن این صفحه — برای کاپی و انتخاب</summary>
 <div class="bk-text">${(b.text[bkPage-1]||'').replace(/</g,'&lt;')}</div></details>
 <div class="sharebar"><button class="btn" onclick="copyBookPage()">📋 کاپی این صفحه</button>
 <button class="btn ghost" onclick="shareBook()">📤 اشتراک</button><button class="btn ghost" onclick="whatsBook()">💬 واتساپ</button></div>
-</div></div>`;document.querySelector('.reader').scrollTop=0;}
-function bkText(){return '📚 سِرَاجُ التَّجْوِيد — صفحهٔ '+bkPage+'\n'+(SIRAJ?SIRAJ.text[bkPage-1]:'')+'\n\nدارالحفاظ تفهیم القرآن\nhttps://tafhimul-quran.vercel.app/?v=29';}
+</div></div>`;document.querySelector('.reader').scrollTop=0;
+for(let i=bkPage+1;i<=Math.min(b.pages,bkPage+4);i++){const im=new Image();im.src=bkImg(bkId,i);}}
+function bkText(){const b=BOOKDATA[bkId];return '📚 '+BOOKS[bkId].short+' — صفحهٔ '+bkPage+'\n'+(b?b.text[bkPage-1]:'')+'\n\nدارالحفاظ تفهیم القرآن\nhttps://tafhimul-quran.vercel.app/';}
 async function copyBookPage(){const ok=await copyText(bkText());tqToast(ok?'📋 صفحه کاپی شد':'کاپی نشد');}
-async function shareBook(){if(navigator.share){try{await navigator.share({title:'سراج التجوید',text:bkText()});return;}catch(e){if(e&&e.name==='AbortError')return;}}copyBookPage();}
+async function shareBook(){if(navigator.share){try{await navigator.share({title:BOOKS[bkId].short,text:bkText()});return;}catch(e){if(e&&e.name==='AbortError')return;}}copyBookPage();}
 function whatsBook(){open('https://wa.me/?text='+encodeURIComponent(bkText()),'_blank');}
-function bkSearch(q){const box=document.getElementById('bkres');q=q.trim();if(!q||!SIRAJ){box.innerHTML='';return;}
-const hits=[];SIRAJ.text.forEach((t,i)=>{if(t.includes(q))hits.push(i+1);});
-box.innerHTML=hits.length?hits.map(p=>`<button class="chap" onclick="openBookPage(${p})"><b>🔍 «${q}»</b><span>صفحهٔ ${bkFa(p)}</span></button>`).join(''):'<p class="muted">در کتاب پیدا نشد.</p>';}
+function bkSearch(q){const box=document.getElementById('bkres');q=q.trim();const b=BOOKDATA[bkId];if(!q||!b){box.innerHTML='';return;}
+const hits=[];b.text.forEach((t,i)=>{if(t.includes(q))hits.push(i+1);});
+box.innerHTML=hits.length?hits.slice(0,40).map(p=>`<button class="chap" onclick="openBookPage(${p})"><b>🔍 «${q.replace(/</g,'&lt;')}»</b><span>صفحهٔ ${bkFa(p)}</span></button>`).join(''):'<p class="muted">در کتاب پیدا نشد.</p>';}
 
 let examAns={},examTimer=null,examLeft=0,examDone=false;
 const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -474,7 +489,7 @@ else{el.innerHTML='📴 انترنت نیست — آخرین درس ذخیره�
 // checked on open/focus/online/every 60s; a newer server version clears
 // Cache Storage, updates the SW and reloads to ?v=<server> by itself.
 // localStorage (chat sign-in, stats unlock, progress) is NEVER cleared.
-const TQ_VERSION=81;let tqUpdating=false,tqLastVerCheck=0;
+const TQ_VERSION=82;let tqUpdating=false,tqLastVerCheck=0;
 async function tqServerVersion(){const ctl=('AbortController' in window)?new AbortController():null;
 const t=ctl?setTimeout(()=>ctl.abort(),8000):null;
 try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:ctl?ctl.signal:undefined});
@@ -695,7 +710,7 @@ p.scrollIntoView({behavior:'smooth',block:'start'});
 const d=await tqStatsFetch();if(!d||!d.ok){p.innerHTML='<div style="text-align:center;padding:18px"><div style="font-size:36px">📴</div><div style="margin-top:8px;line-height:1.9">آمار حالا در دسترس نیست.<br>انترنت را بررسی کن و دوباره کوشش کن.</div><button onclick="tqAdminEntry()" style="margin-top:12px;min-height:48px;background:#c9a45c;border:0;color:#07201a;border-radius:99px;padding:12px 28px;font:inherit;font-size:15px;font-weight:900;cursor:pointer">🔄 دوباره کوشش کن</button></div>';p.scrollIntoView({behavior:'smooth',block:'start'});return;}
 const st=d.stats||{},fa=n=>String(n??0).replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c]);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const names={app:'باز کردن برنامه',today:'امروز',quran:'قرآن',hadith:'حدیث',aqeedah:'عقیده',book:'کتاب روز',science:'علم و قرآن',seerah:'سیرت',dua:'دعا و ذکر',exam:'امتحان هفته',library:'آرشیف درس‌ها',siraj:'سراج التجوید',hifz:'حفظ قرآن',ai:'پرسش AI',chat:'Chat'};
+const names={app:'باز کردن برنامه',today:'امروز',quran:'قرآن',hadith:'حدیث',aqeedah:'عقیده',book:'کتاب روز',science:'علم و قرآن',seerah:'سیرت',dua:'دعا و ذکر',exam:'امتحان هفته',library:'آرشیف درس‌ها',siraj:'کتابخانهٔ دارالحفاظ',hifz:'حفظ قرآن',ai:'پرسش AI',chat:'Chat'};
 const countries={AF:'افغانستان',IR:'ایران',PK:'پاکستان',TJ:'تاجیکستان',UZ:'ازبکستان',TM:'ترکمنستان',AE:'امارات',SA:'عربستان',TR:'ترکیه',DE:'آلمان',GB:'بریتانیا',US:'امریکا',CA:'کانادا',AU:'آسترالیا',SE:'سویدن',NL:'هالند',FR:'فرانسه',IT:'ایتالیا',ES:'اسپانیا',RU:'روسیه',IN:'هند',QA:'قطر',KW:'کویت',CH:'سویس',AT:'اتریش',BE:'بلجیم',NO:'ناروی',DK:'دنمارک',FI:'فنلند'};
 const ctry=c=>countries[c]||c||'نامعلوم';
 const plat={ios:'آیفون',android:'اندروید',desktop:'کمپیوتر',other:'دیگر'};
@@ -748,7 +763,7 @@ p.innerHTML='<div style="text-align:center;padding:4px 0 2px">'
 p.scrollIntoView({behavior:'smooth',block:'start'});}
 if('serviceWorker' in navigator){let swReg=null;
 function tqSwCheck(){if(swReg&&navigator.onLine)swReg.update().catch(()=>{});}
-navigator.serviceWorker.register('sw.js?v=81').then(r=>{swReg=r;tqSwCheck();
+navigator.serviceWorker.register('sw.js?v=82').then(r=>{swReg=r;tqSwCheck();
 r.addEventListener('updatefound',()=>{const w=r.installing;if(w)w.addEventListener('statechange',()=>{
 if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'tq-skip-waiting'});});});}).catch(()=>{});
 setInterval(tqSwCheck,180000);
@@ -779,11 +794,11 @@ window.__tqChatPending=false;window.__tqChatLoading=false;window.tqMessageManage
 window.openChat=function(){window.__tqChatPending=true;
  document.getElementById('reader').innerHTML='<div class="reader" style="z-index:60;display:grid;place-items:center;text-align:center"><div><div style="font-size:54px">💬</div><h2 style="color:#f6e7bd">گفتگو باز می‌شود…</h2><p class="muted">یک لحظه صبر کن 🌙</p><p id="tqChatWait" class="muted"></p><button class="btn ghost" onclick="window.__tqChatPending=false;document.getElementById(\'reader\').innerHTML=\'\'">برگشت به درس‌ها</button></div></div>';
  if(window.__tqChatLoading)return;window.__tqChatLoading=true;
- const sc=document.createElement('script');sc.src='js/chat.js?v=81';
+ const sc=document.createElement('script');sc.src='js/chat.js?v=82';
  sc.onload=()=>{window.__tqChatLoading=false;};
  sc.onerror=()=>{window.__tqChatLoading=false;const w=document.getElementById('tqChatWait');
   if(w)w.innerHTML='گفتگو باز نشد — انترنت را بررسی کن و دوباره روی گفتگو بزن.';};
  document.body.appendChild(sc);
  setTimeout(()=>{const w=document.getElementById('tqChatWait');
   if(w&&window.__tqChatPending)w.textContent='هنوز در راه است… انترنت ضعیف است، کمی صبر کن.';},6000);};
-</script><script defer src="js/ai.js?v=81"></script></body></html>
+</script><script defer src="js/ai.js?v=82"></script></body></html>
